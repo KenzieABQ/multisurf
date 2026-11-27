@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multisurf: Minecraft servers on your Mac</title>
+  <meta name="description" content="Create and run Minecraft Java servers on your Mac. Friends join from anywhere, plugins and mods install in a click, and every setting has a real control. Free and open source." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="Multisurf" />
+  <meta property="og:description" content="Minecraft servers on your Mac, without the hassle." />
+  <meta property="og:image" content="https://kenzieabq.github.io/multisurf/assets/screenshot.png" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin />
+  <style>
+    @font-face { font-family: Inter; src: url('fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: 'Instrument Serif'; src: url('fonts/instrument-serif-italic.woff2') format('woff2'); font-style: italic; font-weight: 400; font-display: swap; }
+
+    :root {
+      --bg: #000;
+      --fg: #f4f4f5;
+      --fg-2: #a1a1aa;
+      --fg-3: #6b6b73;
+      --line: rgb(255 255 255 / 0.08);
+      --fill: rgb(255 255 255 / 0.04);
+      --accent: #3b7cf6;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg);
+      font: 400 16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-feature-settings: 'cv11', 'ss01';
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    em.serif { font-family: 'Instrument Serif', ui-serif, Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+    .wrap { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+
+    /* ---------------------------------------------------------------- nav */
+    nav { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(160%) blur(16px); -webkit-backdrop-filter: saturate(160%) blur(16px); background: rgb(0 0 0 / 0.6); border-bottom: 1px solid transparent; transition: border-color .2s; }
+    nav.scrolled { border-bottom-color: var(--line); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; letter-spacing: -0.01em; }
+    .brand img { width: 30px; height: 30px; }
+    .brand b { font-weight: 700; }
+    .brand span { color: var(--fg-2); }
+    .links { display: flex; align-items: center; gap: 28px; font-size: 14px; color: var(--fg-2); }
+    .links a:hover { color: var(--fg); }
+    .links svg { width: 18px; height: 18px; display: block; }
+
+    /* --------------------------------------------------------------- hero */
+    .hero { text-align: center; padding: 96px 0 0; position: relative; }
+    .hero::before {
+      content: ''; position: absolute; inset: -64px 0 auto; height: 720px; pointer-events: none; z-index: -1;
+      background: radial-gradient(50% 60% at 50% 0%, rgb(59 124 246 / 0.16), transparent 70%);
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px;
+      font-size: 13px; color: var(--fg-2); background: var(--fill); box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .pill i { width: 6px; height: 6px; border-radius: 50%; background: #30d158; box-shadow: 0 0 10px #30d158; margin-left: 6px; }
+    h1 {
+      margin: 28px auto 0; max-width: 880px;
+      font-size: clamp(44px, 7.4vw, 84px); line-height: 1.02; letter-spacing: -0.045em; font-weight: 650;
+    }
+    h1 em.serif { font-size: 1.08em; letter-spacing: -0.02em; color: #fff; background: linear-gradient(180deg, #fff 30%, rgb(255 255 255 / 0.45)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-right: 0.06em; }
+    .lede { margin: 24px auto 0; max-width: 560px; font-size: 18px; color: var(--fg-2); letter-spacing: -0.005em; }
+
+    .cta { margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .download {
+      display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 26px 0 22px; border-radius: 14px;
+      font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #000;
+      background: linear-gradient(180deg, #fff, #e6e6e9);
+      box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgb(255 255 255 / 0.2), 0 10px 30px rgb(255 255 255 / 0.08);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .download:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgb(255 255 255 / 0.3), 0 14px 40px rgb(255 255 255 / 0.14); }
+    .download:active { transform: translateY(0) scale(0.99); }
+    .download svg { width: 19px; height: 19px; margin-top: -3px; }
+    .meta { font-size: 13px; color: var(--fg-3); }
+    .meta a { color: var(--fg-2); text-decoration: underline; text-decoration-color: var(--fg-3); text-underline-offset: 3px; }
+    .meta a:hover { color: var(--fg); }
+
+    .shot { position: relative; margin: 72px auto 0; width: min(1120px, 100%); }
+    .shot::before {
+      content: ''; position: absolute; inset: 8% 10% auto; height: 60%; z-index: -1; filter: blur(80px);
+      background: radial-gradient(closest-side, rgb(59 124 246 / 0.22), transparent);
+    }
+    .shot .frame {
+      border-radius: 14px; overflow: hidden; background: #000;
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 40px 120px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.1);
+      -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 98%); mask-image: linear-gradient(180deg, #000 55%, transparent 98%);
+    }
+    .shot img { display: block; width: 100%; height: auto; }
+
+    /* ----------------------------------------------------------- features */
+    section { padding: 120px 0 0; }
+    .eyebrow { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-3); text-align: center; }
+    h2 { margin: 14px auto 0; text-align: center; font-size: clamp(32px, 4.6vw, 52px); line-height: 1.08; letter-spacing: -0.04em; font-weight: 640; max-width: 760px; }
+    h2 em.serif { font-size: 1.08em; color: var(--fg-2); }
+    .grid { margin-top: 64px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+    .feature { background: #000; padding: 34px 32px 36px; transition: background .2s; }
+    .feature:hover { background: #050506; }
+    .feature svg { width: 22px; height: 22px; color: var(--fg); stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .feature h3 { margin: 22px 0 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+    .feature p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--fg-2); }
+
+    .kinds { margin-top: 40px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .kinds span { font-size: 13px; color: var(--fg-2); padding: 6px 14px; border-radius: 999px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+
+    /* ------------------------------------------------------------ install */
+    .steps { margin: 64px auto 0; max-width: 720px; display: grid; gap: 14px; counter-reset: step; }
+    .step { display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; border-radius: 16px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+    .step::before { counter-increment: step; content: counter(step); flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--fg); background: rgb(255 255 255 / 0.08); }
+    .step h3 { margin: 2px 0 4px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+    .step p { margin: 0; font-size: 15px; color: var(--fg-2); }
+    .step b { color: var(--fg); font-weight: 500; }
+    .or { text-align: center; font-size: 13px; color: var(--fg-3); margin: 34px 0 14px; }
+    .terminal {
+      max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; height: 56px; border-radius: 14px;
+      background: #0b0b0d; box-shadow: inset 0 0 0 1px var(--line);
+      font: 400 14px/1 'SF Mono', ui-monospace, Menlo, monospace; color: var(--fg);
+    }
+    .terminal code { flex: 1; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+    .terminal code::before { content: '$ '; color: var(--fg-3); }
+    .copy { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--fg-2); cursor: pointer; }
+    .copy:hover { background: rgb(255 255 255 / 0.06); color: var(--fg); }
+    .copy svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .note { max-width: 720px; margin: 14px auto 0; text-align: center; font-size: 13px; color: var(--fg-3); }
+
+    /* ------------------------------------------------------------- footer */
+    .final { text-align: center; padding: 140px 0 120px; }
+    .final img { width: 88px; height: 88px; }
+    .final h2 { margin-top: 26px; }
+    footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 13px; color: var(--fg-3); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+    footer a:hover { color: var(--fg); }
+    footer .legal { flex-basis: 100%; }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .links a.hide-sm { display: none; }
+    }
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 64px; }
+      .lede { font-size: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <nav id="nav">
+    <div class="wrap">
+      <a class="brand" href="#" aria-label="Multisurf home">
+        <img src="assets/icon-512.png" alt="" width="30" height="30" />
+        <span><b style="color:var(--fg)">Multi</b>surf</span>
+      </a>
+      <div class="links">
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#install">Install</a>
+        <a href="https://github.com/KenzieABQ/multisurf" aria-label="Multisurf on GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="hero wrap">
+      <span class="pill"><i></i>Free and open source, for macOS</span>
+      <h1>Minecraft servers,<br /><em class="serif">without the hassle.</em></h1>
+      <p class="lede">Create, run and share Minecraft Java servers from one calm Mac app. No text files, no port forwarding, no Terminal.</p>
+      <div class="cta">
+        <a class="download" id="download" href="https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+          Download for Mac
+        </a>
+        <span class="meta" id="meta">For Apple silicon · macOS 12 or later · <a href="https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-x64.dmg">Intel Mac?</a></span>
+      </div>
+      <figure class="shot">
+        <div class="frame">
+          <picture>
+            <source srcset="assets/screenshot.webp" type="image/webp" />
+            <img src="assets/screenshot.png" width="2640" height="1680" alt="The Multisurf window: a server's overview with start, restart and stop buttons, live performance graphs, the address friends join with, and who's online." />
+          </picture>
+        </div>
+      </figure>
+    </header>
+
+    <section id="features" class="wrap">
+      <div class="eyebrow">Features</div>
+      <h2>Everything a server needs. <em class="serif">Nothing it doesn’t.</em></h2>
+      <div class="grid">
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/></svg>
+          <h3>A server in a minute</h3>
+          <p>Pick a type and version, press Create, and play. Multisurf downloads the server and the right version of Java for you.</p>
+        </article>
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+          <h3>Friends join from anywhere</h3>
+          <p>A free playit.gg address like maple-river.joinmc.link, with no router settings. Copy a ready-made invite and send it.</p>
+        </article>
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/></svg>
+          <h3>Plugins and mods</h3>
+          <p>Search Modrinth from inside the app and install with one click. Only what fits your version shows up, dependencies included.</p>
+        </article>
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg>
+          <h3>Real controls for every setting</h3>
+          <p>Difficulty, game rules, the server list message and icon, all as switches and menus. Most changes apply while it runs.</p>
+        </article>
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+          <h3>Backups that run themselves</h3>
+          <p>Scheduled copies while players keep playing, a safety copy before anything risky, and one-click restore.</p>
+        </article>
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>
+          <h3>A console that helps</h3>
+          <p>Command autocomplete like in the game, readable colored logs, and chat with players under any name you choose.</p>
+        </article>
+      </div>
+      <div class="kinds" aria-label="Supported server software">
+        <span>Vanilla</span><span>Paper</span><span>Fabric</span><span>Forge</span><span>NeoForge</span>
+      </div>
+    </section>
+
+    <section id="install" class="wrap">
+      <div class="eyebrow">Install</div>
+      <h2>Up and running <em class="serif">in a minute.</em></h2>
+      <div class="steps">
+        <div class="step"><div><h3>Download and drag to Applications</h3><p>Open the disk image and drag <b>Multisurf</b> into <b>Applications</b>.</p></div></div>
+        <div class="step"><div><h3>Allow it once</h3><p>Multisurf isn’t notarized by Apple yet, so the first time macOS won’t open it. Open <b>System Settings → Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b>.</p></div></div>
+        <div class="step"><div><h3>Create your first server</h3><p>Choose a type and version, and press <b>Create</b>. That’s it.</p></div></div>
+      </div>
+      <p class="or">Or skip the warning: install from Terminal</p>
+      <div class="terminal">
+        <code id="cmd">curl -fsSL https://kenzieabq.github.io/multisurf/install.sh | bash</code>
+        <button class="copy" id="copy" aria-label="Copy command" title="Copy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        </button>
+      </div>
+      <p class="note">Downloads the right version for your Mac into Applications and opens it. <a href="install.sh" style="text-decoration:underline;text-underline-offset:3px">Read the script</a> first if you like.</p>
+    </section>
+
+    <section class="final wrap">
+      <img src="assets/icon-512.png" alt="" width="88" height="88" />
+      <h2>Your world, <em class="serif">your server.</em></h2>
+      <div class="cta">
+        <a class="download" href="https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg" data-download>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+          Download for Mac
+        </a>
+        <span class="meta">Free · <a href="https://github.com/KenzieABQ/multisurf/releases">All releases</a></span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Multisurf · MIT License</span>
+      <span><a href="https://github.com/KenzieABQ/multisurf">GitHub</a> · <a href="https://github.com/KenzieABQ/multisurf/issues">Report a problem</a></span>
+      <span class="legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span>
+    </div>
+  </footer>
+
+  <script>
+    // Hairline under the bar once the page scrolls.
+    const nav = document.getElementById('nav')
+    addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true })
+
+    // Chromium can tell Intel Macs apart; Safari can't, so Apple silicon stays the default there.
+    const intel = 'https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-x64.dmg'
+    navigator.userAgentData?.getHighEntropyValues?.(['architecture']).then(({ architecture }) => {
+      if (architecture !== 'x86') return
+      document.querySelectorAll('#download, [data-download]').forEach((a) => (a.href = intel))
+      document.getElementById('meta').innerHTML = 'For Intel Macs · macOS 12 or later · <a href="https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg">Apple silicon?</a>'
+    }).catch(() => {})
+
+    const copy = document.getElementById('copy')
+    copy.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('cmd').textContent)
+      copy.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>'
+      setTimeout(() => (copy.innerHTML = '<svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>'), 1600)
+    })
+  </script>
+</body>
+</html>

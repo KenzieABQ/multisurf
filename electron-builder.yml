@@ -1,0 +1,48 @@
+# Packages Multisurf into disk images for Apple silicon and Intel Macs.
+# Build with: npm run dist   (output goes to dist/)
+appId: io.github.kenzieabq.multisurf
+productName: Multisurf
+copyright: Copyright © 2026 KenzieABQ
+# No version in the name, so .../releases/latest/download/Multisurf-arm64.dmg always works.
+artifactName: ${productName}-${arch}.${ext}
+
+directories:
+  buildResources: build
+  output: dist
+
+# Everything the app needs is bundled into out/ by electron-vite.
+files:
+  - out/**
+  - package.json
+asar: true
+
+mac:
+  category: public.app-category.games
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  # Ad-hoc signature: free, and required for apps on Apple silicon. Without an Apple
+  # Developer ID the app isn't notarized, so macOS asks once before the first open.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: Multisurf checks whether friends on your network can reach your servers, and can open router ports for you.
+
+dmg:
+  title: Multisurf
+  background: build/background.tiff
+  iconSize: 104
+  window:
+    width: 560
+    height: 380
+  contents:
+    - x: 150
+      y: 188
+    - x: 410
+      y: 188
+      type: link
+      path: /Applications
+
+publish: null

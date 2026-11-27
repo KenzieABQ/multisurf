@@ -1,0 +1,301 @@
+@import 'tailwindcss';
+
+/*
+ * OLED dark. Pure black canvas; depth comes from translucent white fills,
+ * not borders. Status colors are the macOS system colors for dark mode.
+ */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+
+  /* Comfortable reading sizes: 14px body. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
+  --text-xl: 20px;
+  --text-xl--line-height: 26px;
+  --text-2xl: 26px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 38px;
+
+  /* Dark is the default; light overrides these below. "tint" is the colour overlays
+     are made of: white on dark, black on light. */
+  --color-canvas: #000000;
+  --color-raised: #0c0c0d;
+  --color-menu: #161618;
+  --color-tint: #ffffff;
+  --color-fill: rgb(255 255 255 / 0.06);
+  --color-fill-strong: rgb(255 255 255 / 0.1);
+  --color-hover: rgb(255 255 255 / 0.045);
+  --color-selected: rgb(255 255 255 / 0.085);
+  --color-separator: rgb(255 255 255 / 0.065);
+
+  --color-fg: #f4f4f5;
+  --color-fg-2: #a1a1aa;
+  --color-fg-3: #6b6b73;
+
+  /* The accent: blue, kept to filled buttons, switches, sliders and selection. */
+  --color-accent: #3b7cf6;
+  --color-accent-strong: #2f6de0;
+
+  --color-success: #30d158;
+  --color-warning: #ffd60a;
+  --color-danger: #ff453a;
+  --color-info: #64d2ff;
+
+  --radius-control: 8px;
+  --radius-menu: 12px;
+
+  --animate-fade-in: fade-in 120ms ease-out;
+  --animate-pop-in: pop-in 120ms ease-out;
+}
+
+:root {
+  --tint-rgb: 255 255 255;
+  --btn-top: rgb(255 255 255 / 0.1);
+  --btn-bottom: rgb(255 255 255 / 0.055);
+  --btn-top-hover: rgb(255 255 255 / 0.14);
+  --btn-bottom-hover: rgb(255 255 255 / 0.08);
+  --btn-highlight: rgb(255 255 255 / 0.09);
+  --btn-edge: rgb(255 255 255 / 0.06);
+  --btn-drop: rgb(0 0 0 / 0.4);
+  --seg-on: rgb(255 255 255 / 0.16);
+  --drop-strong: rgb(0 0 0 / 0.7);
+  --console-size: 13px;
+  --scrim: rgb(0 0 0 / 0.6);
+  /* One Dark */
+  --log-fg: #abb2bf;
+  --log-strong: #e6e6e6;
+  --log-dim: #5c6370;
+  --log-red: #e06c75;
+  --log-orange: #d19a66;
+  --log-yellow: #e5c07b;
+  --log-green: #98c379;
+  --log-cyan: #56b6c2;
+  --log-blue: #61afef;
+  --log-purple: #c678dd;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --color-canvas: #fbfbfc;
+  --color-raised: #ffffff;
+  --color-menu: #ffffff;
+  --color-tint: #000000;
+  --color-fill: rgb(0 0 0 / 0.045);
+  --color-fill-strong: rgb(0 0 0 / 0.075);
+  --color-hover: rgb(0 0 0 / 0.04);
+  --color-selected: rgb(0 0 0 / 0.065);
+  --color-separator: rgb(0 0 0 / 0.08);
+  --color-fg: #18181b;
+  --color-fg-2: #55555e;
+  --color-fg-3: #8b8b94;
+  --color-accent: #2563eb;
+  --color-accent-strong: #1d4fd8;
+  --color-success: #1f9d47;
+  --color-warning: #b98900;
+  --color-danger: #d92d20;
+  --color-info: #0a74da;
+  --tint-rgb: 0 0 0;
+  --btn-top: #ffffff;
+  --btn-bottom: #f3f3f5;
+  --btn-top-hover: #ffffff;
+  --btn-bottom-hover: #ebebee;
+  --btn-highlight: rgb(255 255 255 / 1);
+  --btn-edge: rgb(0 0 0 / 0.11);
+  --btn-drop: rgb(0 0 0 / 0.07);
+  --seg-on: #ffffff;
+  --drop-strong: rgb(0 0 0 / 0.14);
+  --scrim: rgb(0 0 0 / 0.22);
+  /* One Light */
+  --log-fg: #383a42;
+  --log-strong: #18181b;
+  --log-dim: #a0a1a7;
+  --log-red: #e45649;
+  --log-orange: #986801;
+  --log-yellow: #c18401;
+  --log-green: #50a14f;
+  --log-cyan: #0184bc;
+  --log-blue: #4078f2;
+  --log-purple: #a626a4;
+  color-scheme: light;
+}
+
+
+/* Stronger lines and quieter text get more distinct, for readability. */
+:root[data-contrast='high'] {
+  --color-separator: rgb(var(--tint-rgb) / 0.16);
+  --color-fill: rgb(var(--tint-rgb) / 0.1);
+  --color-fill-strong: rgb(var(--tint-rgb) / 0.15);
+  --btn-edge: rgb(var(--tint-rgb) / 0.2);
+}
+:root[data-contrast='high']:not([data-theme='light']) {
+  --color-fg-2: #c4c4cc;
+  --color-fg-3: #9a9aa3;
+}
+:root[data-contrast='high'][data-theme='light'] {
+  --color-fg-2: #3f3f46;
+  --color-fg-3: #66666f;
+}
+
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Buttons with a very slight emboss: a lit top edge, a thin rim and a soft drop. */
+@layer components {
+  .btn-secondary {
+    background: linear-gradient(to bottom, var(--btn-top), var(--btn-bottom));
+    box-shadow:
+      inset 0 1px 0 var(--btn-highlight),
+      0 0 0 1px var(--btn-edge),
+      0 1px 2px var(--btn-drop);
+  }
+  .btn-secondary:hover {
+    background: linear-gradient(to bottom, var(--btn-top-hover), var(--btn-bottom-hover));
+  }
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-accent) 82%, white), var(--color-accent));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      0 0 0 1px var(--color-accent-strong),
+      0 1px 2px rgb(0 0 0 / 0.3);
+  }
+  .btn-primary:hover {
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-accent) 72%, white), color-mix(in srgb, var(--color-accent) 92%, white));
+  }
+  .btn-danger {
+    color: var(--color-danger);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-danger) 16%, transparent), color-mix(in srgb, var(--color-danger) 11%, transparent));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 0 0 1px color-mix(in srgb, var(--color-danger) 22%, transparent),
+      0 1px 2px var(--btn-drop);
+  }
+  .btn-danger:hover {
+    background: color-mix(in srgb, var(--color-danger) 22%, transparent);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-2px);
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-separator);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    /* Desktop apps don't bounce or select labels by accident. */
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+  /* Anything clickable shows the pointing hand. */
+  button:not(:disabled),
+  a,
+  summary,
+  label:has(button, input),
+  [role='button'],
+  [role='switch'],
+  [role='tab'],
+  [role='radio'],
+  [role='checkbox'],
+  [role='menuitem'],
+  [role='option'],
+  [role='slider'],
+  [role='combobox'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  img,
+  a {
+    -webkit-user-drag: none;
+  }
+  .selectable,
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: rgb(100 210 255 / 0.35);
+  }
+}
+
+/* Minecraft's message colours are made for a dark list; darken them on light pages. */
+:root[data-theme='light'] .motd-adapt {
+  filter: brightness(0.6) saturate(1.4);
+}
+
+/* For white artwork, such as a brand's light-on-dark logo. */
+:root[data-theme='light'] .invert-on-light {
+  filter: invert(1);
+}
+
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Thin overlay-style scrollbars, like macOS. */
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--tint-rgb) / 0.16);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--tint-rgb) / 0.28);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

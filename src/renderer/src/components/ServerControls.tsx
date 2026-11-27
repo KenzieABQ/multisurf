@@ -1,0 +1,122 @@
+import { Loader2, Play, RotateCw, Square } from 'lucide-react'
+import type { ServerSummary } from '@shared/types'
+import { Button } from '@/components/ui/button'
+import { useAction } from '@/lib/hooks'
+import { cn } from '@/lib/utils'
+
+/** The one main action, in every page's title bar, changing with the server's state. */
+export function ServerControls({ server }: { server: ServerSummary }) {
+  const { config, state } = server
+  const { busy, run } = useAction()
+  const start = () => run('start', () => window.api.startServer(config.id))
+  const stop = () => run('stop', () => window.api.stopServer(config.id))
+  const restart = () => run('restart', () => window.api.restartServer(config.id))
+
+  if (state.task) {
+    return (
+      <span className="flex items-center gap-2 px-2 text-sm text-fg-2">
+        <Loader2 className="size-3.5 animate-spin" />
+        {state.task}
+      </span>
+    )
+  }
+
+  switch (state.status) {
+    case 'installing':
+      return null
+    case 'stopped':
+    case 'crashed':
+      return (
+        <Button
+          variant={state.problem ? 'secondary' : 'primary'}
+          onClick={start}
+          disabled={busy === 'start'}
+          tip="Start the server"
+          shortcut="⌘R"
+        >
+          {busy === 'start' ? <Loader2 className="animate-spin" /> : <Play className="fill-current" />}
+          Start
+        </Button>
+      )
+    case 'starting':
+      return (
+        <Button onClick={stop} tip="Stop loading" shortcut="⌘.">
+          <Square className="fill-current" />
+          Stop
+        </Button>
+      )
+    case 'running':
+      return (
+        <>
+          <Button variant="ghost" size="icon" onClick={restart} disabled={busy !== null} tip="Restart" shortcut="⇧⌘R" aria-label="Restart">
+            <RotateCw className={cn(busy === 'restart' && 'animate-spin')} />
+          </Button>
+          <Button onClick={stop} disabled={busy !== null} tip="Save the world and stop" shortcut="⌘.">
+            <Square className="size-3! fill-current" />
+            Stop
+          </Button>
+        </>
+      )
+    case 'stopping':
+      return (
+        <Button disabled>
+          <Loader2 className="animate-spin" />
+          Saving and stopping
+        </Button>
+      )
+  }
+}
+
+/** Start, restart and stop side by side, for the Overview. Each is enabled when it applies. */
+export function PowerControls({ server }: { server: ServerSummary }) {
+  const { config, state } = server
+  const { busy, run } = useAction()
+  const status = state.status
+  if (status === 'installing') return null
+  const canStart = status === 'stopped' || status === 'crashed'
+  const running = status === 'running'
+  const canStop = running || status === 'starting'
+  const working = busy !== null || !!state.task
+
+  return (
+    <div className="flex items-center gap-2">
+      {state.task && (
+        <span className="mr-1 flex items-center gap-2 text-sm text-fg-2">
+          <Loader2 className="size-3.5 animate-spin" />
+          {state.task}
+        </span>
+      )}
+      <Button
+        variant={canStart ? 'primary' : 'secondary'}
+        className="h-9 px-4"
+        disabled={!canStart || working}
+        onClick={() => run('start', () => window.api.startServer(config.id))}
+        tip="Start the server"
+        shortcut="⌘R"
+      >
+        {status === 'starting' || busy === 'start' ? <Loader2 className="animate-spin" /> : <Play className="fill-current" />}
+        {status === 'starting' ? 'Starting' : 'Start'}
+      </Button>
+      <Button
+        className="h-9 px-4"
+        disabled={!running || working}
+        onClick={() => run('restart', () => window.api.restartServer(config.id))}
+        tip="Save, stop and start again"
+        shortcut="⇧⌘R"
+      >
+        <RotateCw className={cn(busy === 'restart' && 'animate-spin')} />
+        Restart
+      </Button>
+      <Button
+        className="h-9 px-4"
+        disabled={!canStop || (working && status !== 'starting')}
+        onClick={() => run('stop', () => window.api.stopServer(config.id))}
+        tip={status === 'starting' ? 'Stop loading' : 'Save the world and stop'}
+        shortcut="⌘."
+      >
+        {status === 'stopping' ? <Loader2 className="animate-spin" /> : <Square className="size-3! fill-current" />}
+        {status === 'stopping' ? 'Stopping' : 'Stop'}
+      </Button>
+    </div>
+  )
+}
