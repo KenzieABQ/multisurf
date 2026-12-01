@@ -1,5 +1,6 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
+  ArrowUpCircle,
   Archive,
   Blocks,
   Boxes,
@@ -25,7 +26,9 @@ import type { ReactNode } from 'react'
 import type { Section, ServerSummary } from '@shared/types'
 import { ADDON_NOUN, KIND_TECH, STATUS } from '@/lib/status'
 import type { Launcher, View } from '@/lib/useLauncher'
+import { useUpdates } from '@/lib/updates'
 import { cn } from '@/lib/utils'
+import { confirmed } from './overlays'
 import { SidebarToggle, Wordmark } from './chrome'
 import { ServerAvatar } from './icons'
 import { NightSky } from './NightSky'
@@ -102,6 +105,7 @@ export function Sidebar(p: Props) {
       {mode === 'play' ? <PlayNav {...p} /> : p.currentServer && !p.creatingServer ? <ServerNav {...p} server={p.currentServer} /> : null}
 
       <div className="relative mt-auto flex flex-col gap-0.5 px-3 pb-3">
+        <UpdateLink servers={servers} />
         {mode === 'play' && running.length > 0 && (
           <CrossLink
             dot="bg-success"
@@ -228,6 +232,34 @@ function ServerNav(p: Props & { server: ServerSummary }) {
     { id: 'settings', label: 'Server settings', icon: <Settings2 />, shortcut: '⌘,' }
   ]
   return <NavList label="Server sections" items={items} selected={p.settingsOpen ? null : p.section} onSelect={p.onSection} />
+}
+
+/** "Update to 0.3.1": asks, then installs and restarts. Hidden until an update is found. */
+function UpdateLink({ servers }: { servers: ServerSummary[] }) {
+  const u = useUpdates()
+  if (!u.available) return null
+  const running = servers.filter((s) => s.state.status === 'running' || s.state.status === 'starting').length
+  const pct = u.total ? Math.round((u.received / u.total) * 100) : null
+  const go = async () => {
+    const ok = await confirmed({
+      title: `Update to Multisurf ${u.available!.version}?`,
+      detail: `${running ? `Your running ${running === 1 ? 'server saves and stops' : 'servers save and stop'}, then ` : ''}Multisurf restarts in the new version.${u.available!.notes ? `\n\n${u.available!.notes.slice(0, 400)}` : ''}`,
+      confirmLabel: 'Update and Restart'
+    })
+    if (ok) void u.install()
+  }
+  return (
+    <button
+      onClick={go}
+      disabled={u.installing}
+      className="mb-1 flex h-8 w-full items-center gap-2.5 rounded-lg bg-accent/15 px-2.5 text-left text-sm font-medium text-accent transition-colors hover:bg-accent/20 disabled:opacity-80"
+    >
+      {u.installing ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <ArrowUpCircle className="size-3.5 shrink-0" />}
+      <span className="min-w-0 flex-1 truncate">
+        {u.installing ? (pct !== null && pct < 100 ? `Downloading ${pct}%` : 'Installing…') : `Update to ${u.available.version}`}
+      </span>
+    </button>
+  )
 }
 
 function CrossLink({ dot, label, onClick }: { dot: string; label: string; onClick: () => void }) {

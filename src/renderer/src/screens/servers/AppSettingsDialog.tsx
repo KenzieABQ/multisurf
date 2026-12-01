@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Coffee, Folder, Gamepad2, Globe, HardDrive, Info, Keyboard, Monitor, Moon, Palette, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
+import { Coffee, Folder, Loader2, Gamepad2, Globe, HardDrive, Info, Keyboard, Monitor, Moon, Palette, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AppSettings } from '@shared/types'
 import { AppIcon, Wordmark } from '@/components/chrome'
@@ -13,6 +13,8 @@ import { Switch } from '@/components/ui/switch'
 import { setAppearance, useAppearance, type Appearance } from '@/lib/appearance'
 import { useData } from '@/lib/hooks'
 import { useLauncherContext } from '@/lib/launcher-context'
+import { useUpdates } from '@/lib/updates'
+import { isTauri } from '@/lib/api'
 import { cn, errorMessage } from '@/lib/utils'
 import { JavaSection, GameSection } from '../LauncherSettings'
 import { PlayitLogo } from './TunnelSection'
@@ -516,6 +518,28 @@ function StorageSection() {
 
 // ------------------------------------------------------------------- about
 
+function UpdateCheck() {
+  const u = useUpdates()
+  if (!isTauri) return null
+  return (
+    <div className="mt-5 flex flex-col items-center gap-2">
+      {u.available ? (
+        <Button variant="primary" disabled={u.installing} onClick={() => void u.install()}>
+          {u.installing && <Loader2 className="animate-spin" />}
+          {u.installing ? 'Installing…' : `Update to ${u.available.version} and restart`}
+        </Button>
+      ) : (
+        <Button disabled={u.checking} onClick={() => void u.check()}>
+          {u.checking && <Loader2 className="animate-spin" />}
+          Check for updates
+        </Button>
+      )}
+      {u.upToDate && <span className="text-sm text-fg-3">Multisurf is up to date.</span>}
+      <span className="text-xs text-fg-3">Updates are checked when Multisurf opens, and install themselves when you say so.</span>
+    </div>
+  )
+}
+
 function AboutSection() {
   const launcher = useLauncherContext()
   const { data } = useData('app', null, () => window.api.getAppInfo())
@@ -526,6 +550,7 @@ function AboutSection() {
       <p className="mt-1 text-sm text-fg-3">
         Version {launcher.system?.launcherVersion ?? data?.version ?? '…'} · {launcher.system?.arch === 'arm64' ? 'Apple silicon' : launcher.system?.arch === 'x86_64' ? 'Intel' : ''}
       </p>
+      <UpdateCheck />
       <p className="mt-6 max-w-sm text-sm text-fg-3">
         Play Minecraft: Java Edition and run its servers on your Mac. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
       </p>

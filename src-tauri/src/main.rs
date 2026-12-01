@@ -18,6 +18,7 @@ mod launcher;
 mod manifest;
 mod profiles;
 mod shell;
+mod updater;
 
 #[cfg(test)]
 mod live_tests;
@@ -44,6 +45,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| shell::show_main(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         // The window reopens where you left it. Never restored hidden: it hides while servers run.
         .plugin(
@@ -57,6 +59,7 @@ fn main() {
             engine::serve_asset(ctx.app_handle().clone(), request, responder)
         })
         .setup(|app| {
+            updater::watch(app.handle().clone());
             // Servers set to start with the app need the engine running from the start.
             let handle = app.handle().clone();
             if handle.state::<EngineHost>().has_servers() {
@@ -112,6 +115,8 @@ fn main() {
             engine::engine_call,
             engine::engine_status,
             engine::quit_app,
+            updater::check_update,
+            updater::install_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Multisurf");

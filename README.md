@@ -43,6 +43,19 @@ npm run dev
 | `SMOKE_ROOT=/tmp/sm npm run test:smoke` | Runs real Paper and Fabric servers end to end: install, busy port, commands, app restart, backups while running, players, settings, world import/export/reset, plugins, the management API, game rules, Modrinth installs and a version change (about 4 minutes, needs internet; uses ports from 25700) |
 | `MULTISURF_DATA=/tmp/x npm run dev` | Runs a second copy with its own data folder, beside your real one (development only) |
 
+### Releasing and updates
+
+Multisurf updates itself from GitHub Releases (Tauri's updater). Each copy checks `releases/latest/download/latest.json` when it opens and every six hours. When there's a newer version, the sidebar offers **Update to x.y.z**, and Settings › About has **Check for updates**. Updating downloads the new app, saves and stops running servers, and restarts. Copies from before 0.3.0 can't update themselves and need one manual install.
+
+Updates are signed. The private key is `~/.tauri/multisurf.key`, and the public key is in `src-tauri/tauri.conf.json`. **Keep a backup of the private key somewhere safe, and never commit it.** Without it, new versions can't update existing installs.
+
+To release:
+
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. Run `RELEASE_NOTES=notes.txt npm run dist`. It signs with the key above and writes `dist/`: both disk images, both `.app.tar.gz` updates and `latest.json`.
+3. Run `cd src-tauri && cargo test release_signatures_verify -- --ignored` to check every signature the way the updater will.
+4. Create a GitHub release `v<version>` with all five files in `dist/`.
+
 ### How it's built
 
 Multisurf is a [Tauri](https://tauri.app) app: a Rust shell around the system's WKWebView, so there's no bundled browser.

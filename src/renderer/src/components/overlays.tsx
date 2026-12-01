@@ -156,7 +156,7 @@ function DialogHost() {
                 )}
                 <div className="min-w-0">
                   <DialogPrimitive.Title className="text-lg font-semibold">{pending.title}</DialogPrimitive.Title>
-                  {pending.detail && <DialogPrimitive.Description className="mt-1.5 text-base text-fg-2">{pending.detail}</DialogPrimitive.Description>}
+                  {pending.detail && <DialogPrimitive.Description className="mt-1.5 whitespace-pre-line text-base text-fg-2">{pending.detail}</DialogPrimitive.Description>}
                 </div>
               </div>
               {pending.typeToConfirm && (

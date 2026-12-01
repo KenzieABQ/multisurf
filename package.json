@@ -14,7 +14,7 @@
     "engine:build": "node engine/build.mjs",
     "engine:sea": "node engine/sea.mjs",
     "engine:smoke": "node engine/smoke.mjs",
-    "dist": "tauri build --target aarch64-apple-darwin && tauri build --target x86_64-apple-darwin && node scripts/collect-dmgs.mjs",
+    "dist": "export TAURI_SIGNING_PRIVATE_KEY=\"${TAURI_SIGNING_PRIVATE_KEY:-$HOME/.tauri/multisurf.key}\" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=\"${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}\" && tauri build --target aarch64-apple-darwin && tauri build --target x86_64-apple-darwin && node scripts/collect-release.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {
