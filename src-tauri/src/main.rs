@@ -8,6 +8,7 @@ mod downloader;
 mod engine;
 mod error;
 mod brand;
+mod bundle;
 mod java_detector;
 mod java_install;
 mod content;
@@ -109,6 +110,10 @@ fn main() {
             library::add_content,
             library::open_content_folder,
             library::install_content,
+            bundle::bundle_options,
+            bundle::bundle_plan,
+            bundle::export_bundle,
+            bundle::import_bundle,
             commands::game_state,
             commands::launch_game,
             commands::stop_game,

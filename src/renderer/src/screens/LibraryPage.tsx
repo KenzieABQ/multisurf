@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { open } from '@tauri-apps/plugin-dialog'
-import { ArrowLeft, Boxes, Compass, FolderOpen, Globe2, Image, Loader2, MoreHorizontal, Package, Play, Plus, Search, Sparkles, Trash2, Wand2 } from 'lucide-react'
+import { ArrowLeft, Boxes, Compass, Download, Upload, FolderOpen, Globe2, Image, Loader2, MoreHorizontal, Package, Play, Plus, Search, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   api,
@@ -19,6 +19,7 @@ import { useFileDrop } from '@/lib/hooks'
 import type { Launcher } from '@/lib/useLauncher'
 import { cn, errorMessage, formatBytes, formatWhen } from '@/lib/utils'
 import { DropOverlay, Empty, Group, Page, Panel } from '@/components/layout'
+import { ExportDialog, useImport } from '@/components/BundleDialogs'
 import { gameStatus } from '@/components/LaunchControls'
 import { confirmed, contextMenu } from '@/components/overlays'
 import { Button } from '@/components/ui/button'
@@ -48,6 +49,8 @@ export function LibraryPage(props: Props) {
 function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
   const { instances, libraryJobs } = launcher
   const [creating, setCreating] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const importer = useImport(launcher)
   const jobs = Object.values(libraryJobs)
 
   return (
@@ -55,9 +58,17 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
       title="Library"
       actions={
         <>
+          <Button variant="ghost" onClick={() => void importer.run()} disabled={importer.busy} tip="Add versions and instances from a .multisurf file">
+            {importer.busy ? <Loader2 className="animate-spin" /> : <Download />}
+            Import…
+          </Button>
+          <Button variant="ghost" onClick={() => setExporting(true)} tip="Pack versions and instances to play on another Mac without internet">
+            <Upload />
+            Export…
+          </Button>
           <Button variant="ghost" onClick={() => onDiscover('modpack', null)}>
             <Compass />
-            Discover modpacks
+            Discover
           </Button>
           <Button onClick={() => setCreating(true)}>
             <Plus />
@@ -71,6 +82,15 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
       <p className="mt-1 text-base text-fg-3">
         Each instance is a Minecraft version, plain or with Fabric or Quilt, with its own mods, resource packs and worlds.
       </p>
+
+      {importer.busy && (
+        <Panel title="Importing" className="mt-6">
+          <Progress value={importer.progress?.total ? (importer.progress.done / importer.progress.total) * 100 : undefined} />
+          <p className="mt-2 text-sm tabular-nums text-fg-3">
+            {importer.progress ? `${formatBytes(importer.progress.done)} of ${formatBytes(importer.progress.total)}` : 'Opening the file'}
+          </p>
+        </Panel>
+      )}
 
       {jobs.length > 0 && (
         <Panel title="Installing" className="mt-6">
@@ -134,6 +154,7 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
         </Panel>
       )}
 
+      <ExportDialog launcher={launcher} open={exporting} onClose={() => setExporting(false)} />
       <NewInstanceDialog
         launcher={launcher}
         open={creating}

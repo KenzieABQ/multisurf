@@ -77,6 +77,7 @@ The sidebar switches between **Play** and **Servers** (⌥⌘1, ⌥⌘2).
 - **Host:** any release or snapshot in Versions opens the new-server wizard with that version picked.
 - **Library:** instances, each a Minecraft version (plain, Fabric or Quilt) with its own game folder. Browse an instance's mods, resource packs, shader packs, worlds and screenshots. Turn them on and off, move them to the Trash, drop files in, or get more from Discover.
 - **Discover:** modpacks, mods, resource packs and shaders from Modrinth. Modpacks (Fabric and Quilt, such as Fabulously Optimized) install as new instances. Mods come with their required dependencies, and ones you already have aren't added twice.
+- **Export / Import for offline use:** in the Library, pack chosen versions, instances (with their mods and worlds) and Java into one `.multisurf` file. Import it on another Mac and they launch with no internet: every file is already there and passes its SHA-1 check.
 - **Java when you need it:** if no Java fits, Play downloads Temurin by itself. Settings › Java also has one-click downloads, including Intel Java 8 for 1.12.2 and older.
 - Settings for memory, Java and its arguments, the game folder and window size. A console with the game's output, and the Java runtimes downloaded for servers are used for the game too.
 

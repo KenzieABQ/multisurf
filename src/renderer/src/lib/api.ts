@@ -177,6 +177,32 @@ export interface JavaProgress {
   done: boolean;
 }
 
+export interface BundleOptions {
+  versions: string[];
+  java: [string, number][];
+}
+
+export interface BundlePlan {
+  files: number;
+  bytes: number;
+  missing: number;
+}
+
+export interface BundleInfo {
+  format: number;
+  createdAt: number;
+  versions: string[];
+  instances: string[];
+  java: string[];
+}
+
+export interface BundleProgress {
+  label: string;
+  done: number;
+  total: number;
+  finished: boolean;
+}
+
 /** "default" is the plain game folder; anything else is an instance id. */
 export type Target = "default" | string;
 
@@ -219,6 +245,12 @@ export const api = {
   openContentFolder: (target: Target, kind?: ContentKind) => invoke<void>("open_content_folder", { target, kind: kind ?? null }),
   installContent: (target: Target, kind: ContentKind, projectId: string) => invoke<string[]>("install_content", { target, kind, projectId }),
 
+  bundleOptions: () => invoke<BundleOptions>("bundle_options"),
+  bundlePlan: (versions: string[], instances: string[], java: string[]) => invoke<BundlePlan>("bundle_plan", { versions, instances, java }),
+  exportBundle: (dest: string, versions: string[], instances: string[], java: string[]) =>
+    invoke<BundlePlan>("export_bundle", { dest, versions, instances, java }),
+  importBundle: (file: string) => invoke<BundleInfo>("import_bundle", { file }),
+
   gameState: () => invoke<GameState>("game_state"),
   /** `join` is a "host:port" to connect to as soon as the game opens. */
   launchGame: (versionId: string, join?: string, instance?: string) =>
@@ -239,6 +271,7 @@ export const events = {
   onGameState: (cb: (s: GameState) => void) => on<GameState>("game-state", cb),
   onLibraryProgress: (cb: (p: LibraryProgress) => void) => on<LibraryProgress>("library-progress", cb),
   onJavaProgress: (cb: (p: JavaProgress) => void) => on<JavaProgress>("java-progress", cb),
+  onBundleProgress: (cb: (p: BundleProgress) => void) => on<BundleProgress>("bundle-progress", cb),
 };
 
 // ───────────── helpers ─────────────

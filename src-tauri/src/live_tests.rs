@@ -163,3 +163,102 @@ async fn installs_a_fabric_modpack_and_content() {
     println!("resource packs listed: {:?}", packs_listed.iter().map(|p| (&p.name, p.icon.is_some())).collect::<Vec<_>>());
     let _ = std::fs::remove_dir_all(&paths.root);
 }
+
+/// Everything prepare_and_spawn would make sure is on disk for `v` (Apple silicon).
+async fn launch_tasks(dl: &Downloader, paths: &crate::config::Paths, v: &manifest::VersionJson) -> Vec<crate::downloader::DownloadTask> {
+    use crate::downloader::DownloadTask;
+    let libs = crate::launcher::resolve_libraries(v, &paths.libraries, &RuleEnv::new(Arch::Arm64), true);
+    let mut tasks = libs.tasks;
+    if let Some(c) = v.downloads.as_ref().and_then(|d| d.client.as_ref()) {
+        tasks.push(DownloadTask { url: c.url.clone(), path: paths.version_jar(v.jar_id()), sha1: c.sha1.clone(), size: c.size });
+    }
+    if let Some(idx) = &v.asset_index {
+        let index_path = paths.assets.join("indexes").join(format!("{}.json", idx.id));
+        let t = DownloadTask { url: idx.url.clone(), path: index_path.clone(), sha1: Some(idx.sha1.clone()), size: Some(idx.size) };
+        dl.fetch_one(&t).await.unwrap();
+        tasks.push(t);
+        let index: manifest::AssetIndex = manifest::read_json(&index_path).unwrap();
+        for o in index.objects.values() {
+            tasks.push(DownloadTask {
+                url: format!("https://resources.download.minecraft.net/{}/{}", &o.hash[..2], o.hash),
+                path: paths.assets.join("objects").join(&o.hash[..2]).join(&o.hash),
+                sha1: Some(o.hash.clone()),
+                size: Some(o.size),
+            });
+        }
+    }
+    tasks
+}
+
+#[tokio::test]
+#[ignore = "needs network"]
+async fn export_then_import_launches_offline() {
+    use std::os::unix::fs::PermissionsExt;
+    let base = std::env::temp_dir().join(format!("multisurf-bundle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (a, b) = (base.join("mac-a"), base.join("mac-b"));
+
+    // ── Mac A: a real downloaded version, an instance and a Java runtime ──
+    std::env::set_var("MULTISURF_DATA", &a);
+    let pa = crate::config::Paths::at(a.join("launcher")).unwrap();
+    let http = Downloader::http_client();
+    let dl = Downloader::new(http.clone(), 32);
+    let (m, _) = manifest::load_manifest(&http, &pa, true).await.unwrap();
+    let id = "b1.7.3";
+    let v = manifest::load_version(&dl, &pa, Some(&m), id).await.unwrap();
+    let tasks = launch_tasks(&dl, &pa, &v).await;
+    let got = dl.run("files", tasks, |_| {}).await.unwrap();
+    println!("Mac A downloaded {} files ({} MB)", got.downloaded, got.bytes / 1_048_576);
+
+    let inst = a.join("launcher/instances/beta-fun-0001");
+    std::fs::create_dir_all(inst.join("minecraft/saves/World1")).unwrap();
+    std::fs::write(inst.join("minecraft/saves/World1/level.dat"), b"world").unwrap();
+    std::fs::write(inst.join("minecraft/options.txt"), b"fov:0.5").unwrap();
+    std::fs::write(
+        inst.join("instance.json"),
+        serde_json::to_vec(&serde_json::json!({"id":"beta-fun-0001","name":"Beta fun","minecraft":id,"loader":"vanilla","loaderVersion":null,"versionId":id,"iconUrl":null,"modpack":null,"createdAt":0,"lastPlayed":null})).unwrap(),
+    )
+    .unwrap();
+    let jhome = a.join("java/25/Contents/Home");
+    std::fs::create_dir_all(jhome.join("bin")).unwrap();
+    std::fs::create_dir_all(jhome.join("lib")).unwrap();
+    std::fs::create_dir_all(a.join("java/25/Contents/MacOS")).unwrap();
+    std::fs::write(jhome.join("bin/java"), b"#!/bin/sh\necho java\n").unwrap();
+    std::fs::set_permissions(jhome.join("bin/java"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(jhome.join("lib/libjli.dylib"), b"lib").unwrap();
+    std::os::unix::fs::symlink("../Home/lib/libjli.dylib", a.join("java/25/Contents/MacOS/libjli.dylib")).unwrap();
+
+    let plan = crate::bundle::plan(&pa, &[id.to_string()], &["beta-fun-0001".into()], &["25".into()]).await.unwrap();
+    println!("plan: {} files, {} MB, {} missing", plan.files, plan.bytes / 1_048_576, plan.missing);
+    assert_eq!(plan.missing, 0);
+    let file = base.join("beta.multisurf");
+    crate::bundle::export(&pa, &file, &[id.to_string()], &["beta-fun-0001".into()], &["25".into()], |_| {}).await.unwrap();
+    println!("export: {} MB", std::fs::metadata(&file).unwrap().len() / 1_048_576);
+
+    // ── Mac B: empty, then import ──
+    std::env::set_var("MULTISURF_DATA", &b);
+    let pb = crate::config::Paths::at(b.join("launcher")).unwrap();
+    let info = crate::bundle::import(&pb, &file, |_| {}).await.unwrap();
+    assert_eq!(info.versions, vec![id.to_string()]);
+
+    // With no network at all, every file is already there and passes its SHA-1.
+    let offline = reqwest::Client::builder().proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap()).build().unwrap();
+    let (mb, from_cache) = manifest::load_manifest(&offline, &pb, true).await.unwrap();
+    assert!(from_cache, "the version list came from the imported cache");
+    let dlb = Downloader::new(offline, 32);
+    let vb = manifest::load_version(&dlb, &pb, Some(&mb), id).await.unwrap();
+    let tb = launch_tasks(&dlb, &pb, &vb).await;
+    let n = tb.len();
+    let res = dlb.run("files", tb, |_| {}).await.unwrap();
+    println!("Mac B offline: {n} files checked, {} downloaded", res.downloaded);
+    assert_eq!(res.downloaded, 0);
+
+    assert_eq!(std::fs::read(b.join("launcher/instances/beta-fun-0001/minecraft/options.txt")).unwrap(), b"fov:0.5");
+    assert_eq!(crate::instances::list(&pb).len(), 1);
+    let java = b.join("java/25/Contents/Home/bin/java");
+    assert_eq!(std::fs::metadata(&java).unwrap().permissions().mode() & 0o777, 0o755);
+    let link = b.join("java/25/Contents/MacOS/libjli.dylib");
+    assert!(link.symlink_metadata().unwrap().file_type().is_symlink());
+    assert_eq!(std::fs::read(&link).unwrap(), b"lib");
+    let _ = std::fs::remove_dir_all(&base);
+}
