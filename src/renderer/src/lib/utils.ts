@@ -51,3 +51,15 @@ export function errorMessage(err: unknown): string {
   // Electron prefixes errors that cross the bridge. People don't need that part.
   return text.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 }
+
+// Launcher additions.
+
+export function formatDate(iso: string): string {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** "/Users/me/Library/…/minecraft" → "~/Library/…/minecraft" */
+export function tildify(path: string): string {
+  return path.replace(/^\/Users\/[^/]+/, '~')
+}

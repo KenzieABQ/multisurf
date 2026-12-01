@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ServerKind, ServerStatus } from '@shared/types'
 import { STATUS } from '@/lib/status'
+import { assetUrl } from '@/lib/engine-bridge'
 import { cn } from '@/lib/utils'
 
 /**
@@ -164,7 +165,7 @@ export function ServerAvatar({ id, kind, iconVersion, size = 32, status, classNa
     <span className={cn('relative inline-flex shrink-0', className)} style={{ width: size, height: size }}>
       {iconVersion ? (
         <img
-          src={`multisurf://icon/${id}?v=${iconVersion}`}
+          src={`${assetUrl('icon', id)}?v=${iconVersion}` /* Tauri custom-scheme URL */}
           alt=""
           width={size}
           height={size}

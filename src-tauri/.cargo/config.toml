@@ -1,0 +1,4 @@
+# Tune codegen for Apple Silicon (M1 and newer). This enables the ARMv8 crypto
+# extensions at compile time, so SHA-1 verification runs on dedicated hardware.
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "target-cpu=apple-m1"]

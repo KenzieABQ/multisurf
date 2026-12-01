@@ -1,0 +1,125 @@
+//! Multisurf: Minecraft servers on your Mac, and a native launcher to play on them.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+mod config;
+mod downloader;
+mod engine;
+mod error;
+mod java_detector;
+mod launcher;
+mod manifest;
+mod profiles;
+mod shell;
+
+#[cfg(test)]
+mod live_tests;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use commands::AppState;
+use engine::EngineHost;
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+
+/// Set once the user has agreed to quit, so the exit isn't intercepted again.
+pub static QUITTING: AtomicBool = AtomicBool::new(false);
+
+/// Asks the interface to confirm before quitting while servers run.
+pub const EVENT_CONFIRM_QUIT: &str = "confirm-quit";
+
+fn main() {
+    let paths = config::Paths::init().expect("could not create the launcher data directory");
+    let engine = EngineHost::new(config::app_data_dir());
+    let state = AppState::new(paths);
+
+    let app = tauri::Builder::default()
+        // A second copy would fight the first over the same servers: show this one instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| shell::show_main(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        // The window reopens where you left it. Never restored hidden: it hides while servers run.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE)
+                .build(),
+        )
+        .manage(state)
+        .manage(engine)
+        .register_asynchronous_uri_scheme_protocol("multisurf", |ctx, request, responder| {
+            engine::serve_asset(ctx.app_handle().clone(), request, responder)
+        })
+        .setup(|app| {
+            // Servers set to start with the app need the engine running from the start.
+            let handle = app.handle().clone();
+            if handle.state::<EngineHost>().has_servers() {
+                tauri::async_runtime::spawn(async move {
+                    let host = handle.state::<EngineHost>();
+                    if let Err(e) = host.call(&handle, "engine:hello", vec![]).await {
+                        eprintln!("[engine] failed to start: {e}");
+                    }
+                });
+            }
+            Ok(())
+        })
+        // Closing the window keeps running servers going, as in Multisurf 0.1: the window
+        // hides, and the Dock icon or the menu bar brings it back. ⌘Q asks first.
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                if !QUITTING.load(Ordering::SeqCst) && app.state::<EngineHost>().servers_busy() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_settings,
+            commands::save_settings,
+            commands::system_info,
+            commands::open_folder,
+            commands::list_profiles,
+            commands::create_profile,
+            commands::delete_profile,
+            commands::set_active_profile,
+            commands::preview_offline_uuid,
+            commands::list_versions,
+            commands::detect_java,
+            commands::probe_java,
+            commands::game_state,
+            commands::launch_game,
+            commands::stop_game,
+            engine::engine_call,
+            engine::engine_status,
+            engine::quit_app,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building Multisurf");
+
+    app.run(|app, event| match event {
+        // ⌘Q with servers running: worlds only save on a proper stop, so ask first.
+        RunEvent::ExitRequested { api, .. } => {
+            if QUITTING.load(Ordering::SeqCst) {
+                return;
+            }
+            if app.state::<EngineHost>().servers_busy() {
+                api.prevent_exit();
+                shell::show_main(app);
+                let _ = app.emit(EVENT_CONFIRM_QUIT, ());
+            }
+        }
+        RunEvent::Reopen { .. } => shell::show_main(app),
+        // Leaving with nothing running: close the engine so it exits cleanly.
+        RunEvent::Exit => {
+            let handle = app.clone();
+            tauri::async_runtime::block_on(async move {
+                handle
+                    .state::<EngineHost>()
+                    .shutdown(&handle, std::time::Duration::from_secs(20))
+                    .await;
+            });
+        }
+        _ => {}
+    });
+}

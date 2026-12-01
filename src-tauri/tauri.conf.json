@@ -1,0 +1,74 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Multisurf",
+  "version": "0.2.0",
+  "identifier": "io.github.kenzieabq.multisurf",
+  "build": {
+    "beforeDevCommand": "npm run engine:build && npm run ui",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run engine:build && npm run engine:sea && npm run build",
+    "frontendDist": "../out/renderer"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Multisurf",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 900,
+        "minHeight": 580,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 20,
+          "y": 20
+        },
+        "backgroundColor": "#000000"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: multisurf: https://cdn.modrinth.com; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "category": "public.app-category.games",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.3",
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "../build/background.tiff",
+        "windowSize": {
+          "width": 560,
+          "height": 380
+        },
+        "appPosition": {
+          "x": 150,
+          "y": 188
+        },
+        "applicationFolderPosition": {
+          "x": 410,
+          "y": 188
+        }
+      },
+      "hardenedRuntime": false
+    },
+    "externalBin": [
+      "binaries/multisurf-engine"
+    ],
+    "copyright": "Copyright \u00a9 2026 KenzieABQ"
+  },
+  "mainBinaryName": "Multisurf"
+}

@@ -3,8 +3,12 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2023"],
-    "types": ["node"],
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -12,7 +16,21 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    "paths": { "@shared/*": ["./src/shared/*"] }
+    "paths": {
+      "@shared/*": [
+        "./src/shared/*"
+      ],
+      "electron": [
+        "./engine/src/shims/electron.ts"
+      ]
+    }
   },
-  "include": ["src/main/**/*", "src/preload/**/*", "src/shared/**/*", "electron.vite.config.ts", "vite.ui.config.ts", "vitest.config.mts", "tests/**/*"]
+  "include": [
+    "src/main/**/*",
+    "src/shared/**/*",
+    "engine/src/**/*",
+    "vite.config.ts",
+    "vitest.config.mts",
+    "tests/**/*"
+  ]
 }

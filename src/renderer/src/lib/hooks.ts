@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { toast } from 'sonner'
 import type { DataTopic, LogLine, ServerSummary, SystemInfo } from '@shared/types'
 import { errorMessage } from './utils'
@@ -154,6 +155,32 @@ export function useAction() {
 export function useFileDrop(onPaths: (paths: string[]) => void, enabled = true) {
   const [over, setOver] = useState(false)
   const depth = useRef(0)
+
+  // in Tauri, files dropped on the window arrive as native drag-and-drop events
+  // that carry their paths (DOM drop events don't). The page using this hook takes them.
+  const latest = useRef(onPaths)
+  latest.current = onPaths
+  useEffect(() => {
+    if (!enabled || !('__TAURI_INTERNALS__' in window)) return
+    let unlisten: (() => void) | undefined
+    let alive = true
+    void getCurrentWebview()
+        .onDragDropEvent((e) => {
+          const p = e.payload
+          if (p.type === 'enter' || p.type === 'over') setOver(true)
+          else if (p.type === 'leave') setOver(false)
+          else if (p.type === 'drop') {
+            setOver(false)
+            if (p.paths.length) latest.current(p.paths)
+          }
+        })
+        .then((un) => (alive ? (unlisten = un) : un()))
+    return () => {
+      alive = false
+      unlisten?.()
+      setOver(false)
+    }
+  }, [enabled])
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
 
   return {
