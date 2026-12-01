@@ -1,5 +1,7 @@
 #!/bin/bash
-# Installs Multisurf into /Applications from the latest GitHub release.
+# Installs Multisurf from the latest GitHub release: into /Applications when this
+# account can write there, otherwise into ~/Applications, which needs no administrator
+# (and where Multisurf can still update itself).
 #
 #   curl -fsSL https://kenzieabq.github.io/multisurf/install.sh | bash
 #
@@ -9,7 +11,6 @@
 set -euo pipefail
 
 REPO="KenzieABQ/multisurf"
-APP="/Applications/Multisurf.app"
 
 if [ "$(uname -s)" != "Darwin" ]; then
   echo "Multisurf is a Mac app." >&2
@@ -39,12 +40,48 @@ mount="$tmp/volume"
 mkdir -p "$mount"
 hdiutil attach "$tmp/Multisurf.dmg" -nobrowse -readonly -quiet -mountpoint "$mount"
 
-if [ -d "$APP" ]; then
-  echo "Replacing the Multisurf in Applications. Your servers and settings are kept."
-  rm -rf "$APP"
+# Where to put it: an existing copy in ~/Applications stays there; otherwise
+# /Applications if this account may change it, else ~/Applications.
+system="/Applications/Multisurf.app"
+user_dir="$HOME/Applications"
+user="$user_dir/Multisurf.app"
+can_use_system() {
+  [ -w /Applications ] || return 1
+  [ ! -e "$system" ] || [ -w "$system" ]
+}
+if [ -d "$user" ]; then
+  APP="$user"
+elif can_use_system; then
+  APP="$system"
+else
+  APP="$user"
 fi
-ditto "$mount/Multisurf.app" "$APP"
-xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 
-echo "Installed. Opening Multisurf…"
+install_to() {
+  local dest="$1"
+  mkdir -p "$(dirname "$dest")" || return 1
+  if [ -d "$dest" ]; then
+    echo "Replacing the Multisurf in $(dirname "$dest"). Your servers and settings are kept."
+    rm -rf "$dest" || return 1
+  fi
+  ditto "$mount/Multisurf.app" "$dest" || return 1
+  xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
+}
+
+if ! install_to "$APP" 2>/dev/null; then
+  if [ "$APP" = "$system" ]; then
+    echo "This account can't change /Applications, so Multisurf goes in your own Applications folder instead."
+    APP="$user"
+    install_to "$APP"
+  else
+    echo "Couldn't install into $APP." >&2
+    exit 1
+  fi
+fi
+
+if [ "$APP" = "$user" ] && [ -d "$system" ] && [ ! -w "$system" ]; then
+  echo "An older Multisurf is still in /Applications and needs an administrator to remove. You can leave it; use the one in your Applications folder."
+fi
+
+echo "Installed in $(dirname "$APP"). Opening Multisurf…"
 open "$APP"
