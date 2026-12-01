@@ -27,7 +27,8 @@ import type { JavaManager } from './java'
 import { diagnose, isReadyLine, levelOf, portInUse, stripAnsi } from './log-parse'
 import { ManagementClient, newSecret } from './mgmt'
 import { Properties } from './properties'
-import { resolveServerDownload } from './versions'
+import { ServerKits, type Kit } from './server-kits'
+import { resolveServerDownload, type ServerDownload } from './versions'
 
 const runFile = promisify(execFile)
 
@@ -105,8 +106,12 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
   private entries = new Map<string, Entry>()
   private saving: Promise<void> = Promise.resolve()
 
+  /** Saved server files, so servers can be created without the download sites. */
+  readonly kits: ServerKits
+
   constructor(readonly opts: ManagerOptions) {
     super()
+    this.kits = new ServerKits(join(opts.root, 'server-kits'))
     this.setMaxListeners(50)
   }
 
@@ -374,41 +379,59 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
 
     try {
       this.progress(entry, { step: 'server', label: `Finding ${product} ${config.version}`, received: 0, total: 0 })
-      const dl = await orStop(resolveServerDownload(config.kind, config.version))
-      config.javaMajor = dl.javaMajor
-      config.jvmFlags = dl.jvmFlags
-      config.build = dl.build
-      config.loaderVersion = dl.loader
-      config.jarFile = dl.fileName
-      config.argsFile = undefined
+      let dl: ServerDownload | undefined
+      let kit: Kit | undefined
+      try {
+        dl = await orStop(resolveServerDownload(config.kind, config.version))
+      } catch (err) {
+        if (signal.aborted) throw err
+        kit = await this.kits.get(config.kind, config.version)
+        if (!kit) throw offlineError(product, config.version, err)
+        this.pushLog(entry, `Couldn’t reach ${product}’s download site (${message(err)}). Using the saved ${product} ${config.version} files.`, 'app')
+      }
+      const javaMajor = dl?.javaMajor ?? kit!.javaMajor
+      config.javaMajor = javaMajor
+      config.jvmFlags = dl?.jvmFlags ?? kit!.jvmFlags
+      config.build = dl ? dl.build : kit!.build
+      config.loaderVersion = dl ? dl.loader : kit!.loader
+      config.jarFile = dl?.fileName ?? kit!.jarFile
+      config.argsFile = kit?.argsFile
       await this.save()
 
-      let java = this.opts.java.javaPath(dl.javaMajor)
-      if (!(await this.opts.java.isInstalled(dl.javaMajor))) {
-        this.pushLog(entry, `Downloading Java ${dl.javaMajor}…`, 'app')
+      let java = this.opts.java.javaPath(javaMajor)
+      if (!(await this.opts.java.isInstalled(javaMajor))) {
+        this.pushLog(entry, `Downloading Java ${javaMajor}…`, 'app')
         java = await orStop(
-          this.opts.java.ensure(dl.javaMajor, (received, total) =>
-            this.progress(entry, { step: 'java', label: `Downloading Java ${dl.javaMajor}`, received, total })
+          this.opts.java.ensure(javaMajor, (received, total) =>
+            this.progress(entry, { step: 'java', label: `Downloading Java ${javaMajor}`, received, total })
           )
-        )
+        ).catch((err: unknown) => {
+          if (signal.aborted) throw err
+          throw new Error(`Java ${javaMajor} isn’t on this Mac and couldn’t be downloaded (${message(err)}). On a Mac with internet, include Java ${javaMajor} in Library › Export…, then import it here.`)
+        })
       }
 
-      this.pushLog(entry, `Downloading ${product} ${config.version}…`, 'app')
-      await downloadFile(dl.url, join(folder, config.jarFile), {
-        sha1: dl.sha1,
-        sha256: dl.sha256,
-        signal,
-        onProgress: (received, total) =>
-          this.progress(entry, { step: 'server', label: `Downloading ${product} ${config.version}`, received, total })
-      })
+      if (kit) {
+        this.progress(entry, { step: 'server', label: `Copying saved ${product} ${config.version} files`, received: 0, total: 0 })
+        await this.kits.apply(kit, folder)
+      } else if (dl) {
+        this.pushLog(entry, `Downloading ${product} ${config.version}…`, 'app')
+        await downloadFile(dl.url, join(folder, config.jarFile), {
+          sha1: dl.sha1,
+          sha256: dl.sha256,
+          signal,
+          onProgress: (received, total) =>
+            this.progress(entry, { step: 'server', label: `Downloading ${product} ${config.version}`, received, total })
+        })
 
-      if (dl.installer) {
-        await this.runInstaller(entry, java, product, signal)
-        if (!(await exists(join(folder, dl.installer.argsFile)))) throw new Error(`${product}’s installer finished, but didn’t create its launch files.`)
-        config.argsFile = dl.installer.argsFile
-        await rm(join(folder, config.jarFile), { force: true })
-        await rm(join(folder, 'installer.jar.log'), { force: true })
-        await this.save()
+        if (dl.installer) {
+          await this.runInstaller(entry, java, product, signal)
+          if (!(await exists(join(folder, dl.installer.argsFile)))) throw new Error(`${product}’s installer finished, but didn’t create its launch files.`)
+          config.argsFile = dl.installer.argsFile
+          await rm(join(folder, config.jarFile), { force: true })
+          await rm(join(folder, 'installer.jar.log'), { force: true })
+          await this.save()
+        }
       }
 
       if (signal.aborted) throw new Error('Setup was stopped.')
@@ -457,6 +480,25 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       return
     }
     if (startAfter) await this.start(id)
+  }
+
+  /** Once a server type and version has run, its files are kept so it can be set up offline later. */
+  private async saveKit(entry: Entry): Promise<void> {
+    const { config } = entry
+    try {
+      await this.kits.save(this.folderOf(config.id), {
+        kind: config.kind,
+        version: config.version,
+        javaMajor: config.javaMajor,
+        jvmFlags: config.jvmFlags,
+        build: config.build,
+        loader: config.loaderVersion,
+        jarFile: config.jarFile,
+        argsFile: config.argsFile
+      })
+    } catch (err) {
+      this.pushLog(entry, `Couldn’t save this server’s files for offline setup: ${message(err)}`, 'app')
+    }
   }
 
   /** Forge and NeoForge install themselves: their installer downloads Minecraft and the libraries. */
@@ -581,6 +623,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       this.pushLog(entry, text)
       if (entry.state.status === 'starting' && isReadyLine(text)) {
         this.setState(entry, { status: 'running' })
+        void this.saveKit(entry)
         void this.connectManagement(entry)
         this.startStats(entry)
       }
@@ -1203,4 +1246,11 @@ export function isPortFree(port: number): Promise<boolean> {
     probe.once('listening', () => probe.close(() => resolve(true)))
     probe.listen(port)
   })
+}
+
+function offlineError(product: string, version: string, cause: unknown): Error {
+  return new Error(
+    `Couldn’t reach ${product}’s download site (${message(cause)}), and there are no saved ${product} ${version} files on this Mac. ` +
+      `On a Mac with internet, run a ${product} ${version} server once, then include it in Library › Export… and import that file here.`
+  )
 }

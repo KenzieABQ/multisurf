@@ -259,10 +259,10 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       await delay(500);
       return r(["mod.jar"]);
     case "bundle_options":
-      return r({ versions: ["26.3", "1.21.11", "1.18.2"], java: [["21", 141e6], ["25", 152e6], ["8-x64", 118e6]] });
+      return r({ versions: ["26.3", "1.21.11", "1.18.2"], java: [["21", 141e6], ["25", 152e6], ["8-x64", 118e6]], servers: [{ id: "paper-1.21.11", kind: "paper", version: "1.21.11", javaMajor: 21, bytes: 9.8e7 }, { id: "vanilla-26.3", kind: "vanilla", version: "26.3", javaMajor: 25, bytes: 7.1e7 }] });
     case "bundle_plan": {
-      const n = args.versions.length * 4300 + args.instances.length * 4400 + args.java.length * 420;
-      return r({ files: n, bytes: args.versions.length * 7.4e8 + args.instances.length * 8.1e8 + args.java.length * 1.5e8, missing: 0 });
+      const n = args.versions.length * 4300 + args.instances.length * 4400 + args.java.length * 420 + (args.servers?.length ?? 0) * 90;
+      return r({ files: n, bytes: args.versions.length * 7.4e8 + args.instances.length * 8.1e8 + args.java.length * 1.5e8 + (args.servers?.length ?? 0) * 8e7, missing: 0 });
     }
     case "game_state":
       return r({ running: !!running, launching: false, game: running, exitCode: null });

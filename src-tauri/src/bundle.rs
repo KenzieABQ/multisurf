@@ -7,6 +7,8 @@
 //! multisurf-bundle.json            what's inside
 //! launcher/…                       files under <data>/launcher (versions, libraries, assets, instances)
 //! java/<runtime>/…                 runtimes under <data>/java
+//! server-kits/<kind>-<version>/…   saved server files under <data>/server-kits, so servers
+//!                                  can be created with no internet (the engine writes these)
 //! ```
 
 use std::collections::{BTreeMap, HashSet};
@@ -39,6 +41,9 @@ pub struct BundleInfo {
     pub versions: Vec<String>,
     pub instances: Vec<String>,
     pub java: Vec<String>,
+    /// Server kits, e.g. "paper-1.21.4". Missing in exports from 0.3.1.
+    #[serde(default)]
+    pub servers: Vec<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -57,6 +62,18 @@ pub struct BundleOptions {
     pub versions: Vec<String>,
     /// Java runtimes Multisurf downloaded, e.g. "25" or "8-x64", with their size.
     pub java: Vec<(String, u64)>,
+    /// Saved server files, one per server type and version that has run here.
+    pub servers: Vec<ServerKitOption>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerKitOption {
+    pub id: String,
+    pub kind: String,
+    pub version: String,
+    pub java_major: u32,
+    pub bytes: u64,
 }
 
 #[derive(Serialize)]
@@ -76,6 +93,18 @@ struct Item {
 
 fn java_root() -> PathBuf {
     app_data_dir().join("java")
+}
+
+fn kits_root() -> PathBuf {
+    app_data_dir().join("server-kits")
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct KitFile {
+    kind: String,
+    version: String,
+    java_major: u32,
 }
 
 fn dir_size(dir: &Path) -> u64 {
@@ -110,7 +139,19 @@ pub fn options(paths: &Paths) -> BundleOptions {
         })
         .unwrap_or_default();
     java.sort();
-    BundleOptions { versions, java }
+    let mut servers: Vec<ServerKitOption> = std::fs::read_dir(kits_root())
+        .map(|rd| {
+            rd.flatten()
+                .filter_map(|e| {
+                    let id = e.file_name().into_string().ok()?;
+                    let kit: KitFile = manifest::read_json(&e.path().join("kit.json")).ok()?;
+                    Some(ServerKitOption { id, kind: kit.kind, version: kit.version, java_major: kit.java_major, bytes: dir_size(&e.path()) })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    servers.sort_by(|a, b| a.id.cmp(&b.id));
+    BundleOptions { versions, java, servers }
 }
 
 /// One name, no path tricks: version ids, instance ids and runtime names.
@@ -140,7 +181,7 @@ fn walk(dir: &Path, prefix: &str, skip: &[&str], out: &mut Vec<Item>) {
 }
 
 /// Every file the chosen versions, instances and runtimes need.
-async fn collect(paths: &Paths, versions: &[String], instances: &[String], java: &[String]) -> Result<(Vec<Item>, usize)> {
+async fn collect(paths: &Paths, versions: &[String], instances: &[String], java: &[String], servers: &[String]) -> Result<(Vec<Item>, usize)> {
     let mut items: Vec<Item> = Vec::new();
     let mut missing = 0;
     let launcher = |p: &Path| -> Option<String> { p.strip_prefix(&paths.root).ok().map(|r| format!("launcher/{}", r.to_string_lossy())) };
@@ -209,26 +250,35 @@ async fn collect(paths: &Paths, versions: &[String], instances: &[String], java:
         }
         walk(&dir, &format!("java/{name}"), &[], &mut items);
     }
+    for id in servers {
+        check_name(id)?;
+        let dir = kits_root().join(id);
+        if !dir.join("kit.json").is_file() {
+            return Err(Error::msg(format!("There are no saved server files for {id}")));
+        }
+        walk(&dir, &format!("server-kits/{id}"), &[], &mut items);
+    }
 
     let mut seen = HashSet::new();
     items.retain(|i| seen.insert(i.name.clone()));
     Ok((items, missing))
 }
 
-pub async fn plan(paths: &Paths, versions: &[String], instances: &[String], java: &[String]) -> Result<BundlePlan> {
-    let (items, missing) = collect(paths, versions, instances, java).await?;
+pub async fn plan(paths: &Paths, versions: &[String], instances: &[String], java: &[String], servers: &[String]) -> Result<BundlePlan> {
+    let (items, missing) = collect(paths, versions, instances, java, servers).await?;
     let bytes = items.iter().filter_map(|i| i.source.symlink_metadata().ok()).map(|m| m.len()).sum();
     Ok(BundlePlan { files: items.len(), bytes, missing })
 }
 
-pub async fn export(paths: &Paths, dest: &Path, versions: &[String], instances: &[String], java: &[String], report: impl Fn(BundleProgress) + Send + 'static) -> Result<BundlePlan> {
-    let (items, missing) = collect(paths, versions, instances, java).await?;
+pub async fn export(paths: &Paths, dest: &Path, versions: &[String], instances: &[String], java: &[String], servers: &[String], report: impl Fn(BundleProgress) + Send + 'static) -> Result<BundlePlan> {
+    let (items, missing) = collect(paths, versions, instances, java, servers).await?;
     let info = BundleInfo {
         format: 1,
         created_at: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
         versions: versions.to_vec(),
         instances: instances.to_vec(),
         java: java.to_vec(),
+        servers: servers.to_vec(),
     };
     let dest = dest.to_path_buf();
     tokio::task::spawn_blocking(move || write_archive(&dest, &info, &items, missing, report))
@@ -308,13 +358,13 @@ fn safe_link(root: &Path, link: &Path, target: &str) -> bool {
 }
 
 pub async fn import(paths: &Paths, file: &Path, report: impl Fn(BundleProgress) + Send + 'static) -> Result<BundleInfo> {
-    let (file, launcher_root, java) = (file.to_path_buf(), paths.root.clone(), java_root());
-    tokio::task::spawn_blocking(move || read_archive(&file, &launcher_root, &java, report))
+    let (file, launcher_root, java, kits) = (file.to_path_buf(), paths.root.clone(), java_root(), kits_root());
+    tokio::task::spawn_blocking(move || read_archive(&file, &launcher_root, &java, &kits, report))
         .await
         .map_err(|e| Error::msg(e.to_string()))?
 }
 
-fn read_archive(file: &Path, launcher_root: &Path, java: &Path, report: impl Fn(BundleProgress)) -> Result<BundleInfo> {
+fn read_archive(file: &Path, launcher_root: &Path, java: &Path, kits: &Path, report: impl Fn(BundleProgress)) -> Result<BundleInfo> {
     let mut zip = zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(file)?))?;
     let info: BundleInfo = {
         let mut entry = zip.by_name(INDEX).map_err(|_| Error::msg("This isn’t a Multisurf export"))?;
@@ -338,6 +388,7 @@ fn read_archive(file: &Path, launcher_root: &Path, java: &Path, report: impl Fn(
         let (root, rest) = match name.split_once('/') {
             Some(("launcher", rest)) => (launcher_root, rest),
             Some(("java", rest)) => (java, rest),
+            Some(("server-kits", rest)) => (kits, rest),
             _ => continue, // Anything else isn't ours to write.
         };
         let Some(dest) = inside(root, rest) else { continue };
@@ -387,17 +438,17 @@ pub fn bundle_options(state: State<'_, AppState>) -> BundleOptions {
 }
 
 #[tauri::command]
-pub async fn bundle_plan(state: State<'_, AppState>, versions: Vec<String>, instances: Vec<String>, java: Vec<String>) -> Result<BundlePlan> {
-    plan(&state.paths, &versions, &instances, &java).await
+pub async fn bundle_plan(state: State<'_, AppState>, versions: Vec<String>, instances: Vec<String>, java: Vec<String>, servers: Option<Vec<String>>) -> Result<BundlePlan> {
+    plan(&state.paths, &versions, &instances, &java, &servers.unwrap_or_default()).await
 }
 
 #[tauri::command]
-pub async fn export_bundle(app: AppHandle, state: State<'_, AppState>, dest: String, versions: Vec<String>, instances: Vec<String>, java: Vec<String>) -> Result<BundlePlan> {
+pub async fn export_bundle(app: AppHandle, state: State<'_, AppState>, dest: String, versions: Vec<String>, instances: Vec<String>, java: Vec<String>, servers: Option<Vec<String>>) -> Result<BundlePlan> {
     let dest = PathBuf::from(dest);
     if dest.extension().and_then(|e| e.to_str()) != Some("multisurf") {
         return Err(Error::msg("Save it as a .multisurf file"));
     }
-    export(&state.paths, &dest, &versions, &instances, &java, move |p| {
+    export(&state.paths, &dest, &versions, &instances, &java, &servers.unwrap_or_default(), move |p| {
         let _ = app.emit(EVENT_PROGRESS, p);
     })
     .await
@@ -425,5 +476,29 @@ mod tests {
         assert!(safe_link(root, &root.join("25/Contents/MacOS/libjli.dylib"), "../Home/lib/libjli.dylib"));
         assert!(!safe_link(root, &root.join("25/x"), "../../../etc/passwd"));
         assert!(!safe_link(root, &root.join("25/x"), "/etc/passwd"));
+    }
+
+    #[test]
+    fn server_kits_round_trip() {
+        let tmp = std::env::temp_dir().join(format!("multisurf-kit-{}", std::process::id()));
+        let src = tmp.join("src/paper-1.21.4");
+        std::fs::create_dir_all(src.join("files/cache")).unwrap();
+        std::fs::write(src.join("kit.json"), r#"{"kind":"paper","version":"1.21.4","javaMajor":21}"#).unwrap();
+        std::fs::write(src.join("files/cache/mojang_1.21.4.jar"), b"jar").unwrap();
+        let mut items = Vec::new();
+        walk(&src, "server-kits/paper-1.21.4", &[], &mut items);
+        let info = BundleInfo { format: 1, created_at: 0, versions: vec![], instances: vec![], java: vec![], servers: vec!["paper-1.21.4".into()] };
+        let file = tmp.join("x.multisurf");
+        write_archive(&file, &info, &items, 0, |_| {}).unwrap();
+
+        let (l, j, k) = (tmp.join("out/launcher"), tmp.join("out/java"), tmp.join("out/server-kits"));
+        let back = read_archive(&file, &l, &j, &k, |_| {}).unwrap();
+        assert_eq!(back.servers, vec!["paper-1.21.4".to_string()]);
+        assert_eq!(std::fs::read(k.join("paper-1.21.4/files/cache/mojang_1.21.4.jar")).unwrap(), b"jar");
+        assert!(k.join("paper-1.21.4/kit.json").is_file());
+        // Exports from 0.3.1 have no "servers" field.
+        let old: BundleInfo = serde_json::from_str(r#"{"format":1,"createdAt":0,"versions":[],"instances":[],"java":[]}"#).unwrap();
+        assert!(old.servers.is_empty());
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

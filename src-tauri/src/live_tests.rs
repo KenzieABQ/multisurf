@@ -228,11 +228,11 @@ async fn export_then_import_launches_offline() {
     std::fs::write(jhome.join("lib/libjli.dylib"), b"lib").unwrap();
     std::os::unix::fs::symlink("../Home/lib/libjli.dylib", a.join("java/25/Contents/MacOS/libjli.dylib")).unwrap();
 
-    let plan = crate::bundle::plan(&pa, &[id.to_string()], &["beta-fun-0001".into()], &["25".into()]).await.unwrap();
+    let plan = crate::bundle::plan(&pa, &[id.to_string()], &["beta-fun-0001".into()], &["25".into()], &[]).await.unwrap();
     println!("plan: {} files, {} MB, {} missing", plan.files, plan.bytes / 1_048_576, plan.missing);
     assert_eq!(plan.missing, 0);
     let file = base.join("beta.multisurf");
-    crate::bundle::export(&pa, &file, &[id.to_string()], &["beta-fun-0001".into()], &["25".into()], |_| {}).await.unwrap();
+    crate::bundle::export(&pa, &file, &[id.to_string()], &["beta-fun-0001".into()], &["25".into()], &[], |_| {}).await.unwrap();
     println!("export: {} MB", std::fs::metadata(&file).unwrap().len() / 1_048_576);
 
     // ── Mac B: empty, then import ──

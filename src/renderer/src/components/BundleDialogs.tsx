@@ -32,6 +32,8 @@ function Check({ checked, onChange, children }: { checked: boolean; onChange: (v
   )
 }
 
+const SERVER_LABEL: Record<string, string> = { vanilla: 'Vanilla', paper: 'Paper', fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge' }
+
 const toggle = (list: string[], item: string, on: boolean) => (on ? [...new Set([...list, item])] : list.filter((x) => x !== item))
 
 export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: Launcher; open: boolean; onClose: () => void }) {
@@ -39,6 +41,7 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
   const [versions, setVersions] = useState<string[]>([])
   const [instances, setInstances] = useState<string[]>([])
   const [java, setJava] = useState<string[]>([])
+  const [servers, setServers] = useState<string[]>([])
   const [plan, setPlan] = useState<BundlePlan | null>(null)
   const [planError, setPlanError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -55,17 +58,18 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
       setInstances(sel ? [sel.id] : [])
       setVersions(!sel && launcher.selectedVersion && o.versions.includes(launcher.selectedVersion) ? [launcher.selectedVersion] : [])
       setJava(o.java.filter(([n]) => !n.endsWith('-x64')).slice(-1).map(([n]) => n))
+      setServers([])
     })
   }, [isOpen, launcher.selectedInstance, launcher.selectedVersion, setProgress])
 
   useEffect(() => {
-    if (!isOpen || (!versions.length && !instances.length && !java.length)) return setPlan(null)
+    if (!isOpen || (!versions.length && !instances.length && !java.length && !servers.length)) return setPlan(null)
     let alive = true
     setPlanError(null)
     const t = setTimeout(
       () =>
         api
-          .bundlePlan(versions, instances, java)
+          .bundlePlan(versions, instances, java, servers)
           .then((p) => alive && setPlan(p))
           .catch((e) => alive && (setPlan(null), setPlanError(errorMessage(e)))),
       200
@@ -74,7 +78,14 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
       alive = false
       clearTimeout(t)
     }
-  }, [isOpen, versions, instances, java])
+  }, [isOpen, versions, instances, java, servers])
+
+  // A server needs its Java to start, so choosing one brings its Java along when it's here.
+  const pickServer = (id: string, on: boolean) => {
+    setServers((l) => toggle(l, id, on))
+    const major = options?.servers.find((k) => k.id === id)?.javaMajor
+    if (on && major && options?.java.some(([n]) => n === String(major))) setJava((l) => toggle(l, String(major), true))
+  }
 
   const run = async () => {
     if (!isTauri) return
@@ -83,7 +94,7 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
     if (!dest) return
     setBusy(true)
     try {
-      const done = await api.exportBundle(dest.endsWith('.multisurf') ? dest : `${dest}.multisurf`, versions, instances, java)
+      const done = await api.exportBundle(dest.endsWith('.multisurf') ? dest : `${dest}.multisurf`, versions, instances, java, servers)
       toast(`Exported ${done.files.toLocaleString()} files (${formatBytes(done.bytes)})`)
       onClose()
     } catch (e) {
@@ -94,7 +105,7 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
     }
   }
 
-  const nothing = !versions.length && !instances.length && !java.length
+  const nothing = !versions.length && !instances.length && !java.length && !servers.length
   return (
     <DialogPrimitive.Root open={isOpen} onOpenChange={(v) => !v && !busy && onClose()}>
       <DialogPrimitive.Portal>
@@ -105,7 +116,7 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
         >
           <DialogPrimitive.Title className="text-lg font-semibold">Export for offline use</DialogPrimitive.Title>
           <p className="mt-1 text-sm text-fg-3">
-            Packs what you choose into one file. Import it in Multisurf on another Mac and these launch with no internet.
+            Packs what you choose into one file. Import it in Multisurf on another Mac to play, and create servers, with no internet.
           </p>
           {!options ? (
             <Loader2 className="mx-auto my-10 size-5 animate-spin text-fg-3" />
@@ -122,6 +133,15 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
               {options.versions.map((v) => (
                 <Check key={v} checked={versions.includes(v)} onChange={(on) => setVersions((l) => toggle(l, v, on))}>
                   Minecraft {v}
+                </Check>
+              ))}
+              <h3 className="px-2 pb-0.5 pt-2 text-xs font-medium text-fg-3">Server files (to create servers offline)</h3>
+              {options.servers.length === 0 && (
+                <p className="px-2 py-1 text-sm text-fg-3">Start a server once and its files are saved here, ready to export.</p>
+              )}
+              {options.servers.map((k) => (
+                <Check key={k.id} checked={servers.includes(k.id)} onChange={(on) => pickServer(k.id, on)}>
+                  {SERVER_LABEL[k.kind] ?? k.kind} {k.version} <span className="text-fg-3">· Java {k.javaMajor} · {formatBytes(k.bytes)}</span>
                 </Check>
               ))}
               <h3 className="px-2 pb-0.5 pt-2 text-xs font-medium text-fg-3">Java</h3>
@@ -175,7 +195,7 @@ export function useImport(launcher: Launcher) {
     if (typeof file !== 'string') return
     const ok = await confirmed({
       title: 'Import this export?',
-      detail: 'Its versions, instances and Java are added to this Mac. Instances with the same name are replaced with the ones in the file.',
+      detail: 'Its versions, instances, server files and Java are added to this Mac. Instances with the same name are replaced with the ones in the file.',
       confirmLabel: 'Import'
     })
     if (!ok) return
@@ -188,7 +208,8 @@ export function useImport(launcher: Launcher) {
       const parts = [
         info.instances.length && `${info.instances.length} ${info.instances.length === 1 ? 'instance' : 'instances'}`,
         info.versions.length && `Minecraft ${info.versions.join(', ')}`,
-        info.java.length && `Java ${info.java.join(', ')}`
+        info.java.length && `Java ${info.java.join(', ')}`,
+        info.servers?.length && `server files for ${info.servers.join(', ')}`
       ].filter(Boolean)
       toast(`Imported ${parts.join(', ')}. Ready to play offline.`)
     } catch (e) {

@@ -177,9 +177,19 @@ export interface JavaProgress {
   done: boolean;
 }
 
+export interface ServerKitOption {
+  id: string;
+  kind: string;
+  version: string;
+  javaMajor: number;
+  bytes: number;
+}
+
 export interface BundleOptions {
   versions: string[];
   java: [string, number][];
+  /** Saved server files, one per server type and version that has run on this Mac. */
+  servers: ServerKitOption[];
 }
 
 export interface BundlePlan {
@@ -194,6 +204,7 @@ export interface BundleInfo {
   versions: string[];
   instances: string[];
   java: string[];
+  servers?: string[];
 }
 
 export interface BundleProgress {
@@ -246,9 +257,10 @@ export const api = {
   installContent: (target: Target, kind: ContentKind, projectId: string) => invoke<string[]>("install_content", { target, kind, projectId }),
 
   bundleOptions: () => invoke<BundleOptions>("bundle_options"),
-  bundlePlan: (versions: string[], instances: string[], java: string[]) => invoke<BundlePlan>("bundle_plan", { versions, instances, java }),
-  exportBundle: (dest: string, versions: string[], instances: string[], java: string[]) =>
-    invoke<BundlePlan>("export_bundle", { dest, versions, instances, java }),
+  bundlePlan: (versions: string[], instances: string[], java: string[], servers: string[]) =>
+    invoke<BundlePlan>("bundle_plan", { versions, instances, java, servers }),
+  exportBundle: (dest: string, versions: string[], instances: string[], java: string[], servers: string[]) =>
+    invoke<BundlePlan>("export_bundle", { dest, versions, instances, java, servers }),
   importBundle: (file: string) => invoke<BundleInfo>("import_bundle", { file }),
 
   gameState: () => invoke<GameState>("game_state"),

@@ -48,7 +48,17 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
   // Servers
   handle('servers:list', () => manager.list())
   handle('system:info', () => systemInfo())
-  handle('versions:list', (_w, kind) => listVersions(parseKind(kind)))
+  handle('versions:list', async (_w, kind) => {
+    const k = parseKind(kind)
+    try {
+      return await listVersions(k)
+    } catch (err) {
+      // Offline: offer the versions there are saved server files for.
+      const saved = await manager.kits.versions(k)
+      if (saved.length) return saved
+      throw err
+    }
+  })
   handle('servers:create', (_w, input) => manager.create(parseCreateInput(input)))
   handle('servers:start', (_w, sid) => manager.start(id(sid)))
   handle('servers:stop', (_w, sid) => manager.stop(id(sid)))
