@@ -12,7 +12,7 @@ export function gameStatus(l: Launcher): GameStatus {
 /** The one main action, in every page's title bar, changing with the game's state (Multisurf's ServerControls). */
 export function LaunchControls({ launcher }: { launcher: Launcher }) {
   const status = gameStatus(launcher)
-  const version = launcher.selectedVersion
+  const version = launcher.selectedInstance?.name ?? launcher.selectedVersion
 
   if (status === 'launching') {
     return (
@@ -33,7 +33,7 @@ export function LaunchControls({ launcher }: { launcher: Launcher }) {
   return (
     <Button
       variant="primary"
-      onClick={() => version && launcher.launch(version)}
+      onClick={() => void launcher.play()}
       disabled={!version || !launcher.activeProfile}
       tip={version ? `Play ${version}` : 'Choose a version'}
       shortcut="⌘R"
@@ -47,14 +47,14 @@ export function LaunchControls({ launcher }: { launcher: Launcher }) {
 /** Play and Stop side by side, for the Play page header (Multisurf's PowerControls). */
 export function PowerControls({ launcher }: { launcher: Launcher }) {
   const status = gameStatus(launcher)
-  const version = launcher.selectedVersion
+  const version = launcher.selectedInstance?.name ?? launcher.selectedVersion
   return (
     <div className="flex items-center gap-2">
       <Button
         variant={status === 'ready' ? 'primary' : 'secondary'}
         className="h-9 px-4"
         disabled={status !== 'ready' || !version || !launcher.activeProfile}
-        onClick={() => version && launcher.launch(version)}
+        onClick={() => void launcher.play()}
         tip={launcher.activeProfile ? `Play ${version ?? ''}` : 'Add an account first'}
         shortcut="⌘R"
       >

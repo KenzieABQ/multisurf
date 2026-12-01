@@ -1,4 +1,5 @@
-import type { VersionKind } from '@/lib/api'
+import { useState } from 'react'
+import type { Instance, VersionKind } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 // Drawn blocks, the same isometric 4×4 cubes Multisurf uses as server stand-ins.
@@ -114,19 +115,70 @@ export const GAME_STATUS: Record<GameStatus, { label: string; dot: string; text:
   running: { label: 'Running', dot: 'bg-success', text: 'text-success' }
 }
 
-/** A version's block with an optional status dot in the corner, like Multisurf's server avatar. */
-export function VersionAvatar({ kind, size = 32, status }: { kind?: VersionKind; size?: number; status?: GameStatus }) {
+/** The official icon for a version: Minecraft's grass block for releases, the crafting
+ * table for snapshots (both from Mojang's asset server), a drawn block for old betas and
+ * alphas, or while offline. */
+export function VersionIcon({ kind, size = 32 }: { kind?: VersionKind; size?: number }) {
+  const [failed, setFailed] = useState(false)
+  const brand = kind === 'snapshot' ? 'snapshot' : kind === 'old_beta' || kind === 'old_alpha' ? null : 'vanilla'
+  if (!brand || failed) return <VersionBlock kind={kind} size={size} />
+  return (
+    <img
+      src={window.api.brandIconUrl(brand)}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      onError={() => setFailed(true)}
+      className="shrink-0 object-contain"
+      style={{ width: size, height: size }}
+    />
+  )
+}
+
+function StatusDot({ status, size }: { status?: GameStatus; size: number }) {
+  if (!status) return null
   const dot = Math.max(8, Math.round(size * 0.28))
   return (
+    <span
+      className={cn('absolute -bottom-0.5 -right-0.5 rounded-full ring-2 ring-canvas', GAME_STATUS[status].dot, GAME_STATUS[status].pulse && 'animate-pulse')}
+      style={{ width: dot, height: dot }}
+      aria-hidden="true"
+    />
+  )
+}
+
+/** A version's icon with an optional status dot in the corner, like Multisurf's server avatar. */
+export function VersionAvatar({ kind, size = 32, status }: { kind?: VersionKind; size?: number; status?: GameStatus }) {
+  return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
-      <VersionBlock kind={kind} size={size} />
-      {status && (
-        <span
-          className={cn('absolute -bottom-0.5 -right-0.5 rounded-full ring-2 ring-canvas', GAME_STATUS[status].dot, GAME_STATUS[status].pulse && 'animate-pulse')}
-          style={{ width: dot, height: dot }}
-          aria-hidden="true"
+      <VersionIcon kind={kind} size={size} />
+      <StatusDot status={status} size={size} />
+    </span>
+  )
+}
+
+/** An instance: its modpack's icon, else its loader's logo (Fabric, Quilt), else the grass block. */
+export function InstanceAvatar({ instance, size = 32, status }: { instance: Pick<Instance, 'iconUrl' | 'loader'>; size?: number; status?: GameStatus }) {
+  const [failed, setFailed] = useState(false)
+  const src = instance.iconUrl && !failed ? instance.iconUrl : instance.loader !== 'vanilla' && !failed ? window.api.brandIconUrl(instance.loader) : null
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="shrink-0 rounded-[22%] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]"
+          style={{ width: size, height: size, imageRendering: size >= 48 ? 'auto' : 'pixelated' }}
         />
+      ) : (
+        <VersionIcon kind="release" size={size} />
       )}
+      <StatusDot status={status} size={size} />
     </span>
   )
 }

@@ -343,21 +343,47 @@ pub fn serve_asset(app: AppHandle, request: tauri::http::Request<Vec<u8>>, respo
     use base64::Engine as _;
     let uri = request.uri().clone();
     tauri::async_runtime::spawn(async move {
-        let kind = uri.host().unwrap_or_default().to_string();
-        let name = percent_decode(uri.path().trim_start_matches('/'));
+        let (kind, name) = asset_target(uri.host(), uri.path());
         let not_found = || tauri::http::Response::builder().status(404).body(Vec::new()).unwrap();
+        let image = |bytes: Vec<u8>, kind: &str| {
+            tauri::http::Response::builder()
+                .status(200)
+                .header("Content-Type", kind)
+                .header("Cache-Control", "max-age=3600")
+                .header("Access-Control-Allow-Origin", "*")
+                .body(bytes)
+                .unwrap()
+        };
+        // Screenshots from a game folder, read by the app.
+        if kind == "content" {
+            let state = app.state::<crate::commands::AppState>();
+            let response = match crate::library::content_image(&state, &name).and_then(|p| Ok(std::fs::read(p)?)) {
+                Ok(data) => match crate::brand::image_type(&data) {
+                    Some(t) => image(data, t),
+                    None => not_found(),
+                },
+                Err(_) => not_found(),
+            };
+            return responder.respond(response);
+        }
+        // Official icons come from the app itself, so the engine isn't started for them.
+        if kind == "brand" && crate::brand::is_brand(&name) {
+            let http = app.state::<crate::commands::AppState>().http.clone();
+            let response = match crate::brand::icon(&http, &name).await {
+                Ok(data) => {
+                    let t = crate::brand::image_type(&data).unwrap_or("image/png");
+                    image(data, t)
+                }
+                Err(_) => not_found(),
+            };
+            return responder.respond(response);
+        }
         let result = app.state::<EngineHost>().call(&app, "asset:get", vec![json!(kind), json!(name)]).await;
         let response = match result {
             Ok(Value::Object(o)) => {
                 let bytes = o.get("base64").and_then(Value::as_str).and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok());
                 match bytes {
-                    Some(bytes) => tauri::http::Response::builder()
-                        .status(200)
-                        .header("Content-Type", o.get("type").and_then(Value::as_str).unwrap_or("image/png"))
-                        .header("Cache-Control", "max-age=3600")
-                        .header("Access-Control-Allow-Origin", "*")
-                        .body(bytes)
-                        .unwrap(),
+                    Some(bytes) => image(bytes, o.get("type").and_then(Value::as_str).unwrap_or("image/png")),
                     None => not_found(),
                 }
             }
@@ -365,6 +391,19 @@ pub fn serve_asset(app: AppHandle, request: tauri::http::Request<Vec<u8>>, respo
         };
         responder.respond(response);
     });
+}
+
+/// `multisurf://localhost/brand/fabric` (how macOS WebKit sends custom schemes) and
+/// `multisurf://brand/fabric` both mean kind "brand", name "fabric".
+fn asset_target(host: Option<&str>, path: &str) -> (String, String) {
+    let path = path.trim_start_matches('/');
+    match host {
+        Some(h) if !h.is_empty() && h != "localhost" => (h.to_string(), percent_decode(path)),
+        _ => {
+            let (kind, name) = path.split_once('/').unwrap_or((path, ""));
+            (kind.to_string(), percent_decode(name))
+        }
+    }
 }
 
 fn percent_decode(s: &str) -> String {
@@ -388,6 +427,16 @@ fn percent_decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::percent_decode;
+
+    #[test]
+    fn reads_both_custom_scheme_forms() {
+        use super::asset_target;
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(asset_target(Some("localhost"), "/brand/fabric"), pair("brand", "fabric"));
+        assert_eq!(asset_target(Some("localhost"), "/skin/Steve%20Two"), pair("skin", "Steve Two"));
+        assert_eq!(asset_target(Some("brand"), "/vanilla"), pair("brand", "vanilla"));
+        assert_eq!(asset_target(None, "/icon/ab12cd34"), pair("icon", "ab12cd34"));
+    }
 
     #[test]
     fn decodes_player_names() {

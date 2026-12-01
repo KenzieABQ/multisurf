@@ -389,6 +389,14 @@ export function installMockApi(): void {
       await halt(id)
       await boot(id)
     },
+    cancelInstall: async (id) => {
+      log(id, 'Setup stopped.', 'app')
+      setState(id, {
+        status: 'stopped',
+        install: undefined,
+        problem: { code: 'install-failed', title: 'Setup was stopped', detail: 'Nothing was installed yet.', fix: { label: 'Set up again', action: { type: 'retry-install' } } }
+      })
+    },
     sendCommand: async (id, command) => {
       log(id, `> ${command}`, 'command')
       log(id, command === 'list' ? '[18:31:00 INFO]: There are 0 of a max of 10 players online:' : '[18:31:00 INFO]: Unknown or incomplete command.')

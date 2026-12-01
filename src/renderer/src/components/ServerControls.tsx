@@ -1,4 +1,4 @@
-import { Loader2, Play, RotateCw, Square } from 'lucide-react'
+import { Loader2, Play, RotateCw, Square, X } from 'lucide-react'
 import type { ServerSummary } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/lib/hooks'
@@ -23,7 +23,12 @@ export function ServerControls({ server }: { server: ServerSummary }) {
 
   switch (state.status) {
     case 'installing':
-      return null
+      return (
+        <Button onClick={() => run('cancel', () => window.api.cancelInstall(config.id))} disabled={busy === 'cancel'} tip="Stop downloading and installing">
+          <X />
+          Stop setup
+        </Button>
+      )
     case 'stopped':
     case 'crashed':
       return (
@@ -72,7 +77,14 @@ export function PowerControls({ server }: { server: ServerSummary }) {
   const { config, state } = server
   const { busy, run } = useAction()
   const status = state.status
-  if (status === 'installing') return null
+  if (status === 'installing') {
+    return (
+      <Button className="h-9 px-4" onClick={() => run('cancel', () => window.api.cancelInstall(config.id))} disabled={busy === 'cancel'} tip="Stop downloading and installing">
+        {busy === 'cancel' ? <Loader2 className="animate-spin" /> : <X />}
+        Stop setup
+      </Button>
+    )
+  }
   const canStart = status === 'stopped' || status === 'crashed'
   const running = status === 'running'
   const canStop = running || status === 'starting'

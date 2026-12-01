@@ -29,6 +29,8 @@ export interface DownloadOptions {
   sha256?: string
   sha512?: string
   onProgress?: (received: number, total: number) => void
+  /** Stops the download; it then rejects and leaves nothing behind. */
+  signal?: AbortSignal
 }
 
 /**
@@ -38,7 +40,7 @@ export interface DownloadOptions {
 export async function downloadFile(url: string, dest: string, opts: DownloadOptions = {}): Promise<void> {
   await mkdir(dirname(dest), { recursive: true })
   const part = `${dest}.part`
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow' })
+  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: opts.signal })
   if (!res.ok || !res.body) throw new Error(`Download from ${new URL(url).host} failed (${res.status})`)
 
   const total = Number(res.headers.get('content-length') ?? 0)
@@ -62,7 +64,7 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
   })
 
   try {
-    await pipeline(Readable.fromWeb(res.body as never), meter, createWriteStream(part))
+    await pipeline(Readable.fromWeb(res.body as never), meter, createWriteStream(part), { signal: opts.signal })
     opts.onProgress?.(received, total || received)
     if (hash && expected) {
       const actual = hash.digest('hex')

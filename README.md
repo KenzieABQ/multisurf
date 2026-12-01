@@ -62,11 +62,15 @@ The sidebar switches between **Play** and **Servers** (⌥⌘1, ⌥⌘2).
 - **Apple silicon:** picks a native arm64 Java that fits each version. 1.13 to 1.18 run natively with Mojang's arm64 LWJGL, and 1.12.2 and older use x86_64 Java under Rosetta 2.
 - **Play on this server:** opens Minecraft straight into one of your servers, at the server's version. If the server is stopped, **Start and play** starts it first. It's on each server's Overview, on the Play page and in the menu bar.
 - **Host:** any release or snapshot in Versions opens the new-server wizard with that version picked.
+- **Library:** instances, each a Minecraft version (plain, Fabric or Quilt) with its own game folder. Browse an instance's mods, resource packs, shader packs, worlds and screenshots. Turn them on and off, move them to the Trash, drop files in, or get more from Discover.
+- **Discover:** modpacks, mods, resource packs and shaders from Modrinth. Modpacks (Fabric and Quilt, such as Fabulously Optimized) install as new instances. Mods come with their required dependencies, and ones you already have aren't added twice.
+- **Java when you need it:** if no Java fits, Play downloads Temurin by itself. Settings › Java also has one-click downloads, including Intel Java 8 for 1.12.2 and older.
 - Settings for memory, Java and its arguments, the game folder and window size. A console with the game's output, and the Java runtimes downloaded for servers are used for the game too.
 
 ### Servers
 
 - **Create:** a wizard picks the play style (Plain/Vanilla, Plugins/Paper, or Mods with Fabric, NeoForge or Forge), version and memory, then downloads Java and the server. Forge and NeoForge run their own official installers.
+- **Stop setup:** a server that's still downloading or installing can be stopped from its Overview or title bar.
 - **Overview:** status, the join address, players online, recent messages, and problems with a one-click fix.
 - **Console:** live log, search, warnings filter, command history.
 - **Players:** who's online, allowed players (whitelist), operators and bans, with each player's face from their Mojang skin. Uses console commands while running and edits the files directly while stopped.
@@ -103,7 +107,7 @@ App data is in `~/Library/Application Support/Multisurf` (moved there automatica
 - `java/<version>/`: Java runtimes the app downloaded
 - `brand/`: the official icons, cached
 - `app-settings.json`: app preferences
-- `launcher/`: the launcher's own files: settings, offline accounts, Minecraft versions, libraries, assets, and the default game folder `launcher/minecraft/`
+- `launcher/`: the launcher's own files: settings, offline accounts, Minecraft versions, libraries, assets, the default game folder `launcher/minecraft/`, and `launcher/instances/<id>/` (each instance's settings and game folder)
 
 ## Code map
 
@@ -129,6 +133,8 @@ App data is in `~/Library/Application Support/Multisurf` (moved there automatica
 | `src-tauri/src/shell.rs` | Menu bar icon, notifications, open at login |
 | `src-tauri/src/launcher.rs`, `manifest.rs`, `downloader.rs`, `java_detector.rs` | The game launcher |
 | `src-tauri/src/profiles.rs` | Offline accounts |
+| `src-tauri/src/instances.rs`, `content.rs`, `modrinth.rs`, `library.rs` | Instances and modpacks, what's in a game folder, Modrinth |
+| `src-tauri/src/java_install.rs`, `brand.rs` | Downloading Java for the game; the official icons |
 | `src/renderer/src/components/` | Sidebar (Play and Servers), switchers, block icons, controls |
 | `src/renderer/src/screens/` | Play pages; `screens/servers/` has one file per server page, plus the wizard |
 

@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import {
   api,
   events,
+  type Instance,
+  type JavaProgress,
+  type LibraryProgress,
   type ConsoleLine,
   type GameState,
   type JavaInstall,
@@ -16,7 +19,7 @@ import {
 } from "./api";
 import { errorMessage } from "./utils";
 
-export type View = "play" | "versions" | "accounts" | "settings" | "console";
+export type View = "play" | "library" | "discover" | "versions" | "console" | "accounts";
 export type LogLine = ConsoleLine & { id: number };
 
 const MAX_LINES = 5000;
@@ -34,6 +37,11 @@ export function useLauncher() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [status, setStatus] = useState<LaunchStatus | null>(null);
   const [lines, setLines] = useState<LogLine[]>([]);
+  const [instances, setInstances] = useState<Instance[] | null>(null);
+  /** Java downloads in progress, keyed "25" or "8-x64". */
+  const [javaJobs, setJavaJobs] = useState<Record<string, JavaProgress>>({});
+  /** Modpack installs in progress, keyed by Modrinth project id. */
+  const [libraryJobs, setLibraryJobs] = useState<Record<string, LibraryProgress>>({});
 
   const lineId = useRef(0);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -52,9 +60,27 @@ export function useLauncher() {
 
     setJavaScanning(true);
     api.detectJava().then(setJavas).catch(report).finally(() => setJavaScanning(false));
+    api.listInstances().then(setInstances).catch(report);
 
     const subs = [
       events.onProgress(setProgress),
+      events.onJavaProgress((p) =>
+        setJavaJobs((jobs) => {
+          const key = p.x64 ? `${p.major}-x64` : String(p.major);
+          const next = { ...jobs };
+          if (p.done) delete next[key];
+          else next[key] = p;
+          return next;
+        }),
+      ),
+      events.onLibraryProgress((p) =>
+        setLibraryJobs((jobs) => {
+          const next = { ...jobs };
+          if (p.done) delete next[p.key];
+          else next[p.key] = p;
+          return next;
+        }),
+      ),
       events.onStatus(setStatus),
       events.onGameState((s) => {
         setGame(s);
@@ -91,6 +117,53 @@ export function useLauncher() {
     api.listVersions(true).then(setVersions).catch(report).finally(() => setVersionsLoading(false));
   }, [report]);
 
+  const refreshInstances = useCallback(() => api.listInstances().then(setInstances).catch(report), [report]);
+
+  /** Download Temurin Java for the game (x64: the Intel build, for Minecraft 1.12.2 and older). */
+  const installJava = useCallback(
+    async (major: number, x64 = false) => {
+      const key = x64 ? `${major}-x64` : String(major);
+      setJavaJobs((jobs) => ({ ...jobs, [key]: { major, x64, received: 0, total: 0, done: false } }));
+      try {
+        const j = await api.installJava(major, x64);
+        toast(`Java ${j.version} is ready`);
+        setJavas(await api.detectJava(true));
+      } catch (e) {
+        report(e);
+      } finally {
+        setJavaJobs((jobs) => {
+          const next = { ...jobs };
+          delete next[key];
+          return next;
+        });
+      }
+    },
+    [report],
+  );
+
+  /** Install a Modrinth modpack as a new instance, and select it. */
+  const installModpack = useCallback(
+    async (projectId: string, title: string) => {
+      setLibraryJobs((jobs) => ({ ...jobs, [projectId]: { key: projectId, label: `Installing ${title}`, progress: null, done: false } }));
+      try {
+        const instance = await api.installModpack(projectId);
+        await api.listInstances().then(setInstances);
+        toast(`${instance.name} is installed`);
+        return instance;
+      } catch (e) {
+        report(e);
+        return null;
+      } finally {
+        setLibraryJobs((jobs) => {
+          const next = { ...jobs };
+          delete next[projectId];
+          return next;
+        });
+      }
+    },
+    [report],
+  );
+
   const rescanJava = useCallback(() => {
     setJavaScanning(true);
     api.detectJava(true).then(setJavas).catch(report).finally(() => setJavaScanning(false));
@@ -109,16 +182,20 @@ export function useLauncher() {
   );
 
   const selectedVersion = settings?.selectedVersion ?? versions?.latestRelease ?? null;
+  const selectedInstance: Instance | null = useMemo(
+    () => (settings?.selectedInstance ? (instances?.find((i) => i.id === settings.selectedInstance) ?? null) : null),
+    [settings?.selectedInstance, instances],
+  );
 
   // ── launching ──
   const launch = useCallback(
-    async (versionId: string, join?: string) => {
+    async (versionId: string, join?: string, instanceId?: string) => {
       setProgress(null);
       setStatus({ phase: "preparing", message: `Resolving ${versionId}` });
-      const title = join ? `Launching ${versionId} → ${join}` : `Launching ${versionId}`;
+      const title = join ? `Launching ${versionId} → ${join}` : instanceId ? `Launching instance ${instanceId}` : `Launching ${versionId}`;
       setLines((prev) => prev.concat({ id: lineId.current++, stream: "launcher", text: `──────── ${title} ────────` }));
       try {
-        await api.launchGame(versionId, join);
+        await api.launchGame(versionId, join, instanceId);
         // Installed state may have changed.
         api.listVersions().then(setVersions).catch(() => {});
       } catch (e) {
@@ -127,6 +204,19 @@ export function useLauncher() {
       }
     },
     [report],
+  );
+
+  /** Play what's selected: an instance, or a plain Minecraft version. */
+  const play = useCallback(() => {
+    if (selectedInstance) return launch(selectedInstance.versionId, undefined, selectedInstance.id);
+    if (selectedVersion) return launch(selectedVersion);
+  }, [selectedInstance, selectedVersion, launch]);
+
+  /** Choose what Play starts. */
+  const select = useCallback(
+    (choice: { instance: string } | { version: string }) =>
+      "instance" in choice ? updateSettings({ selectedInstance: choice.instance }) : updateSettings({ selectedVersion: choice.version, selectedInstance: null }),
+    [updateSettings],
   );
 
   const stop = useCallback(() => api.stopGame().catch(report), [report]);
@@ -154,7 +244,16 @@ export function useLauncher() {
     lines,
     clearConsole,
     launch,
+    play,
+    select,
     stop,
+    instances,
+    selectedInstance,
+    refreshInstances,
+    javaJobs,
+    installJava,
+    libraryJobs,
+    installModpack,
     report,
   };
 }

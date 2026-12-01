@@ -23,6 +23,7 @@ let settings = {
   javaPath: null as string | null,
   gameDir: null as string | null,
   selectedVersion: "26.3" as string | null,
+  selectedInstance: null as string | null,
   showSnapshots: false,
   concurrency: 48,
   patchLwjglArm64: true,
@@ -70,6 +71,64 @@ const javas = [
 ];
 
 let running: { pid: number; version: string; username: string } | null = null;
+
+const icon = (seed: number) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="hsl(${seed} 45% 30%)"/><rect x="2" y="2" width="4" height="4" fill="hsl(${seed} 70% 65%)"/></svg>`,
+  )}`;
+
+let instances: any[] = [
+  {
+    id: "fabulously-optimized-3f9a",
+    name: "Fabulously Optimized",
+    minecraft: "26.3",
+    loader: "fabric",
+    loaderVersion: "0.20.1",
+    versionId: "fabric-loader-0.20.1-26.3",
+    iconUrl: icon(150),
+    modpack: { projectId: "1KVo5zza", versionId: "x", versionNumber: "9.2.0", title: "Fabulously Optimized" },
+    createdAt: Date.now() / 1000 - 86400,
+    lastPlayed: Date.now() / 1000 - 3600,
+    gameDir: "~/Library/Application Support/Multisurf/launcher/instances/fabulously-optimized-3f9a/minecraft",
+  },
+];
+
+const contentFor: Record<string, any[]> = {
+  mods: [
+    ["Sodium", "0.7.3", "The fastest rendering optimization mod for Minecraft.", 120],
+    ["Lithium", "0.16.2", "Improves game physics, mob AI and block ticking.", 40],
+    ["Iris", "1.9.6", "A modern shaders mod compatible with OptiFine shaders.", 280],
+    ["Mod Menu", "21.0.2", "Adds a mod menu to view the list of mods you have installed.", 200],
+    ["AppleSkin", "3.0.10", "Food and hunger information in the HUD.", 0],
+  ].map(([name, version, description, hue], i) => ({ file: `${String(name).toLowerCase()}.jar${i === 4 ? ".disabled" : ""}`, name, version, description, icon: icon(hue as number), enabled: i !== 4, size: 900000, modified: 0, isDir: false })),
+  resourcepacks: [
+    { file: "FreshAnimations_v1.11.2.zip", name: "FreshAnimations_v1.11.2", version: null, description: "Fresh Animations by FreshLX", icon: icon(30), enabled: true, size: 4200000, modified: 0, isDir: false },
+  ],
+  shaderpacks: [],
+  worlds: [
+    { file: "New World", name: "New World", version: null, description: null, icon: icon(100), enabled: true, size: 0, modified: Date.now() / 1000 - 7200, isDir: true },
+  ],
+  screenshots: [],
+};
+
+const hits = (type: string) =>
+  [
+    ["Fabulously Optimized", "robotkoer", "Improved performance and graphics, with good defaults.", 5400000, ["fabric", "quilt"]],
+    ["Simply Optimized", "JustAlittleWolf", "The best performance-enhancing mods, nothing else.", 2100000, ["fabric"]],
+    ["Additive", "Bawnorton", "A cohesive set of vanilla-friendly additions and optimizations.", 900000, ["fabric"]],
+  ].map(([title, author, description, downloads, cats], i) => ({
+    projectId: `${type}-${i}`,
+    slug: String(title).toLowerCase().replace(/ /g, "-"),
+    title: type === "modpack" ? title : `${title} ${type}`,
+    description,
+    author,
+    downloads,
+    iconUrl: icon(i * 90 + 20),
+    categories: cats,
+    displayCategories: cats,
+    versions: ["26.3"],
+    projectType: type,
+  }));
 let timer: number | undefined;
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -148,6 +207,57 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       return r(javas);
     case "probe_java":
       return r(javas[0]);
+    case "install_java": {
+      for (let r = 0; r <= 10; r++) {
+        await delay(150);
+        emit("java-progress", { major: args.major, x64: args.x64, received: r * 4.5e6, total: 4.5e7, done: r === 10 });
+      }
+      return r({ path: `/java/${args.major}`, version: `${args.major}.0.1`, major: args.major, arch: args.x64 ? "x86_64" : "arm64", vendor: "Eclipse Adoptium", rosetta: !!args.x64 });
+    }
+    case "list_instances":
+      return r(structuredClone(instances));
+    case "create_instance": {
+      const i = { ...instances[0], id: `inst-${Date.now()}`, name: args.name, minecraft: args.minecraft, loader: args.loader, iconUrl: null, modpack: null, lastPlayed: null, versionId: args.minecraft };
+      instances.push(i);
+      return r(i);
+    }
+    case "rename_instance":
+      instances = instances.map((i) => (i.id === args.id ? { ...i, name: args.name } : i));
+      return r(instances.find((i) => i.id === args.id));
+    case "delete_instance":
+      instances = instances.filter((i) => i.id !== args.id);
+      return r(undefined);
+    case "install_modpack": {
+      const hit = hits("modpack").find((h) => h.projectId === args.projectId)!;
+      for (let n = 0; n <= 50; n += 5) {
+        await delay(120);
+        emit("library-progress", { key: args.projectId, label: "Downloading 50 mods and files", progress: { stage: "modpack", done: n, total: 50, downloaded: n, bytes: 0, finished: false }, done: false });
+      }
+      emit("library-progress", { key: args.projectId, label: "Installed", progress: null, done: true });
+      const i = { ...instances[0], id: `${hit.slug}-${Date.now() % 10000}`, name: String(hit.title), iconUrl: hit.iconUrl, modpack: { ...instances[0].modpack, title: String(hit.title) } };
+      instances.push(i);
+      return r(i);
+    }
+    case "modrinth_search":
+      await delay(200);
+      return r({ hits: hits(args.projectType).filter((h) => !args.query || String(h.title).toLowerCase().includes(String(args.query).toLowerCase())), totalHits: 3, offset: 0 });
+    case "list_content":
+      return r(structuredClone(contentFor[args.kind] ?? []));
+    case "set_content_enabled": {
+      const item = contentFor[args.kind].find((c) => c.file === args.file)!;
+      item.enabled = args.enabled;
+      item.file = args.enabled ? item.file.replace(/\.disabled$/, "") : `${item.file}.disabled`;
+      return r(item.file);
+    }
+    case "remove_content":
+      contentFor[args.kind] = contentFor[args.kind].filter((c) => c.file !== args.file);
+      return r(undefined);
+    case "add_content":
+    case "open_content_folder":
+      return r(0);
+    case "install_content":
+      await delay(500);
+      return r(["mod.jar"]);
     case "game_state":
       return r({ running: !!running, launching: false, game: running, exitCode: null });
     case "launch_game":

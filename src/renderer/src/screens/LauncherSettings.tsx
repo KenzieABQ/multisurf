@@ -1,56 +1,28 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { open } from '@tauri-apps/plugin-dialog'
-import { FolderOpen, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import { Check, Download, FolderOpen, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
-import type { AppInfo, AppSettings } from '@shared/types'
 import { api, isTauri, type JavaInstall } from '@/lib/api'
-import { setAppearance, useAppearance, type Appearance } from '@/lib/appearance'
-import type { Launcher } from '@/lib/useLauncher'
-import { Group, Page, Row, Section } from '@/components/layout'
+import { useLauncherContext } from '@/lib/launcher-context'
+import { Group, Row, Section } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { NumberField } from '@/components/ui/number-field'
-import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { cn, errorMessage, formatMemory, tildify } from '@/lib/utils'
 
+// Play's sections of the Settings window (screens/AppSettingsDialog.tsx).
+
 const DEFAULT_JVM_ARGS =
   '-XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M'
 
-type Tab = 'game' | 'java' | 'servers' | 'appearance' | 'advanced'
-
-export function LauncherSettingsPage({ launcher, actions }: { launcher: Launcher; actions: ReactNode }) {
-  const [tab, setTab] = useState<Tab>('game')
-  return (
-    <Page title="Settings" actions={actions}>
-      <Segmented
-        label="Settings group"
-        value={tab}
-        onValueChange={setTab}
-        className="mt-3"
-        options={[
-          { value: 'game', label: 'Game' },
-          { value: 'java', label: 'Java' },
-          { value: 'servers', label: 'Servers' },
-          { value: 'appearance', label: 'Appearance' },
-          { value: 'advanced', label: 'Advanced' }
-        ]}
-      />
-      {launcher.settings && launcher.system ? (
-        <>
-          {tab === 'game' && <GameTab launcher={launcher} />}
-          {tab === 'java' && <JavaTab launcher={launcher} />}
-          {tab === 'servers' && <ServersTab />}
-          {tab === 'appearance' && <AppearanceTab />}
-          {tab === 'advanced' && <AdvancedTab launcher={launcher} />}
-        </>
-      ) : (
-        <Loader2 className="mx-auto mt-16 size-5 animate-spin text-fg-3" />
-      )}
-    </Page>
-  )
-}
+const JAVA_OFFERS = [
+  { major: 25, x64: false, for: 'Minecraft 26.1 and newer' },
+  { major: 21, x64: false, for: 'Minecraft 1.20.5 to 1.21.11' },
+  { major: 17, x64: false, for: 'Minecraft 1.18 to 1.20.4' },
+  { major: 8, x64: true, for: 'Minecraft 1.12.2 and older, which only run on Intel Java (through Rosetta 2)' }
+]
 
 function SliderRow({ label, description, value, min, max, step, format, onChange }: {
   label: string
@@ -72,9 +44,12 @@ function SliderRow({ label, description, value, min, max, step, format, onChange
 
 // ------------------------------------------------------------------ game
 
-function GameTab({ launcher }: { launcher: Launcher }) {
-  const settings = launcher.settings!
-  const system = launcher.system!
+/** Play's game settings: memory, game folder, window, downloads. */
+export function GameSection() {
+  const launcher = useLauncherContext()
+  const settings = launcher.settings
+  const system = launcher.system
+  if (!settings || !system) return <Loader2 className="mx-auto mt-16 size-5 animate-spin text-fg-3" />
   const set = launcher.updateSettings
   const top = Math.max(2048, Math.floor((system.totalMemoryMb * 0.85) / 512) * 512)
   const suggested = Math.min(8192, Math.max(2048, Math.floor(system.totalMemoryMb / 4 / 512) * 512))
@@ -87,7 +62,7 @@ function GameTab({ launcher }: { launcher: Launcher }) {
 
   return (
     <>
-      <Section title="Memory" description={`This Mac has ${formatMemory(system.totalMemoryMb)}. ${formatMemory(suggested)} is plenty for vanilla; mod packs like more.`}>
+      <Section className="mt-7 first:mt-2" title="Memory" description={`This Mac has ${formatMemory(system.totalMemoryMb)}. ${formatMemory(suggested)} is plenty for vanilla; mod packs like more.`}>
         <Group>
           <SliderRow
             label="Maximum"
@@ -112,7 +87,7 @@ function GameTab({ launcher }: { launcher: Launcher }) {
         </Group>
       </Section>
 
-      <Section title="Game">
+      <Section className="mt-7 first:mt-2" title="Game">
         <Group>
           <Row label="Game folder" description={<span className="selectable">{tildify(settings.gameDir ?? system.defaultGameDir)}</span>}>
             {settings.gameDir && (
@@ -137,17 +112,34 @@ function GameTab({ launcher }: { launcher: Launcher }) {
           </Row>
         </Group>
       </Section>
+      <Section className="mt-7" title="Downloads">
+        <Group>
+          <SliderRow
+            label="Parallel downloads"
+            description="Files fetched at once. Each is checked by SHA-1, so ones you have are skipped."
+            value={settings.concurrency}
+            min={8}
+            max={128}
+            step={8}
+            format={String}
+            onChange={(v) => set({ concurrency: v })}
+          />
+        </Group>
+      </Section>
     </>
   )
 }
 
 // ------------------------------------------------------------------ java
 
-function JavaTab({ launcher }: { launcher: Launcher }) {
-  const settings = launcher.settings!
+/** Java for the game: which runtime, one-click downloads, arguments. */
+export function JavaSection() {
+  const launcher = useLauncherContext()
+  const [custom, setCustom] = useState<JavaInstall | null>(null)
+  const settings = launcher.settings
+  if (!settings) return <Loader2 className="mx-auto mt-16 size-5 animate-spin text-fg-3" />
   const set = launcher.updateSettings
   const { javas, javaScanning } = launcher
-  const [custom, setCustom] = useState<JavaInstall | null>(null)
 
   const all = [...(javas ?? [])]
   if (custom && !all.some((j) => j.path === custom.path)) all.push(custom)
@@ -172,7 +164,7 @@ function JavaTab({ launcher }: { launcher: Launcher }) {
 
   return (
     <>
-      <Section title="Runtime" description="Automatic picks a native arm64 JDK that fits each version, and only uses x86_64 through Rosetta 2 when it has to.">
+      <Section className="mt-7 first:mt-2" title="Runtime" description="Automatic picks a native arm64 JDK that fits each version, and only uses x86_64 through Rosetta 2 when it has to.">
         <Group>
           <Row label="Java" description={settings.javaPath ? <span className="selectable font-mono text-xs">{settings.javaPath}</span> : 'Recommended'}>
             <Select
@@ -195,7 +187,37 @@ function JavaTab({ launcher }: { launcher: Launcher }) {
         </Group>
       </Section>
 
+
+      <Section className="mt-7" title="Get Java" description="Temurin from Adoptium, checked and kept with the Java your servers use. Play also gets the right one by itself when it’s missing.">
+        <Group>
+          {JAVA_OFFERS.map((o) => {
+            const key = o.x64 ? `${o.major}-x64` : String(o.major)
+            const job = launcher.javaJobs[key]
+            const have = javas?.some((j) => j.major === o.major && (o.x64 ? j.arch === 'x86_64' : j.arch !== 'x86_64'))
+            return (
+              <Row key={key} label={`Java ${o.major}${o.x64 ? ' for Intel' : ''}`} description={o.for}>
+                {job ? (
+                  <span className="flex items-center gap-2 text-sm tabular-nums text-fg-2">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {job.total ? `${Math.round((job.received / job.total) * 100)}%` : 'Starting'}
+                  </span>
+                ) : have ? (
+                  <span className="flex items-center gap-1.5 text-sm text-fg-3">
+                    <Check className="size-3.5 text-success" /> Installed
+                  </span>
+                ) : (
+                  <Button size="sm" onClick={() => launcher.installJava(o.major, o.x64)}>
+                    <Download />
+                    Download
+                  </Button>
+                )}
+              </Row>
+            )
+          })}
+        </Group>
+      </Section>
       <Section
+        className="mt-7"
         title="Installed"
         description="Found in /Library/Java, Homebrew, SDKMAN, asdf, jenv and the official launcher’s runtimes."
         action={
@@ -238,6 +260,7 @@ function JavaTab({ launcher }: { launcher: Launcher }) {
       </Section>
 
       <Section
+        className="mt-7 first:mt-2"
         title="Java arguments"
         description="Extra flags passed before the game starts. Quotes work."
         action={
@@ -259,139 +282,3 @@ function JavaTab({ launcher }: { launcher: Launcher }) {
   )
 }
 
-// ------------------------------------------------------------ appearance
-
-function AppearanceTab() {
-  const a = useAppearance()
-  const toggle = (key: keyof Appearance, label: string, description: string) => (
-    <Row label={label} description={description}>
-      <Switch checked={a[key] as boolean} onCheckedChange={(v) => setAppearance({ [key]: v })} aria-label={label} />
-    </Row>
-  )
-  return (
-    <>
-      <Section title="Look">
-        <Group>
-          <Row label="Text size" description="Scales the whole window: text, controls and spacing.">
-            <Segmented
-              label="Text size"
-              value={String(a.zoom)}
-              onValueChange={(v) => setAppearance({ zoom: Number(v) })}
-              options={[
-                { value: '0.9', label: 'Small' },
-                { value: '1', label: 'Default' },
-                { value: '1.1', label: 'Large' },
-                { value: '1.2', label: 'Larger' }
-              ]}
-            />
-          </Row>
-          <Row label="Appearance">
-            <Segmented
-              label="Appearance"
-              value={a.theme}
-              onValueChange={(theme) => setAppearance({ theme })}
-              options={[
-                { value: 'system', label: 'System' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' }
-              ]}
-            />
-          </Row>
-          <Row label="Higher contrast" description="Stronger lines and brighter secondary text.">
-            <Switch checked={a.contrast === 'high'} onCheckedChange={(v) => setAppearance({ contrast: v ? 'high' : 'normal' })} aria-label="Higher contrast" />
-          </Row>
-          {toggle('reduceMotion', 'Reduce motion', 'Turns off animations and transitions.')}
-          {toggle('sidebarArt', 'Sidebar landscape', 'The pixel-art sky at the top of the sidebar.')}
-        </Group>
-      </Section>
-      <Section title="Console">
-        <Group>
-          {toggle('consoleColors', 'Colours', 'Highlight numbers, quotes, links and exceptions.')}
-          <Row label="Text size">
-            <NumberField aria-label="Console text size" value={a.consoleSize} min={10} max={20} unit="pt" onChange={(consoleSize) => setAppearance({ consoleSize })} />
-          </Row>
-        </Group>
-      </Section>
-    </>
-  )
-}
-
-// --------------------------------------------------------------- servers
-
-/** Multisurf's app-wide server settings, which live in the engine. */
-function ServersTab() {
-  const [settings, setSettings] = useState<AppSettings | null>(null)
-  const [info, setInfo] = useState<AppInfo | null>(null)
-  useEffect(() => {
-    window.api.getAppSettings().then(setSettings).catch((err) => toast.error(errorMessage(err)))
-    window.api.getAppInfo().then(setInfo).catch(() => {})
-  }, [])
-  const set = (patch: Partial<AppSettings>) =>
-    window.api
-      .setAppSettings(patch)
-      .then(setSettings)
-      .catch((err) => toast.error(errorMessage(err)))
-
-  return (
-    <>
-      <Section title="While servers run">
-        <Group>
-          <Row label="Keep the Mac awake" description="Stops the Mac sleeping while a server runs, so friends don’t get disconnected. Closing the lid still sleeps it.">
-            <Switch checked={settings?.preventSleep ?? false} disabled={!settings} onCheckedChange={(v) => set({ preventSleep: v })} aria-label="Keep the Mac awake" />
-          </Row>
-          <Row
-            label="Quitting"
-            description="Multisurf asks before quitting while a server runs, then saves every world and stops the servers. Closing the window does the same."
-          />
-        </Group>
-      </Section>
-      <Section title="Data" description="Servers, backups, their Java runtimes and downloads. The game can use those Java runtimes too.">
-        <Group>
-          <Row label="Server data" description={<span className="selectable">{info ? tildify(info.dataDir) : '…'}</span>}>
-            <Button onClick={() => window.api.showDataFolder()}>
-              <FolderOpen />
-              Show in Finder
-            </Button>
-          </Row>
-          <Row label="Server engine" description="Multisurf’s server engine, running in the background only while you use servers." />
-        </Group>
-      </Section>
-    </>
-  )
-}
-
-// -------------------------------------------------------------- advanced
-
-function AdvancedTab({ launcher }: { launcher: Launcher }) {
-  const settings = launcher.settings!
-  const system = launcher.system!
-  return (
-    <>
-      <Section title="Downloads">
-        <Group>
-          <SliderRow
-            label="Parallel downloads"
-            description="Files fetched at once. Each is checked by SHA-1, so ones you have are skipped."
-            value={settings.concurrency}
-            min={8}
-            max={128}
-            step={8}
-            format={String}
-            onChange={(v) => launcher.updateSettings({ concurrency: v })}
-          />
-        </Group>
-      </Section>
-      <Section title="Storage">
-        <Group>
-          <Row label="Launcher data" description={<span className="selectable">{tildify(system.dataDir)}</span>}>
-            <Button onClick={() => api.openFolder('data')}>
-              <FolderOpen />
-              Show in Finder
-            </Button>
-          </Row>
-          <Row label="Spruce Launcher" description={`Version ${system.launcherVersion} · ${system.arch === 'arm64' ? 'Apple Silicon' : system.arch}`} />
-        </Group>
-      </Section>
-    </>
-  )
-}

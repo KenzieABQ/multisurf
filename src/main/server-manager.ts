@@ -70,6 +70,8 @@ interface Entry {
   exitWaiters: (() => void)[]
   online: Set<string>
   maxPlayers: number
+  /** Set while the server is being set up, so it can be stopped. */
+  setup?: AbortController
   motd: string
   iconVersion: number | null
   mgmt?: ManagementClient
@@ -348,16 +350,31 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     return this.summary(entry)
   }
 
+  /** Stops a setup in progress: downloads are cancelled and the installer is ended. */
+  cancelInstall(id: string): void {
+    const entry = this.get(id)
+    if (!entry.setup) throw new Error('This server isn’t being set up.')
+    this.pushLog(entry, 'Stopping setup…', 'app')
+    entry.setup.abort()
+  }
+
   private async install(id: string, startAfter: boolean): Promise<void> {
     const entry = this.get(id)
     const { config } = entry
     const folder = this.folderOf(id)
     const product = { vanilla: 'Minecraft', paper: 'Paper', fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge' }[config.kind]
     this.setState(entry, { status: 'installing', problem: undefined })
+    const setup = new AbortController()
+    entry.setup = setup
+    const { signal } = setup
+    // Java downloads are shared with other servers, so stopping only stops waiting for them.
+    const stopped = new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('Setup was stopped.')), { once: true }))
+    stopped.catch(() => {}) // Handled where it's raced; never an unhandled rejection.
+    const orStop = <T>(job: Promise<T>) => Promise.race([job, stopped])
 
     try {
       this.progress(entry, { step: 'server', label: `Finding ${product} ${config.version}`, received: 0, total: 0 })
-      const dl = await resolveServerDownload(config.kind, config.version)
+      const dl = await orStop(resolveServerDownload(config.kind, config.version))
       config.javaMajor = dl.javaMajor
       config.jvmFlags = dl.jvmFlags
       config.build = dl.build
@@ -369,8 +386,10 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       let java = this.opts.java.javaPath(dl.javaMajor)
       if (!(await this.opts.java.isInstalled(dl.javaMajor))) {
         this.pushLog(entry, `Downloading Java ${dl.javaMajor}…`, 'app')
-        java = await this.opts.java.ensure(dl.javaMajor, (received, total) =>
-          this.progress(entry, { step: 'java', label: `Downloading Java ${dl.javaMajor}`, received, total })
+        java = await orStop(
+          this.opts.java.ensure(dl.javaMajor, (received, total) =>
+            this.progress(entry, { step: 'java', label: `Downloading Java ${dl.javaMajor}`, received, total })
+          )
         )
       }
 
@@ -378,12 +397,13 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       await downloadFile(dl.url, join(folder, config.jarFile), {
         sha1: dl.sha1,
         sha256: dl.sha256,
+        signal,
         onProgress: (received, total) =>
           this.progress(entry, { step: 'server', label: `Downloading ${product} ${config.version}`, received, total })
       })
 
       if (dl.installer) {
-        await this.runInstaller(entry, java, product)
+        await this.runInstaller(entry, java, product, signal)
         if (!(await exists(join(folder, dl.installer.argsFile)))) throw new Error(`${product}’s installer finished, but didn’t create its launch files.`)
         config.argsFile = dl.installer.argsFile
         await rm(join(folder, config.jarFile), { force: true })
@@ -391,6 +411,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
         await this.save()
       }
 
+      if (signal.aborted) throw new Error('Setup was stopped.')
+      entry.setup = undefined
       this.progress(entry, { step: 'files', label: 'Writing settings', received: 0, total: 0 })
       await writeEula(folder)
       if (config.kind === 'paper') await mkdir(join(folder, 'plugins'), { recursive: true })
@@ -406,6 +428,21 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       this.pushLog(entry, 'Server is ready.', 'app')
       this.setState(entry, { status: 'stopped', install: undefined })
     } catch (err) {
+      entry.setup = undefined
+      if (signal.aborted) {
+        this.pushLog(entry, 'Setup stopped.', 'app')
+        this.setState(entry, {
+          status: 'stopped',
+          install: undefined,
+          problem: {
+            code: 'install-failed',
+            title: 'Setup was stopped',
+            detail: 'Nothing was installed yet. Set it up again when you’re ready, or delete the server.',
+            fix: { label: 'Set up again', action: { type: 'retry-install' } }
+          }
+        })
+        return
+      }
       this.pushLog(entry, `Setup failed: ${message(err)}`, 'app')
       this.setState(entry, {
         status: 'stopped',
@@ -423,7 +460,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
   }
 
   /** Forge and NeoForge install themselves: their installer downloads Minecraft and the libraries. */
-  private runInstaller(entry: Entry, java: string, product: string): Promise<void> {
+  private runInstaller(entry: Entry, java: string, product: string, signal?: AbortSignal): Promise<void> {
     const folder = this.folderOf(entry.config.id)
     this.progress(entry, { step: 'server', label: `Installing ${product} (this takes a minute)`, received: 0, total: 0 })
     this.pushLog(entry, `Running ${product}’s installer…`, 'app')
@@ -440,6 +477,9 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       createInterface({ input: child.stdout! }).on('line', onLine)
       createInterface({ input: child.stderr! }).on('line', onLine)
       const timer = setTimeout(() => child.kill('SIGKILL'), 15 * 60_000)
+      const stop = () => child.kill('SIGTERM')
+      if (signal?.aborted) stop()
+      signal?.addEventListener('abort', stop, { once: true })
       child.on('error', (err) => {
         clearTimeout(timer)
         reject(err)

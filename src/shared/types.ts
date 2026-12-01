@@ -376,6 +376,8 @@ export interface Api {
   startServer(id: string): Promise<void>
   stopServer(id: string): Promise<void>
   restartServer(id: string): Promise<void>
+  /** Stops a server’s setup while it downloads or installs. */
+  cancelInstall(id: string): Promise<void>
   sendCommand(id: string, command: string): Promise<void>
   getLog(id: string): Promise<LogLine[]>
   applyFix(id: string, action: FixAction): Promise<void>
@@ -463,7 +465,7 @@ export interface Api {
   getAppSettings(): Promise<AppSettings>
   setAppSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   /** Where the interface loads the official icon for a server type. */
-  brandIconUrl(kind: ServerKind | 'playit' | 'modrinth'): string
+  brandIconUrl(kind: ServerKind | 'playit' | 'modrinth' | 'snapshot' | 'quilt'): string
   /** A player's skin texture, from Mojang, by name or account ID. */
   skinUrl(player: string): string
 

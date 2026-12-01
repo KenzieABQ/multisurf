@@ -203,6 +203,18 @@ pub async fn probe_java(path: String) -> Result<JavaInstall> {
         .ok_or_else(|| Error::msg("That file is not a working Java runtime"))
 }
 
+/// Download Temurin Java `major` (Intel build if `x64`), for the Java settings.
+#[tauri::command]
+pub async fn install_java(app: AppHandle, state: State<'_, AppState>, major: u32, x64: bool) -> Result<JavaInstall> {
+    if !(8..=99).contains(&major) {
+        return Err(Error::msg("Unknown Java version"));
+    }
+    let java = crate::java_install::install(&app, &state.http, major, x64).await?;
+    // The next scan sees it.
+    state.javas.lock().await.take();
+    Ok(java)
+}
+
 // ───────────────────────────── launching ─────────────────────────────
 
 #[tauri::command]
@@ -222,6 +234,7 @@ pub async fn launch_game(
     state: State<'_, AppState>,
     version_id: String,
     join: Option<String>,
+    instance: Option<String>,
 ) -> Result<()> {
     if let Some(address) = &join {
         let ok = !address.is_empty()
@@ -250,13 +263,28 @@ pub async fn launch_game(
             .active()
             .cloned()
             .ok_or_else(|| Error::msg("Create an offline profile first (Accounts tab)"))?;
-        let settings = {
+        let mut settings = {
             let mut s = lock(&state.settings);
-            if s.selected_version.as_deref() != Some(version_id.as_str()) {
+            // Joining a server from the Servers side doesn't change what Play has selected.
+            let changed = join.is_none() && (s.selected_version.as_deref() != Some(version_id.as_str()) || s.selected_instance != instance);
+            if instance.is_none() && changed {
                 s.selected_version = Some(version_id.clone());
+            }
+            if changed {
+                s.selected_instance = instance.clone();
                 let _ = config::save_json(&state.paths.settings_file, &*s);
             }
             s.clone()
+        };
+        // An instance runs its own version in its own game folder.
+        let version_id = match &instance {
+            Some(id) => {
+                let i = crate::instances::get(&state.paths, id)?;
+                settings.game_dir = Some(i.game_dir.clone());
+                crate::instances::touch_played(&state.paths, id);
+                i.version_id
+            }
+            None => version_id.clone(),
         };
         let javas = if settings.java_path.is_some() { Vec::new() } else { state.javas(false).await };
 

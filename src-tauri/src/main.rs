@@ -7,7 +7,13 @@ mod config;
 mod downloader;
 mod engine;
 mod error;
+mod brand;
 mod java_detector;
+mod java_install;
+mod content;
+mod instances;
+mod library;
+mod modrinth;
 mod launcher;
 mod manifest;
 mod profiles;
@@ -87,6 +93,19 @@ fn main() {
             commands::list_versions,
             commands::detect_java,
             commands::probe_java,
+            commands::install_java,
+            library::list_instances,
+            library::create_instance,
+            library::rename_instance,
+            library::delete_instance,
+            library::install_modpack,
+            library::modrinth_search,
+            library::list_content,
+            library::set_content_enabled,
+            library::remove_content,
+            library::add_content,
+            library::open_content_folder,
+            library::install_content,
             commands::game_state,
             commands::launch_game,
             commands::stop_game,

@@ -18,6 +18,8 @@ export interface Settings {
   javaPath: string | null;
   gameDir: string | null;
   selectedVersion: string | null;
+  /** When set, Play starts this instance. */
+  selectedInstance: string | null;
   showSnapshots: boolean;
   concurrency: number;
   patchLwjglArm64: boolean;
@@ -108,6 +110,76 @@ export interface GameState {
   exitCode: number | null;
 }
 
+export type Loader = "vanilla" | "fabric" | "quilt";
+
+export interface Instance {
+  id: string;
+  name: string;
+  minecraft: string;
+  loader: Loader;
+  loaderVersion: string | null;
+  versionId: string;
+  iconUrl: string | null;
+  modpack: { projectId: string; versionId: string; versionNumber: string; title: string } | null;
+  createdAt: number;
+  lastPlayed: number | null;
+  gameDir: string;
+}
+
+export type ContentKind = "mods" | "resourcepacks" | "shaderpacks" | "worlds" | "screenshots";
+
+export interface ContentItem {
+  file: string;
+  name: string;
+  version: string | null;
+  description: string | null;
+  icon: string | null;
+  enabled: boolean;
+  size: number;
+  modified: number;
+  isDir: boolean;
+}
+
+export type ProjectType = "modpack" | "mod" | "resourcepack" | "shader";
+
+export interface SearchHit {
+  projectId: string;
+  slug: string;
+  title: string;
+  description: string;
+  author: string;
+  downloads: number;
+  iconUrl: string | null;
+  categories: string[];
+  displayCategories: string[];
+  versions: string[];
+  projectType: string;
+}
+
+export interface SearchResult {
+  hits: SearchHit[];
+  totalHits: number;
+  offset: number;
+}
+
+export interface LibraryProgress {
+  key: string;
+  label: string;
+  progress: Progress | null;
+  done: boolean;
+}
+
+export interface JavaProgress {
+  major: number;
+  x64: boolean;
+  received: number;
+  total: number;
+  done: boolean;
+}
+
+/** "default" is the plain game folder; anything else is an instance id. */
+export type Target = "default" | string;
+
 // ───────────── commands ─────────────
 
 function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -129,10 +201,28 @@ export const api = {
   listVersions: (refresh = false) => invoke<VersionList>("list_versions", { refresh }),
   detectJava: (refresh = false) => invoke<JavaInstall[]>("detect_java", { refresh }),
   probeJava: (path: string) => invoke<JavaInstall>("probe_java", { path }),
+  installJava: (major: number, x64 = false) => invoke<JavaInstall>("install_java", { major, x64 }),
+
+  listInstances: () => invoke<Instance[]>("list_instances"),
+  createInstance: (name: string, minecraft: string, loader: Loader) => invoke<Instance>("create_instance", { name, minecraft, loader }),
+  renameInstance: (id: string, name: string) => invoke<Instance>("rename_instance", { id, name }),
+  deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
+  installModpack: (projectId: string, versionId?: string) => invoke<Instance>("install_modpack", { projectId, versionId: versionId ?? null }),
+  modrinthSearch: (query: string, projectType: ProjectType, gameVersion: string | null, loader: Loader | null, offset = 0) =>
+    invoke<SearchResult>("modrinth_search", { query, projectType, gameVersion, loader, offset }),
+
+  listContent: (target: Target, kind: ContentKind) => invoke<ContentItem[]>("list_content", { target, kind }),
+  setContentEnabled: (target: Target, kind: ContentKind, file: string, enabled: boolean) =>
+    invoke<string>("set_content_enabled", { target, kind, file, enabled }),
+  removeContent: (target: Target, kind: ContentKind, file: string) => invoke<void>("remove_content", { target, kind, file }),
+  addContent: (target: Target, kind: ContentKind, paths: string[]) => invoke<number>("add_content", { target, kind, paths }),
+  openContentFolder: (target: Target, kind?: ContentKind) => invoke<void>("open_content_folder", { target, kind: kind ?? null }),
+  installContent: (target: Target, kind: ContentKind, projectId: string) => invoke<string[]>("install_content", { target, kind, projectId }),
 
   gameState: () => invoke<GameState>("game_state"),
   /** `join` is a "host:port" to connect to as soon as the game opens. */
-  launchGame: (versionId: string, join?: string) => invoke<void>("launch_game", { versionId, join: join ?? null }),
+  launchGame: (versionId: string, join?: string, instance?: string) =>
+    invoke<void>("launch_game", { versionId, join: join ?? null, instance: instance ?? null }),
   stopGame: () => invoke<void>("stop_game"),
 };
 
@@ -147,6 +237,8 @@ export const events = {
   onConsole: (cb: (lines: ConsoleLine[]) => void) => on<ConsoleLine[]>("console", cb),
   onStatus: (cb: (s: LaunchStatus) => void) => on<LaunchStatus>("launch-status", cb),
   onGameState: (cb: (s: GameState) => void) => on<GameState>("game-state", cb),
+  onLibraryProgress: (cb: (p: LibraryProgress) => void) => on<LibraryProgress>("library-progress", cb),
+  onJavaProgress: (cb: (p: JavaProgress) => void) => on<JavaProgress>("java-progress", cb),
 };
 
 // ───────────── helpers ─────────────
@@ -165,3 +257,10 @@ export function kindLabel(kind: VersionKind): string {
       return kind;
   }
 }
+
+/** A screenshot (or other image) in a game folder, served by the app. */
+export function contentImageUrl(target: Target, kind: ContentKind, file: string): string {
+  return `multisurf://localhost/content/${encodeURIComponent(target)}/${kind}/${encodeURIComponent(file)}`;
+}
+
+export const LOADER_LABEL: Record<Loader, string> = { vanilla: "Vanilla", fabric: "Fabric", quilt: "Quilt" };

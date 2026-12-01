@@ -109,6 +109,8 @@ pub struct Settings {
     /// Custom game directory. `None` = `<data>/minecraft`.
     pub game_dir: Option<String>,
     pub selected_version: Option<String>,
+    /// When set, Play starts this instance instead of plain `selected_version`.
+    pub selected_instance: Option<String>,
     pub show_snapshots: bool,
     /// Parallel download streams.
     pub concurrency: usize,
@@ -127,6 +129,7 @@ impl Default for Settings {
             java_path: None,
             game_dir: None,
             selected_version: None,
+            selected_instance: None,
             show_snapshots: false,
             concurrency: 48,
             patch_lwjgl_arm64: true,

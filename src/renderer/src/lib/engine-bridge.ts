@@ -49,6 +49,7 @@ export function installEngineBridge(): void {
     startServer: (id) => call('servers:start', id),
     stopServer: (id) => call('servers:stop', id),
     restartServer: (id) => call('servers:restart', id),
+    cancelInstall: (id) => call('servers:cancel-install', id),
     sendCommand: (id, command) => call('servers:command', id, command),
     getLog: (id) => call('servers:log', id),
     applyFix: (id, action) => call('servers:fix', id, action),

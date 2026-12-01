@@ -7,7 +7,7 @@ import { fetchBuffer, fetchJson } from './http'
 // The official icons, fetched from their owners the way launchers do, then kept
 // on disk. They aren't shipped inside the app.
 
-export type Brand = ServerKind | 'playit' | 'modrinth'
+export type Brand = ServerKind | 'playit' | 'modrinth' | 'snapshot' | 'quilt'
 
 interface Manifest {
   latest: { release: string }
@@ -16,17 +16,10 @@ interface Manifest {
 
 const SOURCES: Record<Brand, () => Promise<Buffer>> = {
   // Minecraft's own game icon, the grass block, from Mojang's asset server.
-  vanilla: async () => {
-    const manifest = await fetchJson<Manifest>('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')
-    const latest = manifest.versions.find((v) => v.id === manifest.latest.release)!
-    const version = await fetchJson<{ assetIndex: { url: string } }>(latest.url)
-    const index = await fetchJson<{ objects: Record<string, { hash: string }> }>(version.assetIndex.url)
-    const hash = index.objects['icons/icon_256x256.png']?.hash
-    if (!hash) throw new Error('Minecraft icon not found')
-    const data = await fetchBuffer(`https://resources.download.minecraft.net/${hash.slice(0, 2)}/${hash}`)
-    if (createHash('sha1').update(data).digest('hex') !== hash) throw new Error('Minecraft icon was damaged')
-    return data
-  },
+  vanilla: () => mojangIcon('icons/icon_256x256.png'),
+  // The crafting table Mojang uses for snapshots, from the same asset index.
+  snapshot: () => mojangIcon('icons/snapshot/icon_256x256.png'),
+  quilt: () => fetchBuffer('https://github.com/QuiltMC.png?size=256'),
   paper: () => fetchBuffer('https://assets.papermc.io/brand/papermc_logo.512.png'),
   fabric: () => fetchBuffer('https://fabricmc.net/assets/logo.png'),
   // The anvil from MinecraftForge's official GitHub organization.
@@ -36,6 +29,18 @@ const SOURCES: Record<Brand, () => Promise<Buffer>> = {
   modrinth: () => fetchBuffer('https://avatars.githubusercontent.com/u/67560307?s=128&v=4'),
   // playit's wordmark for dark backgrounds, from its own app, pinned to a release.
   playit: () => fetchBuffer('https://raw.githubusercontent.com/playit-cloud/playit-agent/v2.0.2/packages/playit-gui/assets/images/logo-wordmark@2x.png')
+}
+
+async function mojangIcon(key: string): Promise<Buffer> {
+  const manifest = await fetchJson<Manifest>('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')
+  const latest = manifest.versions.find((v) => v.id === manifest.latest.release)!
+  const version = await fetchJson<{ assetIndex: { url: string } }>(latest.url)
+  const index = await fetchJson<{ objects: Record<string, { hash: string }> }>(version.assetIndex.url)
+  const hash = index.objects[key]?.hash
+  if (!hash) throw new Error('Minecraft icon not found')
+  const data = await fetchBuffer(`https://resources.download.minecraft.net/${hash.slice(0, 2)}/${hash}`)
+  if (createHash('sha1').update(data).digest('hex') !== hash) throw new Error('Minecraft icon was damaged')
+  return data
 }
 
 const inflight = new Map<Brand, Promise<Buffer>>()

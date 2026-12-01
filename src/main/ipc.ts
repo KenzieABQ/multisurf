@@ -53,6 +53,7 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
   handle('servers:start', (_w, sid) => manager.start(id(sid)))
   handle('servers:stop', (_w, sid) => manager.stop(id(sid)))
   handle('servers:restart', (_w, sid) => manager.restart(id(sid)))
+  handle('servers:cancel-install', (_w, sid) => manager.cancelInstall(id(sid)))
   handle('servers:command', (_w, sid, command) => manager.sendCommand(id(sid), str(command)))
   handle('servers:log', (_w, sid) => manager.getLog(id(sid)))
   handle('servers:fix', (_w, sid, action) => manager.applyFix(id(sid), parseFix(action)))

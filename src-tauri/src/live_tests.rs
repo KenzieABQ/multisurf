@@ -80,3 +80,86 @@ async fn resolves_real_versions_for_apple_silicon() {
 
     let _ = std::fs::remove_dir_all(&paths.root);
 }
+
+#[tokio::test]
+#[ignore = "needs network"]
+async fn downloads_temurin_for_the_game() {
+    let root = std::env::temp_dir().join(format!("multisurf-java-{}", std::process::id()));
+    std::env::set_var("MULTISURF_DATA", &root);
+    let http = Downloader::http_client();
+    let seen = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let s = seen.clone();
+    let java = crate::java_install::install_with(&http, 25, false, move |p| {
+        if p.done {
+            s.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    })
+    .await
+    .unwrap();
+    println!("installed {} {:?} at {}", java.version, java.arch, java.path);
+    assert_eq!(java.major, 25);
+    assert_eq!(java.arch, Arch::host());
+    assert!(seen.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(root.join("java/25/Contents/Home/bin/java").is_file());
+    // A second call finds it instead of downloading again.
+    let again = crate::java_install::install_with(&http, 25, false, |_| panic!("downloaded twice")).await.unwrap();
+    assert_eq!(again.path, java.path);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[tokio::test]
+#[ignore = "needs network"]
+async fn installs_a_fabric_modpack_and_content() {
+    use crate::content::{self, Kind};
+    use crate::launcher::resolve_libraries;
+    let paths = temp_paths("modpack");
+    let http = Downloader::http_client();
+    let dl = Downloader::new(http.clone(), 32);
+
+    // The most downloaded modpack Multisurf can install (Fabric or Quilt).
+    let found = crate::modrinth::search(&http, "", "modpack", None, &["fabric", "quilt"], 0).await.unwrap();
+    let pack = &found.hits[0];
+    println!("modpack: {} ({}), {} results", pack.title, pack.project_id, found.total_hits);
+    let steps = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let s = steps.clone();
+    let instance = crate::instances::install_modpack(&paths, &http, &dl, &pack.project_id, None, move |label, _| {
+        let mut v = s.lock().unwrap();
+        if v.last() != Some(&label) {
+            v.push(label);
+        }
+    })
+    .await
+    .unwrap();
+    println!("steps: {:?}", steps.lock().unwrap());
+    println!("instance: {} · {} {} → {}", instance.name, instance.loader, instance.minecraft, instance.version_id);
+    assert!(matches!(instance.loader.as_str(), "fabric" | "quilt"));
+    let game = std::path::PathBuf::from(&instance.game_dir);
+    let mods = content::list(&game, Kind::Mods);
+    println!("{} mods, e.g. {:?}", mods.len(), mods.iter().take(4).map(|m| (&m.name, &m.version)).collect::<Vec<_>>());
+    assert!(!mods.is_empty());
+    assert!(mods.iter().any(|m| m.version.is_some()), "mod metadata was read");
+
+    // The launcher resolves the loader profile on top of vanilla, as Play would.
+    let (m, _) = manifest::load_manifest(&http, &paths, true).await.unwrap();
+    let v = manifest::load_version(&dl, &paths, Some(&m), &instance.version_id).await.unwrap();
+    let libs = resolve_libraries(&v, &paths.libraries, &RuleEnv::new(Arch::host()), true);
+    let names = file_names(&libs.classpath);
+    println!("main class {:?}, {} classpath entries", v.main_class, names.len());
+    assert!(v.main_class.as_deref().unwrap_or_default().contains("knot"), "loader main class");
+    assert!(names.iter().any(|n| n.contains("fabric-loader") || n.contains("quilt-loader")));
+    assert!(v.asset_index.is_some(), "inherited from vanilla");
+
+    // Adding a resource pack and a mod from Modrinth.
+    let packs = content::install_from_modrinth(&http, &dl, &game, Kind::ResourcePacks, "fresh-animations", &instance.minecraft, &instance.loader).await;
+    println!("resource pack: {packs:?}");
+    let more = content::install_from_modrinth(&http, &dl, &game, Kind::Mods, "appleskin", &instance.minecraft, &instance.loader).await;
+    println!("mod: {more:?}");
+    let more = more.unwrap();
+    assert!(!more.iter().any(|f| f.starts_with("fabric-api")), "Fabric API is in the pack already");
+    let again = content::install_from_modrinth(&http, &dl, &game, Kind::Mods, "appleskin", &instance.minecraft, &instance.loader).await;
+    println!("again: {again:?}");
+    assert!(again.is_err());
+    let packs_listed = content::list(&game, Kind::ResourcePacks);
+    println!("resource packs listed: {:?}", packs_listed.iter().map(|p| (&p.name, p.icon.is_some())).collect::<Vec<_>>());
+    let _ = std::fs::remove_dir_all(&paths.root);
+}

@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { Toaster } from 'sonner'
 import type { Section, ServerSummary } from '@shared/types'
+import type { ProjectType } from '@/lib/api'
 import { ChromeContext } from '@/components/chrome'
 import { LaunchControls, gameStatus } from '@/components/LaunchControls'
 import { confirmed, OverlayHosts } from '@/components/overlays'
@@ -21,7 +22,9 @@ import { useLauncher, type Launcher, type View } from '@/lib/useLauncher'
 import { cn } from '@/lib/utils'
 import { AccountsPage, NEW_ACCOUNT_EVENT } from '@/screens/AccountsPage'
 import { GameConsolePage } from '@/screens/GameConsolePage'
-import { LauncherSettingsPage } from '@/screens/LauncherSettingsPage'
+import { DiscoverPage } from '@/screens/DiscoverPage'
+import { LibraryPage } from '@/screens/LibraryPage'
+import { AppSettingsDialog, openAppSettings, useAppSettingsOpen } from '@/screens/servers/AppSettingsDialog'
 import { PlayPage } from '@/screens/PlayPage'
 import { AddonsPage } from '@/screens/servers/AddonsPage'
 import { BackupsPage } from '@/screens/servers/BackupsPage'
@@ -36,7 +39,7 @@ import { WorldPage } from '@/screens/servers/WorldPage'
 import { VersionsPage } from '@/screens/VersionsPage'
 
 const KEYS = { mode: 'mode', collapsed: 'sidebar-collapsed', server: 'selected-server' }
-const PLAY_KEYS: Record<string, View> = { '1': 'play', '2': 'versions', '3': 'console', '4': 'accounts' }
+const PLAY_KEYS: Record<string, View> = { '1': 'play', '2': 'library', '3': 'discover', '4': 'versions', '5': 'console', '6': 'accounts' }
 const SERVER_KEYS: Record<string, Section> = { '1': 'overview', '2': 'console', '3': 'players', '4': 'world', '5': 'addons', '6': 'backups', '7': 'network', '8': 'files' }
 
 export default function App() {
@@ -73,7 +76,10 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   const [section, setSection] = useState<Section>('overview')
   const [serverId, setServerId] = useState<string | null>(() => localStorage.getItem(KEYS.server))
   const [creating, setCreating] = useState<Creating | null>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsOpen = useAppSettingsOpen()
+  /** The instance the Library shows (null: the list), and Discover's target. */
+  const [libraryInstance, setLibraryInstance] = useState<string | null>(null)
+  const [discover, setDiscover] = useState<{ type: ProjectType; target: string | null }>({ type: 'modpack', target: null })
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(KEYS.collapsed) === '1')
 
   // Keep a valid server selected as servers load or get deleted.
@@ -99,7 +105,6 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   const goPlay = useCallback(
     (v: View) => {
       onMode('play')
-      setSettingsOpen(false)
       setPlayView(v)
     },
     [onMode]
@@ -107,7 +112,6 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   const goSection = useCallback(
     (s: Section) => {
       onMode('servers')
-      setSettingsOpen(false)
       setCreating(null)
       setSection(s)
     },
@@ -123,7 +127,6 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   const newServer = useCallback(
     (initialVersion?: string) => {
       onMode('servers')
-      setSettingsOpen(false)
       setCreating({ initialVersion })
     },
     [onMode]
@@ -175,12 +178,12 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
       const stop = () => e.preventDefault()
       if (key === 'f') return void (stop(), window.dispatchEvent(new Event('multisurf:find')))
       if (key === 'n') return void (stop(), m === 'play' ? newAccount() : newServer())
-      if (key === ',' && (m === 'play' || e.shiftKey)) return void (stop(), setSettingsOpen(true))
+      if (key === ',' && (m === 'play' || e.shiftKey)) return void (stop(), openAppSettings())
       if (m === 'play') {
         if (digit && PLAY_KEYS[digit] && !e.shiftKey) return void (stop(), goPlay(PLAY_KEYS[digit]))
         if (key === 'r' && !e.shiftKey) {
           stop()
-          if (gameStatus(l) === 'ready' && l.selectedVersion && l.activeProfile) void l.launch(l.selectedVersion)
+          if (gameStatus(l) === 'ready' && l.activeProfile) void l.play()
         } else if (key === '.') {
           stop()
           if (l.game.running) void l.stop()
@@ -211,9 +214,8 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   }
 
   const gameControls = <LaunchControls launcher={launcher} />
-  const crumb = settingsOpen
-    ? undefined
-    : mode === 'servers'
+  const crumb =
+    mode === 'servers'
       ? !creating && current && visibleSection !== 'overview'
         ? current.config.name
         : undefined
@@ -222,12 +224,33 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
         : undefined
 
   let page: React.ReactNode
-  if (settingsOpen) {
-    page = <LauncherSettingsPage launcher={launcher} actions={mode === 'play' ? gameControls : current ? <ServerControls server={current} /> : null} />
-  } else if (mode === 'play') {
+  if (mode === 'play') {
     page =
       playView === 'play' ? (
         <PlayPage launcher={launcher} onNavigate={goPlay} onNewAccount={newAccount} onOpenServer={openServer} onNewServer={() => newServer()} />
+      ) : playView === 'library' ? (
+        <LibraryPage
+          launcher={launcher}
+          actions={gameControls}
+          instanceId={libraryInstance}
+          onOpen={setLibraryInstance}
+          onDiscover={(type, target) => {
+            setDiscover({ type, target })
+            goPlay('discover')
+          }}
+        />
+      ) : playView === 'discover' ? (
+        <DiscoverPage
+          launcher={launcher}
+          actions={gameControls}
+          type={discover.type}
+          target={discover.target}
+          onChange={setDiscover}
+          onOpenInstance={(id) => {
+            setLibraryInstance(id)
+            goPlay('library')
+          }}
+        />
       ) : playView === 'versions' ? (
         <VersionsPage launcher={launcher} actions={gameControls} onNavigate={goPlay} onHostServer={(v) => newServer(v)} />
       ) : playView === 'console' ? (
@@ -271,8 +294,7 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
             <Sidebar
               mode={mode}
               onMode={(m) => {
-                setSettingsOpen(false)
-                onMode(m)
+                          onMode(m)
               }}
               launcher={launcher}
               playView={playView}
@@ -286,12 +308,13 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
               onNewServer={() => newServer()}
               onNewAccount={newAccount}
               settingsOpen={settingsOpen}
-              onSettings={() => setSettingsOpen(true)}
+              onSettings={() => openAppSettings()}
             />
           </div>
           <main className="relative flex min-w-0 flex-1 flex-col">{page}</main>
         </div>
       </ChromeContext.Provider>
+      <AppSettingsDialog serverId={current?.config.id ?? null} />
       <OverlayHosts />
       <Toaster
         theme={resolvedTheme(appearance)}

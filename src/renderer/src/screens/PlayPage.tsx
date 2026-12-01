@@ -1,10 +1,10 @@
 import { useMemo, type ReactNode } from 'react'
 import { AlertTriangle, ArrowRight, Coffee, FolderOpen, Loader2, UserPlus, WifiOff } from 'lucide-react'
-import { api, kindLabel } from '@/lib/api'
+import { api, kindLabel, LOADER_LABEL } from '@/lib/api'
 import type { Launcher, View } from '@/lib/useLauncher'
 import { CopyButton } from '@/components/bits'
 import { Fact, GameLogRow } from '@/components/gamelog'
-import { AccountAvatar, GAME_STATUS, VersionAvatar } from '@/components/version-icons'
+import { AccountAvatar, GAME_STATUS, InstanceAvatar, VersionAvatar } from '@/components/version-icons'
 import { Page, Panel } from '@/components/layout'
 import { PowerControls, gameStatus } from '@/components/LaunchControls'
 import { BlockIcon, ServerAvatar } from '@/components/icons'
@@ -12,6 +12,7 @@ import { PlayOnServerButton } from '@/components/ServerPlay'
 import { Button } from '@/components/ui/button'
 import { useEngineStatus } from '@/lib/engine-status'
 import { useServersContext } from '@/lib/servers-context'
+import { openAppSettings } from '@/screens/servers/AppSettingsDialog'
 import { KIND_TECH, STATUS as SERVER_STATUS } from '@/lib/status'
 import { Progress } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
@@ -31,7 +32,7 @@ interface Props {
  * happening (attention, progress, console); the right is the account and the facts.
  */
 export function PlayPage({ launcher, onNavigate, onNewAccount, onOpenServer, onNewServer }: Props) {
-  const { versions, selectedVersion, settings, game } = launcher
+  const { versions, selectedVersion, selectedInstance, settings, game, instances } = launcher
   const current = versions?.versions.find((v) => v.id === selectedVersion)
   const status = gameStatus(launcher)
   const s = GAME_STATUS[status]
@@ -41,6 +42,8 @@ export function PlayPage({ launcher, onNavigate, onNewAccount, onOpenServer, onN
     if (!versions) return []
     const seen = new Set<string>()
     const out: { value: string; label: string }[] = []
+    // Instances first: they're what you set up to play.
+    for (const i of instances ?? []) out.push({ value: `instance:${i.id}`, label: `${i.name}  ·  ${LOADER_LABEL[i.loader]} ${i.minecraft}` })
     const add = (id: string | null | undefined, label?: string) => {
       if (!id || seen.has(id)) return
       seen.add(id)
@@ -55,29 +58,40 @@ export function PlayPage({ launcher, onNavigate, onNewAccount, onOpenServer, onN
       .slice(0, 20)
       .forEach((v) => add(v.id))
     return out
-  }, [versions, settings?.showSnapshots, selectedVersion])
+  }, [versions, settings?.showSnapshots, selectedVersion, instances])
 
   return (
     <Page title="Play" className="max-w-[1100px]">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-2">
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <VersionAvatar kind={current?.kind} size={56} />
+          {selectedInstance ? <InstanceAvatar instance={selectedInstance} size={56} /> : <VersionAvatar kind={current?.kind} size={56} />}
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-[-0.015em]">Minecraft {selectedVersion ?? ''}</h1>
+            <h1 className="truncate text-2xl font-semibold tracking-[-0.015em]">{selectedInstance ? selectedInstance.name : `Minecraft ${selectedVersion ?? ''}`}</h1>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-base text-fg-2">
               <span className={cn('size-2 rounded-full', s.dot, s.pulse && 'animate-pulse')} aria-hidden="true" />
               <span className={s.text}>{status === 'running' ? `Running as ${game.game?.username}` : s.label}</span>
-              {current && <span>· {kindLabel(current.kind)}</span>}
-              {current && <span>· {current.installed ? 'Installed' : 'Downloads on first play'}</span>}
+              {selectedInstance ? (
+                <>
+                  <span>
+                    · {LOADER_LABEL[selectedInstance.loader]} {selectedInstance.minecraft}
+                  </span>
+                  {selectedInstance.modpack && <span>· {selectedInstance.modpack.versionNumber}</span>}
+                </>
+              ) : (
+                <>
+                  {current && <span>· {kindLabel(current.kind)}</span>}
+                  {current && <span>· {current.installed ? 'Installed' : 'Downloads on first play'}</span>}
+                </>
+              )}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <Select
-            aria-label="Version"
+            aria-label="What to play"
             options={options}
-            value={selectedVersion ?? ''}
-            onValueChange={(v) => launcher.updateSettings({ selectedVersion: v })}
+            value={selectedInstance ? `instance:${selectedInstance.id}` : (selectedVersion ?? '')}
+            onValueChange={(v) => launcher.select(v.startsWith('instance:') ? { instance: v.slice(9) } : { version: v })}
             disabled={status !== 'ready'}
             className="h-9 w-[190px]"
           />
@@ -90,13 +104,13 @@ export function PlayPage({ launcher, onNavigate, onNewAccount, onOpenServer, onN
       <div className="@container mt-7">
         <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-4">
-            <NeedsAttention launcher={launcher} onNavigate={onNavigate} onNewAccount={onNewAccount} />
+            <NeedsAttention launcher={launcher} onNewAccount={onNewAccount} />
             <ConsolePanel launcher={launcher} onNavigate={onNavigate} />
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <AccountPanel launcher={launcher} onNavigate={onNavigate} onNewAccount={onNewAccount} />
             <ServersPanel onOpenServer={onOpenServer} onNewServer={onNewServer} />
-            <Details launcher={launcher} onNavigate={onNavigate} />
+            <Details launcher={launcher} />
           </div>
         </div>
       </div>
@@ -135,7 +149,20 @@ interface Item {
   action?: { label: string; run: () => void }
 }
 
-function NeedsAttention({ launcher, onNavigate, onNewAccount }: Pick<Props, 'launcher' | 'onNavigate' | 'onNewAccount'>) {
+/** The Java a Minecraft version needs (Mojang's javaVersion), by its version number. */
+function javaFor(mc: string): number {
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(mc)
+  if (!m) return 21
+  const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)]
+  if (a >= 26) return 25
+  if (a !== 1) return 21
+  if (b > 20 || (b === 20 && c >= 5)) return 21
+  if (b >= 18) return 17
+  if (b === 17) return 16
+  return 8
+}
+
+function NeedsAttention({ launcher, onNewAccount }: Pick<Props, 'launcher' | 'onNewAccount'>) {
   const { activeProfile, javas, versions, javaScanning } = launcher
   const items: Item[] = []
 
@@ -148,13 +175,18 @@ function NeedsAttention({ launcher, onNavigate, onNewAccount }: Pick<Props, 'lau
       action: { label: 'Add account', run: onNewAccount }
     })
   }
-  if (javas && javas.length === 0 && !javaScanning) {
+  const mc = launcher.selectedInstance?.minecraft ?? launcher.selectedVersion
+  const needed = mc ? javaFor(mc) : null
+  const downloading = needed ? launcher.javaJobs[String(needed)] : undefined
+  if (needed && javas && !javaScanning && !launcher.settings?.javaPath && !javas.some((j) => j.major >= needed && j.arch !== 'x86_64')) {
     items.push({
       key: 'java',
       icon: <Coffee className="text-warning" />,
-      title: 'No Java found on this Mac',
-      detail: 'Install a native arm64 JDK, such as Temurin 21 or 25, then rescan.',
-      action: { label: 'Rescan', run: launcher.rescanJava }
+      title: `Minecraft ${mc} needs Java ${needed}`,
+      detail: downloading
+        ? `Downloading Java ${needed}${downloading.total ? `: ${Math.round((downloading.received / downloading.total) * 100)}%` : '…'}`
+        : 'Download it now, or Play gets it by itself. It’s Temurin from Adoptium, for Apple silicon.',
+      action: downloading ? undefined : { label: `Download Java ${needed}`, run: () => void launcher.installJava(needed) }
     })
   } else if (javas && javas.length > 0 && !javas.some((j) => j.arch === 'arm64')) {
     items.push({
@@ -162,7 +194,7 @@ function NeedsAttention({ launcher, onNavigate, onNewAccount }: Pick<Props, 'lau
       icon: <AlertTriangle className="text-warning" />,
       title: 'Only x86_64 Java is installed',
       detail: 'Minecraft will run under Rosetta 2. A native arm64 JDK is noticeably faster.',
-      action: { label: 'Java settings', run: () => onNavigate('settings') }
+      action: { label: 'Java settings', run: () => openAppSettings('java') }
     })
   }
   if (versions?.offline) {
@@ -336,7 +368,7 @@ function ServersPanel({ onOpenServer, onNewServer }: Pick<Props, 'onOpenServer' 
 
 // ----------------------------------------------------------------- details
 
-function Details({ launcher, onNavigate }: { launcher: Launcher; onNavigate: (v: View) => void }) {
+function Details({ launcher }: { launcher: Launcher }) {
   const { settings, javas, system } = launcher
   const java = settings?.javaPath
     ? (javas?.find((j) => j.path === settings.javaPath) ?? null)
@@ -356,7 +388,7 @@ function Details({ launcher, onNavigate }: { launcher: Launcher; onNavigate: (v:
     <Panel
       title="Details"
       action={
-        <Button variant="ghost" size="sm" onClick={() => onNavigate('settings')}>
+        <Button variant="ghost" size="sm" onClick={() => openAppSettings('game')}>
           Settings
         </Button>
       }

@@ -95,7 +95,7 @@ pub async fn prepare_and_spawn(
     // 2. Pick a JVM. LWJGL 2 (≤ 1.12.2) only ships x86_64 macOS natives.
     let required = version.required_java();
     let needs_x86 = Arch::host() == Arch::Arm64 && uses_lwjgl2(&version);
-    let java = choose_java(app, &settings, &javas, required, needs_x86).await?;
+    let java = choose_java(app, &http, &settings, &javas, required, needs_x86).await?;
     log(
         app,
         format!(
@@ -270,6 +270,7 @@ pub async fn prepare_and_spawn(
 
 async fn choose_java(
     app: &AppHandle,
+    http: &reqwest::Client,
     settings: &Settings,
     javas: &[JavaInstall],
     required: u32,
@@ -279,9 +280,22 @@ async fn choose_java(
         Some(p) => java_detector::probe(expand_tilde(p))
             .await
             .ok_or_else(|| Error::msg(format!("The configured Java at {p} could not be run")))?,
-        None => java_detector::select(javas, required, needs_x86)
-            .cloned()
-            .ok_or_else(|| Error::msg(missing_java_hint(required, needs_x86)))?,
+        None => {
+            let fits = java_detector::select(javas, required, needs_x86)
+                .filter(|j| !needs_x86 || j.arch == Arch::X86_64)
+                .cloned();
+            match fits {
+                Some(j) => j,
+                // Nothing suitable: fetch Temurin, as the official launcher bundles its own Java.
+                None => {
+                    let what = if needs_x86 { format!("Java {required} for Intel (runs under Rosetta 2)") } else { format!("Java {required}") };
+                    status(app, "preparing", format!("Downloading {what}"));
+                    crate::java_install::install(app, http, required, needs_x86)
+                        .await
+                        .map_err(|e| Error::msg(format!("{} ({e})", missing_java_hint(required, needs_x86))))?
+                }
+            }
+        }
     };
 
     if java.major < required {

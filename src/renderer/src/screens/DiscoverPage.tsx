@@ -1,0 +1,240 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Check, Compass, Download, Loader2, Search } from 'lucide-react'
+import { toast } from 'sonner'
+import { api, LOADER_LABEL, type ContentKind, type ProjectType, type SearchHit, type SearchResult } from '@/lib/api'
+import type { Launcher } from '@/lib/useLauncher'
+import { errorMessage } from '@/lib/utils'
+import { useFind } from '@/components/chrome'
+import { ModrinthLogo } from '@/components/icons'
+import { Empty, Page } from '@/components/layout'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Segmented } from '@/components/ui/segmented'
+import { Select } from '@/components/ui/select'
+
+const KIND: Record<Exclude<ProjectType, 'modpack'>, ContentKind> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }
+const NOUN: Record<ProjectType, string> = { modpack: 'modpacks', mod: 'mods', resourcepack: 'resource packs', shader: 'shaders' }
+
+interface Props {
+  launcher: Launcher
+  actions: ReactNode
+  type: ProjectType
+  /** Where mods and packs go: an instance id or "default". */
+  target: string | null
+  onChange: (next: { type: ProjectType; target: string | null }) => void
+  onOpenInstance: (id: string) => void
+}
+
+/** Modpacks, mods, resource packs and shaders from Modrinth, installed in one click. */
+export function DiscoverPage({ launcher, actions, type, target, onChange, onOpenInstance }: Props) {
+  const { instances } = launcher
+  const [query, setQuery] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [result, setResult] = useState<SearchResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [installed, setInstalled] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<string | null>(null)
+  const search = useRef<HTMLInputElement>(null)
+  useFind(search)
+
+  // Where content goes. Mods need an instance with a loader.
+  const targets = useMemo(() => {
+    const list = (instances ?? []).filter((i) => type !== 'mod' || i.loader !== 'vanilla').map((i) => ({ value: i.id, label: `${i.name} · ${LOADER_LABEL[i.loader]} ${i.minecraft}` }))
+    if (type !== 'mod' && launcher.selectedVersion) list.push({ value: 'default', label: `Minecraft ${launcher.selectedVersion} (main folder)` })
+    return list
+  }, [instances, type, launcher.selectedVersion])
+  const chosen = type === 'modpack' ? null : (targets.find((t) => t.value === target)?.value ?? targets[0]?.value ?? null)
+  const chosenInstance = chosen && chosen !== 'default' ? instances?.find((i) => i.id === chosen) : null
+  const gameVersion = type === 'modpack' ? null : chosenInstance ? chosenInstance.minecraft : chosen === 'default' ? launcher.selectedVersion : null
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 250)
+    return () => clearTimeout(t)
+  }, [query])
+
+  useEffect(() => {
+    if (type !== 'modpack' && !chosen) return setResult(null)
+    let alive = true
+    setLoading(true)
+    api
+      .modrinthSearch(debounced, type, gameVersion, chosenInstance?.loader ?? null, 0)
+      .then((r) => alive && setResult(r))
+      .catch((e) => alive && toast.error(errorMessage(e)))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
+    }
+  }, [debounced, type, gameVersion, chosen, chosenInstance?.loader])
+
+  const loadMore = () => {
+    if (!result) return
+    setLoading(true)
+    api
+      .modrinthSearch(debounced, type, gameVersion, chosenInstance?.loader ?? null, result.hits.length)
+      .then((r) => setResult({ ...r, hits: [...result.hits, ...r.hits] }))
+      .catch((e) => toast.error(errorMessage(e)))
+      .finally(() => setLoading(false))
+  }
+
+  const install = async (hit: SearchHit) => {
+    if (type === 'modpack') {
+      const instance = await launcher.installModpack(hit.projectId, hit.title)
+      if (instance) {
+        setInstalled((m) => ({ ...m, [hit.projectId]: instance.id }))
+        launcher.select({ instance: instance.id })
+      }
+      return
+    }
+    if (!chosen) return
+    setBusy(hit.projectId)
+    try {
+      const files = await api.installContent(chosen, KIND[type], hit.projectId)
+      setInstalled((m) => ({ ...m, [hit.projectId]: chosen }))
+      toast(files.length > 1 ? `Added ${hit.title} and ${files.length - 1} it needs` : `Added ${hit.title}`)
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Page title="Discover" actions={actions} fill>
+      <div className="flex h-full min-h-0 flex-col px-6 pb-4">
+        <div className="flex flex-wrap items-center gap-2 pb-3">
+          <div className="relative w-60">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+            <Input ref={search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${NOUN[type]}  ⌘F`} aria-label={`Search ${NOUN[type]}`} className="pl-8" />
+          </div>
+          <Segmented
+            label="What to find"
+            value={type}
+            onValueChange={(t) => onChange({ type: t, target })}
+            options={[
+              { value: 'modpack', label: 'Modpacks' },
+              { value: 'mod', label: 'Mods' },
+              { value: 'resourcepack', label: 'Resource packs' },
+              { value: 'shader', label: 'Shaders' }
+            ]}
+          />
+          {type !== 'modpack' && targets.length > 0 && (
+            <label className="ml-auto flex items-center gap-2 text-sm text-fg-3">
+              Add to
+              <Select aria-label="Add to" options={targets} value={chosen ?? ''} onValueChange={(v) => onChange({ type, target: v })} className="w-[260px]" />
+            </label>
+          )}
+          <span className="flex items-center gap-1.5 text-sm text-fg-3 [&_img]:size-3.5">
+            <ModrinthLogo size={14} />
+            Modrinth
+          </span>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-[10px] bg-tint/[0.025]">
+          {type !== 'modpack' && !chosen ? (
+            <Empty icon={<Compass />} title={type === 'mod' ? 'Mods need a Fabric or Quilt instance' : 'Choose where to add them'}>
+              {type === 'mod' ? 'Install a modpack, or make an instance with Fabric or Quilt in the Library.' : 'Pick a Minecraft version on the Play page first.'}
+            </Empty>
+          ) : !result ? (
+            <Loader2 className="mx-auto mt-16 size-5 animate-spin text-fg-3" />
+          ) : result.hits.length === 0 ? (
+            <Empty icon={<Search />} title={`No ${NOUN[type]} match`}>
+              {gameVersion ? `Only ones that work with Minecraft ${gameVersion} are shown.` : undefined}
+            </Empty>
+          ) : (
+            <ul className="p-1.5">
+              {result.hits.map((hit) => (
+                <Hit
+                  key={hit.projectId}
+                  hit={hit}
+                  type={type}
+                  job={launcher.libraryJobs[hit.projectId]?.label}
+                  busy={busy === hit.projectId}
+                  done={installed[hit.projectId]}
+                  onInstall={() => void install(hit)}
+                  onOpen={(id) => onOpenInstance(id)}
+                />
+              ))}
+              {result.hits.length < result.totalHits && (
+                <li className="flex justify-center p-3">
+                  <Button onClick={loadMore} disabled={loading}>
+                    {loading && <Loader2 className="animate-spin" />}
+                    Show more
+                  </Button>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      </div>
+    </Page>
+  )
+}
+
+function compact(n: number): string {
+  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+}
+
+function Hit({
+  hit,
+  type,
+  job,
+  busy,
+  done,
+  onInstall,
+  onOpen
+}: {
+  hit: SearchHit
+  type: ProjectType
+  job?: string
+  busy: boolean
+  done?: string
+  onInstall: () => void
+  onOpen: (instanceId: string) => void
+}) {
+  const loaders = hit.displayCategories.filter((c) => ['fabric', 'quilt', 'forge', 'neoforge', 'iris', 'optifine'].includes(c))
+  return (
+    <li className="flex items-center gap-3 rounded-[10px] px-2.5 py-2.5 hover:bg-hover">
+      {hit.iconUrl ? (
+        <img src={hit.iconUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-[10px] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]" />
+      ) : (
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-fill text-fg-3">
+          <Compass className="size-5" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="flex items-baseline gap-2">
+          <span className="truncate text-base font-semibold">{hit.title}</span>
+          <span className="shrink-0 truncate text-sm text-fg-3">by {hit.author}</span>
+        </div>
+        <p className="mt-0.5 line-clamp-2 text-sm text-fg-2">{hit.description}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-fg-3">
+          <span className="flex items-center gap-1 tabular-nums">
+            <Download className="size-3" />
+            {compact(hit.downloads)}
+          </span>
+          {loaders.map((l) => (
+            <span key={l} className="rounded-[5px] bg-fill-strong px-1.5 py-px capitalize text-fg-2">
+              {l}
+            </span>
+          ))}
+        </div>
+      </div>
+      {done && type === 'modpack' ? (
+        <Button size="sm" onClick={() => onOpen(done)}>
+          <Check className="text-success" />
+          Open
+        </Button>
+      ) : done ? (
+        <span className="flex items-center gap-1 px-2 text-sm text-fg-3">
+          <Check className="size-3.5 text-success" />
+          Added
+        </span>
+      ) : (
+        <Button size="sm" variant={type === 'modpack' ? 'primary' : 'secondary'} disabled={busy || !!job} onClick={onInstall} tip={job}>
+          {busy || job ? <Loader2 className="animate-spin" /> : <Download />}
+          {job ? 'Installing' : type === 'modpack' ? 'Install' : 'Add'}
+        </Button>
+      )}
+    </li>
+  )
+}

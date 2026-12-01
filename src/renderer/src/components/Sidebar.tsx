@@ -2,6 +2,9 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
   Archive,
   Blocks,
+  Boxes,
+  Compass,
+  Loader2,
   Check,
   ChevronsUpDown,
   Cog,
@@ -168,19 +171,31 @@ function PlayNav(p: Props) {
   const installed = launcher.versions?.versions.filter((v) => v.installed).length
   const items: NavItem<View>[] = [
     { id: 'play', label: 'Play', icon: <Gamepad2 />, shortcut: '⌘1' },
-    { id: 'versions', label: 'Versions', icon: <Layers />, shortcut: '⌘2', badge: installed ? <span className="tabular-nums">{installed}</span> : null },
+    {
+      id: 'library',
+      label: 'Library',
+      icon: <Boxes />,
+      shortcut: '⌘2',
+      badge: Object.keys(launcher.libraryJobs).length ? (
+        <Loader2 className="size-3.5 animate-spin" aria-label="Installing" />
+      ) : launcher.instances?.length ? (
+        <span className="tabular-nums">{launcher.instances.length}</span>
+      ) : null
+    },
+    { id: 'discover', label: 'Discover', icon: <Compass />, shortcut: '⌘3' },
+    { id: 'versions', label: 'Versions', icon: <Layers />, shortcut: '⌘4', badge: installed ? <span className="tabular-nums">{installed}</span> : null },
     {
       id: 'console',
       label: 'Console',
       icon: <SquareTerminal />,
-      shortcut: '⌘3',
+      shortcut: '⌘5',
       badge: launcher.game.running ? (
         <span className="size-1.5 rounded-full bg-success" aria-label="Game is running" />
       ) : problems ? (
         <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" />
       ) : null
     },
-    { id: 'accounts', label: 'Accounts', icon: <Users />, shortcut: '⌘4', badge: launcher.store.profiles.length ? <span className="tabular-nums">{launcher.store.profiles.length}</span> : null }
+    { id: 'accounts', label: 'Accounts', icon: <Users />, shortcut: '⌘6', badge: launcher.store.profiles.length ? <span className="tabular-nums">{launcher.store.profiles.length}</span> : null }
   ]
   return <NavList label="Play sections" items={items} selected={p.settingsOpen ? null : p.playView} onSelect={p.onPlayView} />
 }
