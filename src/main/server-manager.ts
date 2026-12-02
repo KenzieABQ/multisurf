@@ -28,6 +28,7 @@ import { diagnose, isReadyLine, levelOf, portInUse, stripAnsi } from './log-pars
 import { ManagementClient, newSecret } from './mgmt'
 import { Properties } from './properties'
 import { ServerKits, type Kit } from './server-kits'
+import { javaTrustArgs } from './trust'
 import { resolveServerDownload, type ServerDownload } from './versions'
 
 const runFile = promisify(execFile)
@@ -506,8 +507,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     const folder = this.folderOf(entry.config.id)
     this.progress(entry, { step: 'server', label: `Installing ${product} (this takes a minute)`, received: 0, total: 0 })
     this.pushLog(entry, `Running ${product}’s installer…`, 'app')
-    return new Promise((resolve, reject) => {
-      const child = spawn(java, ['-jar', 'installer.jar', '--installServer'], { cwd: folder, stdio: ['ignore', 'pipe', 'pipe'] })
+    return javaTrustArgs(java, (line) => this.pushLog(entry, line, 'app')).then((trust) => new Promise((resolve, reject) => {
+      const child = spawn(java, [...trust, '-jar', 'installer.jar', '--installServer'], { cwd: folder, stdio: ['ignore', 'pipe', 'pipe'] })
       const tail: string[] = []
       const onLine = (line: string) => {
         tail.push(line)
@@ -532,7 +533,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
         const reason = tail.filter((l) => /error|exception|failed/i.test(l)).at(-1)
         reject(new Error(`${product}’s installer failed${reason ? `: ${reason}` : ` (exit code ${code})`}.`))
       })
-    })
+    }))
   }
 
   // ------------------------------------------------------------- lifecycle
@@ -595,10 +596,13 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     }
 
     const mem = config.memoryMb
+    const trust = await javaTrustArgs(java, (line) => this.pushLog(entry, line, 'app'))
     const args = [
       `-Xmx${mem}M`,
       `-Xms${config.kind === 'paper' ? mem : Math.min(mem, 1024)}M`,
       ...config.jvmFlags,
+      // Lets Paper fetch Minecraft, and players sign in, on Macs whose admin inspects HTTPS.
+      ...trust,
       ...parseJavaArgs(config.startup.javaArgs),
       `-D${markerFor(id)}`,
       // Forge and NeoForge list their libraries in a file their installer wrote.

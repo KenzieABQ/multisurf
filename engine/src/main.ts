@@ -17,6 +17,7 @@ import { ICON_FILE, ServerManager } from '../../src/main/server-manager'
 import { playerSkin } from '../../src/main/skins'
 import { memoryLimits } from '../../src/main/system'
 import { TunnelService } from '../../src/main/tunnel'
+import { trustSystemCertificates } from '../../src/main/trust'
 
 /** Bumped when methods or events change in a way the host must know about. */
 export const PROTOCOL_VERSION = 1
@@ -30,6 +31,7 @@ if (!root) {
   process.exit(2)
 }
 app.setPath('userData', root)
+trustSystemCertificates()
 
 const java = new JavaManager(join(root, 'java'), join(root, 'downloads'))
 const manager = new ServerManager({
