@@ -28,6 +28,7 @@ import { diagnose, isReadyLine, levelOf, portInUse, stripAnsi } from './log-pars
 import { ManagementClient, newSecret } from './mgmt'
 import { Properties } from './properties'
 import { ServerKits, type Kit } from './server-kits'
+import { cacheDirs, prefetchPaperclip } from './paperclip'
 import { javaTrustArgs } from './trust'
 import { resolveServerDownload, type ServerDownload } from './versions'
 
@@ -593,6 +594,31 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
         }
       })
       return
+    }
+
+    // Paper fetches Minecraft from Mojang with Java on first run, which fails on
+    // networks that inspect HTTPS. Fetch it here instead, where there are fallbacks.
+    if (!config.argsFile) {
+      try {
+        await prefetchPaperclip(folder, join(folder, config.jarFile), {
+          searchDirs: await cacheDirs(this.opts.root),
+          log: (line) => this.pushLog(entry, line, 'app'),
+          onProgress: (received, total) =>
+            this.setState(entry, { status: 'installing', install: { step: 'server', label: 'Downloading Minecraft', received, total } })
+        })
+      } catch (err) {
+        this.setState(entry, {
+          status: 'stopped',
+          install: undefined,
+          problem: {
+            code: 'install-failed',
+            title: 'Minecraft couldn’t be downloaded',
+            detail: `${message(err)} If this network blocks Mojang, start this server once on another network, or import its server files from Library › Import….`
+          }
+        })
+        return
+      }
+      if ((entry.state.status as ServerStatus) === 'installing') this.setState(entry, { status: 'stopped', install: undefined })
     }
 
     const mem = config.memoryMb

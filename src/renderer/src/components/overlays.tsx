@@ -1,7 +1,36 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { AlertTriangle } from 'lucide-react'
+import {
+  AlertTriangle,
+  Archive,
+  ArchiveRestore,
+  Ban,
+  Circle,
+  ClipboardCopy,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  FileText,
+  FolderOpen,
+  FolderPlus,
+  FilePlus,
+  FileArchive,
+  Pencil,
+  Power,
+  PowerOff,
+  RefreshCw,
+  ShieldCheck,
+  ShieldOff,
+  SquareArrowOutUpRight,
+  Trash2,
+  Upload,
+  UserCheck,
+  UserMinus,
+  UserX,
+  type LucideIcon
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
@@ -29,7 +58,44 @@ function store<T>(initial: T) {
 
 // ---------------------------------------------------------------- context menu
 
-export type MenuEntry = { label: string; run: () => void; danger?: boolean; disabled?: boolean; shortcut?: string } | 'separator'
+export type MenuEntry =
+  | { label: string; run: () => void; danger?: boolean; disabled?: boolean; shortcut?: string; icon?: LucideIcon }
+  | 'separator'
+
+/** Icons for common menu items, matched by label so every menu gets them without extra wiring. */
+const MENU_ICONS: [RegExp, LucideIcon][] = [
+  [/^show in finder|^open folder/i, FolderOpen],
+  [/^open with/i, SquareArrowOutUpRight],
+  [/^open as text|^edit/i, FileText],
+  [/^open/i, SquareArrowOutUpRight],
+  [/^new folder/i, FolderPlus],
+  [/^new .*file/i, FilePlus],
+  [/^add files|^import|^upload/i, Upload],
+  [/^save a copy|^export|^download/i, Download],
+  [/^rename/i, Pencil],
+  [/^duplicate/i, Copy],
+  [/^copy/i, ClipboardCopy],
+  [/^compress/i, FileArchive],
+  [/^extract/i, Archive],
+  [/^restore/i, ArchiveRestore],
+  [/^refresh|^reload/i, RefreshCw],
+  [/^show hidden/i, Eye],
+  [/^hide hidden/i, EyeOff],
+  [/^make operator/i, ShieldCheck],
+  [/^remove operator/i, ShieldOff],
+  [/^add to allowed/i, UserCheck],
+  [/^remove from allowed/i, UserMinus],
+  [/^kick/i, UserX],
+  [/^unban/i, UserCheck],
+  [/^ban/i, Ban],
+  [/^turn on/i, Power],
+  [/^turn off/i, PowerOff],
+  [/trash|^delete|^remove/i, Trash2]
+]
+
+function iconFor(label: string): LucideIcon {
+  return MENU_ICONS.find(([pattern]) => pattern.test(label))?.[1] ?? Circle
+}
 
 const menuStore = store<{ x: number; y: number; items: MenuEntry[] } | null>(null)
 
@@ -68,12 +134,13 @@ function ContextMenuHost() {
                   item.run()
                 }}
                 className={cn(
-                  'flex h-8 items-center justify-between gap-6 rounded-[7px] px-2.5 text-base outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-tint/[0.09]',
+                  'flex h-8 items-center gap-2.5 rounded-[7px] px-2.5 text-base outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-tint/[0.09]',
                   item.danger ? 'text-danger' : 'text-fg'
                 )}
               >
-                {item.label}
-                {item.shortcut && <kbd className="font-sans text-sm text-fg-3">{item.shortcut}</kbd>}
+                <MenuIcon icon={item.icon ?? iconFor(item.label)} danger={item.danger} />
+                <span className="flex-1">{item.label}</span>
+                {item.shortcut && <kbd className="ml-4 font-sans text-sm text-fg-3">{item.shortcut}</kbd>}
               </Menu.Item>
             )
           )}
@@ -81,6 +148,12 @@ function ContextMenuHost() {
       </Menu.Portal>
     </Menu.Root>
   )
+}
+
+function MenuIcon({ icon: Icon, danger }: { icon: LucideIcon; danger?: boolean }) {
+  // Unmatched labels get an empty slot, so labels still line up.
+  if (Icon === Circle) return <span aria-hidden="true" className="size-4 shrink-0" />
+  return <Icon aria-hidden="true" className={cn('size-4 shrink-0', danger ? 'text-danger' : 'text-fg-2')} strokeWidth={1.75} />
 }
 
 // ---------------------------------------------------------------- dialogs
