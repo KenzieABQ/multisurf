@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useId, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, type ReactNode, type RefObject } from 'react'
+import appIconUrl from '@/assets/app-icon.png'
 import { ChevronLeft, ChevronRight, PanelLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
@@ -39,35 +40,10 @@ export function Wordmark({ className }: { className?: string }) {
   )
 }
 
-/** The app icon, drawn like the dock icon: a block outline with "ms" in italic serif, fading downwards. */
+/** The app icon, the same picture as the dock's. */
 export function AppIcon({ size = 80 }: { size?: number }) {
-  const id = useId()
-  return (
-    <span
-      aria-hidden="true"
-      className="block overflow-hidden shadow-[0_0_0_0.5px_rgb(255_255_255/0.14),0_8px_24px_var(--drop-strong)]"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size * 0.225,
-        background: 'radial-gradient(120% 90% at 50% 0%, #121214 0%, #000 60%)'
-      }}
-    >
-      <svg viewBox="0 0 824 824" width={size} height={size}>
-        <defs>
-          <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="690">
-            <stop offset="0" stopColor="#fff" />
-            <stop offset="0.45" stopColor="#fff" stopOpacity="0.92" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0.06" />
-          </linearGradient>
-        </defs>
-        <polygon points="412,150 639,281 639,543 412,674 185,543 185,281" fill="none" stroke={`url(#${id})`} strokeWidth="20" strokeLinejoin="round" />
-        <text x="404" y="492" textAnchor="middle" fontFamily="'Instrument Serif'" fontStyle="italic" fontSize="292" fill={`url(#${id})`} letterSpacing="-6">
-          ms
-        </text>
-      </svg>
-    </span>
-  )
+  // The picture includes macOS's margin and shadow around the rounded square.
+  return <img src={appIconUrl} alt="" aria-hidden="true" width={size * 1.24} height={size * 1.24} style={{ margin: -size * 0.12 }} className="pointer-events-none block max-w-none select-none" />
 }
 
 export function SidebarToggle() {
