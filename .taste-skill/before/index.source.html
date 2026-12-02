@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multisurf: a Minecraft launcher and server host for Mac</title>
+  <meta name="description" content="Play every version of Minecraft, install modpacks from Modrinth, and host servers your friends can join, from one native Mac app. Free and open source." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="Multisurf" />
+  <meta property="og:description" content="Play Minecraft and host it too: a native launcher and server host for Mac." />
+  <meta property="og:image" content="https://kenzieabq.github.io/multisurf/assets/screenshot.png" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/pixelify-sans-500.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/pixelify-sans-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></g></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></g></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></g></symbol>
+    <symbol id="i-spin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></g></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></g></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/></g></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></g></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></g></symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></g></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></g></symbol>
+  </svg>
+
+  <nav id="nav">
+    <div class="wrap">
+      <a class="brand" href="#" aria-label="Multisurf home">
+        <img src="assets/icon-512.png" alt="" width="34" height="34" />
+        <span class="wordmark"><b>Multi</b>surf</span>
+      </a>
+      <div class="links">
+        <a class="hide-sm" href="#play">Play</a>
+        <a class="hide-sm" href="#host">Host</a>
+        <a class="hide-sm" href="#install">Install</a>
+        <a class="gh" href="https://github.com/KenzieABQ/multisurf"><svg><use href="#i-github" /></svg><span class="hide-sm">GitHub</span></a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <canvas class="sky" id="sky" aria-hidden="true"></canvas>
+      <div class="wrap">
+        <p class="pill"><span class="dot"></span><span>Version <span data-version>0.3.8</span> · updates itself</span></p>
+        <h1>Play Minecraft.<br /><em class="px">Host it too.</em></h1>
+        <p class="lede">A native Minecraft launcher and server host for Mac. Every version back to alpha, modpacks from Modrinth, and servers your friends can join, in one small app.</p>
+        <div class="cta">
+          <a class="download" data-download href="https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg">
+            <svg><use href="#i-apple" /></svg>
+            Download for Mac
+          </a>
+          <span class="meta" data-meta>Free · Apple silicon · macOS 12.3 or later · <a href="https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-x64.dmg">Intel Mac?</a></span>
+        </div>
+
+        <figure class="shot" id="tour">
+          <div class="tabs" role="tablist" aria-label="Screens">
+            <button role="tab" aria-selected="true" data-screen="discover">Discover</button>
+            <button role="tab" aria-selected="false" data-screen="project">Modpack page</button>
+            <button role="tab" aria-selected="false" data-screen="playing">Play</button>
+            <button role="tab" aria-selected="false" data-screen="library">Library</button>
+            <button role="tab" aria-selected="false" data-screen="servers">Servers</button>
+            <i class="thumb" aria-hidden="true"></i>
+          </div>
+          <div class="frame">
+            <img class="on" data-screen="discover" src="assets/screens/discover.webp" width="2640" height="1680" alt="Multisurf's Discover page listing popular modpacks from Modrinth, with the sidebar's Play sections open as a tree." />
+            <img data-screen="project" src="assets/screens/project.webp" width="2640" height="1680" loading="lazy" alt="A modpack's page in Multisurf: pictures, its description, downloads, supported versions and recent releases." />
+            <img data-screen="playing" src="assets/screens/playing.webp" width="2640" height="1680" loading="lazy" alt="The Play page while Minecraft 26.3 runs, with the game's log, the offline account and your servers beside it." />
+            <img data-screen="library" src="assets/screens/library.webp" width="2640" height="1680" loading="lazy" alt="A Fabulously Optimized instance in the Library with its mods, each one switchable on and off." />
+            <img data-screen="servers" src="assets/screens/servers.webp" width="2640" height="1680" loading="lazy" alt="A running Paper server's overview: join addresses, performance graphs, players online and recent activity." />
+          </div>
+          <figcaption data-caption>Modpacks, mods, resource packs and shaders from Modrinth, filtered to what runs.</figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <!-- ============================================================ Play -->
+    <section id="play" class="wrap">
+      <div class="eyebrow">Play</div>
+      <h2>A launcher that feels<br /><em class="px">at home on a Mac.</em></h2>
+      <p class="sub">Small, fast and native. Pick a version or a modpack and press Play; Multisurf fetches the game, the libraries and the right Java.</p>
+
+      <div class="tiles">
+        <article class="tile">
+          <svg><use href="#i-layers" /></svg>
+          <h3>Every version</h3>
+          <p>Releases, snapshots, betas and alphas. Files download in parallel and are checked, so later launches take a second and work offline.</p>
+        </article>
+        <article class="tile">
+          <svg><use href="#i-cpu" /></svg>
+          <h3>Native on Apple silicon</h3>
+          <p>A native arm64 Java for each version, with arm64 graphics libraries for 1.13 to 1.18. Only 1.12.2 and older go through Rosetta.</p>
+        </article>
+        <article class="tile">
+          <svg><use href="#i-compass" /></svg>
+          <h3>Modpacks in a click</h3>
+          <p>Browse Modrinth inside the app, open a pack’s full page, and install it as its own instance. Mods bring their dependencies along.</p>
+        </article>
+        <article class="tile">
+          <svg><use href="#i-package" /></svg>
+          <h3>Instances, tidy</h3>
+          <p>Each instance keeps its own mods, resource packs, shaders, worlds and screenshots. Switch things on and off, or drop files in.</p>
+        </article>
+        <article class="tile">
+          <svg><use href="#i-gamepad" /></svg>
+          <h3>Play on your server</h3>
+          <p>Jump straight into one of your own servers at its version. If it’s stopped, Start and play brings it up first.</p>
+        </article>
+        <article class="tile">
+          <svg><use href="#i-wifi-off" /></svg>
+          <h3>Take it offline</h3>
+          <p>Pack versions, instances and Java into one file, open it on another Mac, and play with no internet at all.</p>
+        </article>
+      </div>
+      <p class="fine">Accounts are offline usernames: for single-player, LAN and your own servers. Servers that check accounts with Mojang won’t let them in.</p>
+    </section>
+
+    <!-- ============================================================ Host -->
+    <section id="host" class="wrap">
+      <div class="eyebrow">Host</div>
+      <h2>Servers your friends<br /><em class="px">can actually join.</em></h2>
+      <p class="sub">No text files, no port forwarding, no Terminal. Switch the sidebar to Servers and every setting has a real control.</p>
+
+      <div class="kinds" aria-label="Server software">
+        <div class="kind"><img src="assets/brands/vanilla.svg" alt="" class="pixel" /><b>Vanilla</b><span>The game as it comes</span></div>
+        <div class="kind"><img src="assets/brands/paper.png" alt="" /><b>Paper</b><span>Fast, with plugins</span></div>
+        <div class="kind"><img src="assets/brands/fabric.png" alt="" class="pixel" /><b>Fabric</b><span>Lightweight mods</span></div>
+        <div class="kind"><img src="assets/brands/forge.jpg" alt="" class="round" /><b>Forge</b><span>The classic mod loader</span></div>
+        <div class="kind"><img src="assets/brands/neoforge.png" alt="" /><b>NeoForge</b><span>Modern Forge mods</span></div>
+      </div>
+
+      <div class="bento">
+        <!-- Create -->
+        <article class="card span-7">
+          <div class="stage" data-demo="create">
+            <div class="win create">
+              <div class="win-bar"><i></i><i></i><i></i><span>New server</span></div>
+              <div class="types">
+                <div class="type"><img src="assets/brands/vanilla.svg" alt="" class="pixel" /><span>Vanilla</span></div>
+                <div class="type"><img src="assets/brands/paper.png" alt="" /><span>Paper</span></div>
+                <div class="type"><img src="assets/brands/fabric.png" alt="" class="pixel" /><span>Fabric</span></div>
+                <div class="type"><img src="assets/brands/forge.jpg" alt="" class="round" /><span>Forge</span></div>
+                <div class="type"><img src="assets/brands/neoforge.png" alt="" /><span>NeoForge</span></div>
+              </div>
+              <div class="fields">
+                <div class="field"><small>Version</small><span>26.3</span></div>
+                <div class="field"><small>Memory</small><span>4 GB</span></div>
+                <button class="btn primary" tabindex="-1" data-el="create">Create server</button>
+              </div>
+              <div class="install">
+                <div class="install-label"><span data-el="step">Ready</span><span data-el="pct"></span></div>
+                <div class="bar"><i data-el="bar"></i></div>
+              </div>
+              <div class="ready" data-el="ready"><span class="dot"></span>Running<span class="muted">· friends can join</span></div>
+            </div>
+          </div>
+          <div class="copy"><h3>A server in a minute</h3><p>Pick the software and version, press Create. Multisurf downloads the server and the right Java for you.</p></div>
+        </article>
+
+        <!-- Join -->
+        <article class="card span-5">
+          <div class="stage" data-demo="join">
+            <div class="panel join">
+              <div class="phead"><b>Join</b><button class="btn primary sm" tabindex="-1" data-el="invite"><svg><use href="#i-send" /></svg>Copy invite</button></div>
+              <div class="jrow" data-el="row">
+                <svg class="ic"><use href="#i-globe" /></svg>
+                <div><small>Anywhere</small><code>maple-river.joinmc.link</code></div>
+                <span class="cp" data-el="cp"><svg><use href="#i-copy" /></svg></span>
+              </div>
+              <div class="jrow">
+                <svg class="ic"><use href="#i-home" /></svg>
+                <div><small>Same Wi-Fi</small><code>192.168.1.24</code></div>
+              </div>
+              <div class="jfoot">Public address by <img src="assets/brands/playit.png" alt="playit.gg" /></div>
+            </div>
+            <div class="bubble" data-el="bubble">Join my Minecraft server “Survival SMP”!<br />Address: <b>maple-river.joinmc.link</b></div>
+          </div>
+          <div class="copy"><h3>Friends join from anywhere</h3><p>A free playit.gg address with no router settings, and a ready-made invite to send.</p></div>
+        </article>
+
+        <!-- Modrinth -->
+        <article class="card span-5">
+          <div class="stage" data-demo="mods">
+            <div class="panel mods">
+              <div class="search"><svg><use href="#i-search" /></svg><span data-el="q"></span><i class="caret"></i></div>
+              <div class="from">Results for 26.3 from <img src="assets/brands/modrinth.jpg" alt="" /> <b>Modrinth</b></div>
+              <ul>
+                <li><img class="pi" src="assets/plugins/essentialsx.webp" alt="" width="32" height="32" /><div><b>EssentialsX</b><small>Homes, warps, kits and more</small></div><span data-el="action"><button class="btn sm" tabindex="-1">Install</button></span></li>
+                <li><img class="pi" src="assets/plugins/luckperms.webp" alt="" width="32" height="32" /><div><b>LuckPerms</b><small>Permissions, done right</small></div><span class="ok"><svg><use href="#i-check" /></svg>Installed</span></li>
+                <li><img class="pi" src="assets/plugins/worldedit.webp" alt="" width="32" height="32" /><div><b>WorldEdit</b><small>Build and edit fast</small></div><button class="btn sm" tabindex="-1">Install</button></li>
+              </ul>
+            </div>
+          </div>
+          <div class="copy"><h3>Plugins and mods in a click</h3><p>Search Modrinth for your server too. Only what fits its version shows up, and dependencies come along.</p></div>
+        </article>
+
+        <!-- Console -->
+        <article class="card span-7">
+          <div class="stage" data-demo="console">
+            <div class="console">
+              <div class="log" data-el="log">
+                <div><span class="d">[19:40:02</span> <span class="c">INFO</span><span class="d">]:</span> Done (<span class="o">3.42s</span>)! For help, type <span class="g">"help"</span></div>
+                <div><span class="d">[19:41:15</span> <span class="c">INFO</span><span class="d">]:</span> <span class="b">Alex</span> joined the game</div>
+                <div><span class="d">[19:41:31</span> <span class="c">INFO</span><span class="d">]:</span> <span class="p">&lt;Alex&gt;</span> can I get creative for the castle?</div>
+                <div class="warn"><span class="d">[19:41:58</span> <span class="y">WARN</span><span class="d">]:</span> Can't keep up! Running <span class="o">2041ms</span> behind</div>
+              </div>
+              <div class="composer">
+                <div class="suggest" data-el="suggest"></div>
+                <div class="line"><span class="slash">/</span><span data-el="input"></span><i class="caret"></i><span class="hint" data-el="hint"></span></div>
+                <div class="cbar"><span class="mode">Console</span><span class="send" data-el="send"><svg><use href="#i-arrow-up" /></svg></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="copy"><h3>A console that helps</h3><p>Commands complete like they do in the game, player names included. Logs are colored so problems stand out.</p></div>
+        </article>
+
+        <!-- Settings -->
+        <article class="card span-6">
+          <div class="stage" data-demo="settings">
+            <div class="panel settings">
+              <div class="srow"><span>Difficulty</span>
+                <div class="seg" data-el="seg" style="--i:2"><i class="thumb"></i><span>Peaceful</span><span>Easy</span><span>Normal</span><span>Hard</span></div>
+              </div>
+              <div class="srow"><span>Player vs player</span><span class="switch on" data-el="pvp"><i></i></span></div>
+              <div class="srow"><span>View distance</span>
+                <div class="slider" data-el="slider" style="--v:0.4"><div class="track"><i></i></div><i class="knob"></i></div>
+                <span class="val" data-el="val">10 chunks</span>
+              </div>
+              <div class="srow"><span>Keep inventory</span><span class="switch" data-el="keep"><i></i></span></div>
+            </div>
+            <div class="live" data-el="live"><svg><use href="#i-check" /></svg>Applied while the server runs</div>
+          </div>
+          <div class="copy"><h3>A real control for every setting</h3><p>Difficulty, game rules, the server list message and icon. Switches and menus instead of text files.</p></div>
+        </article>
+
+        <!-- Backups -->
+        <article class="card span-6">
+          <div class="stage" data-demo="backups">
+            <div class="panel backups">
+              <div class="phead"><b>Backups</b><span class="muted">Every 6 hours · keeps 5</span><button class="btn sm" tabindex="-1" data-el="now">Back up now</button></div>
+              <ul>
+                <li class="new" data-el="new">
+                  <svg class="ic"><use href="#i-archive" /></svg>
+                  <div class="grow"><b data-el="name">Backing up…</b><div class="bar"><i data-el="bar"></i></div></div>
+                  <span class="size" data-el="size"></span>
+                </li>
+                <li><svg class="ic"><use href="#i-archive" /></svg><div class="grow"><b>Automatic</b><small>Today, 13:00</small></div><span class="size">84 MB</span></li>
+                <li><svg class="ic"><use href="#i-archive" /></svg><div class="grow"><b>Automatic</b><small>Today, 07:00</small></div><span class="size">83 MB</span></li>
+                <li><svg class="ic"><use href="#i-archive" /></svg><div class="grow"><b>Before changing version</b><small>Yesterday, 21:14</small></div><span class="size">80 MB</span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="copy"><h3>Backups that run themselves</h3><p>Scheduled copies while players keep playing, a safety copy before anything risky, and one-click restore.</p></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================ Install -->
+    <section id="install" class="wrap">
+      <div class="eyebrow">Install</div>
+      <h2>Up and running <em class="px">in a minute.</em></h2>
+      <div class="steps">
+        <div class="step"><div><h3>Download and drag to Applications</h3><p>Open the disk image and drag <b>Multisurf</b> into <b>Applications</b>.</p></div></div>
+        <div class="step"><div><h3>Allow it once</h3><p>Multisurf isn’t notarized by Apple yet, so the first time macOS won’t open it. Open <b>System Settings → Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b>.</p></div></div>
+        <div class="step"><div><h3>Press Play</h3><p>Pick a username, choose a version or a modpack, and play. Or switch to <b>Servers</b> and create one.</p></div></div>
+      </div>
+      <p class="or">Or skip the warning: install from Terminal</p>
+      <div class="terminal">
+        <code id="cmd">curl -fsSL https://kenzieabq.github.io/multisurf/install.sh | bash</code>
+        <button class="copy-btn" id="copy" aria-label="Copy command" title="Copy"><svg><use href="#i-copy" /></svg></button>
+      </div>
+      <p class="note">Downloads the right version for your Mac into Applications and opens it. <a href="install.sh">Read the script</a> first if you like.</p>
+      <p class="updates"><svg><use href="#i-refresh" /></svg>After that, Multisurf keeps itself up to date and tells you when a new version is ready.</p>
+    </section>
+
+    <section class="final wrap">
+      <img src="assets/icon-512.png" alt="" width="104" height="104" />
+      <h2>Your world, <em class="px">your server.</em></h2>
+      <div class="cta">
+        <a class="download" data-download href="https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg">
+          <svg><use href="#i-apple" /></svg>
+          Download for Mac
+        </a>
+        <a class="meta gh" href="https://github.com/KenzieABQ/multisurf/releases"><svg><use href="#i-github" /></svg>All releases</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span class="foot-brand"><img src="assets/favicon.png" alt="" width="18" height="18" /><span class="wordmark"><b>Multi</b>surf</span> · MIT License</span>
+      <span class="footer-links">
+        <a class="gh" href="https://github.com/KenzieABQ/multisurf"><svg><use href="#i-github" /></svg>Source code</a>
+        <a class="gh" href="https://github.com/KenzieABQ/multisurf/issues"><svg><use href="#i-github" /></svg>Report a problem</a>
+      </span>
+      <span class="legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span>
+    </div>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>

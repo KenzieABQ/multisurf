@@ -1,0 +1,1543 @@
+{
+ "page": "/Users/kenzieabq/multisurf/site/index.html",
+ "url": "http://127.0.0.1:5200/index.html",
+ "at": "2026-12-02T14:07:24.194Z",
+ "out": "/Users/kenzieabq/multisurf/site/.taste-skill/consistency",
+ "widths": [
+  {
+   "width": 1440,
+   "height": 900,
+   "screens": 14,
+   "held": 1,
+   "errors": [],
+   "findings": [
+    {
+     "check": "cut-text",
+     "sev": "FAIL",
+     "sel": "code#cmd",
+     "text": "curl -fsSL https://kenzieabq.github.io/multisurf",
+     "msg": "runs past the edge of its box div.wrap > div.grid > div.span-5 > div.cmd",
+     "stop": 11,
+     "crop": "1440-14-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "text-only",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf",
+     "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+     "stop": 12,
+     "crop": "1440-16-text-only.jpg",
+     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
+    },
+    {
+     "check": "copy-headings",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.grid.no-list > div.span-4:nth-of-type(1) > h3",
+     "text": "No port forwarding",
+     "msg": "\"No port forwarding\" names no product, part, place or section (8 headings like it; at most one brand line per page) (and 7 more like it: \"No text files\", \"No Terminal\", \"Find a pack in Discover\", \"Open its page and instal\", ...)",
+     "stop": 2,
+     "crop": "1440-06-copy-headings.jpg",
+     "fix": "name the thing in every heading: the product, a part, the place or a section noun"
+    },
+    {
+     "check": "text-contrast",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.hero-text.grid > div.hero__text.span-5 > p.hero__proof",
+     "text": "Free, version 0.3.8, for Apple silicon on macOS ",
+     "stop": 0,
+     "msg": "body text in #8c8c91 on #000000 reads 6.28:1 (needs 7:1); 7 like it, like \"Press Play and Multisu\", \"A free playit.gg addre\", \"Difficulty, game rules\"",
+     "crop": "1440-01-text-contrast.jpg",
+     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
+    },
+    {
+     "check": "cut-text",
+     "sev": "WARN",
+     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(2) > span.ui-term__path",
+     "text": "Downloading Multisurf for Apple silicon…",
+     "msg": "shortened with an ellipsis",
+     "stop": 10,
+     "crop": "1440-11-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "scroll-linked",
+     "sev": "WARN",
+     "sel": "section#modpacks > div.wrap.mo-pc__grid",
+     "text": "A Modrinth modpack in three steps Find a pack in",
+     "stop": 14,
+     "msg": "held on screen for 1 screen of scroll (position: sticky), and 6 parts inside change as the page scrolls through it (colour, opacity, moves): h3, h3, figure.mo-pc__visual:nth-of-type(1), figure.mo-pc__visual:nth-of-type(2), ... (inside a dealt moment's section, [data-moment]: expected on every kind, two moments at most, house rule; its still is judged under reduced motion)",
+     "crop": "1440-18-scroll-linked.jpg",
+     "fix": "remove the scroll-driven motion; motion lives inside a visual as a small loop"
+    },
+    {
+     "check": "scroll-reveal",
+     "sev": "WARN",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps Find a pack in",
+     "msg": "starts \"border-left-color\" (0.3 s) the moment it is scrolled into view (an IntersectionObserver) on li.mo-pc__step:nth-of-type(1) (inside a dealt moment's section, [data-moment]: an enter moment is expected on every kind; its still is judged under reduced motion)",
+     "stop": 6,
+     "crop": "1440-09-scroll-reveal.jpg",
+     "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view"
+    },
+    {
+     "check": "cta",
+     "sev": "WARN",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps",
+     "msg": "a section over 1.5 screens long with no link or button in it",
+     "stop": 6,
+     "crop": "1440-10-cta.jpg",
+     "fix": "add the action: a button in the hero, one on every priced item, one in the closing section"
+    },
+    {
+     "check": "copy-headings",
+     "sev": "WARN",
+     "sel": "div.group > div.grid > article.card.card--row:nth-of-type(1) > h3",
+     "text": "Installs any version",
+     "msg": "the card title \"Installs any version\" names no product, part, place or section (6 card titles like it) (and 5 more like it: \"Picks the right Java\", \"Switches mods on and off\", \"Keeps offline accounts\", \"Completes console comman\", ...)",
+     "stop": 3,
+     "crop": "1440-07-copy-headings.jpg",
+     "fix": "name the thing in every heading: the product, a part, the place or a section noun"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "WARN",
+     "sel": "main#top > section.hero.hero--collage / section#play",
+     "text": "",
+     "stop": 1,
+     "msg": "178px between these sections, -33% against the median 266px",
+     "crop": "1440-04-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "WARN",
+     "sel": "section#host / section#install",
+     "text": "",
+     "stop": 10,
+     "msg": "186px between these sections, -30% against the median 266px",
+     "crop": "1440-12-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "WARN",
+     "sel": "section#install / section#faq",
+     "text": "",
+     "stop": 11,
+     "msg": "391px between these sections, +47% against the median 266px",
+     "crop": "1440-15-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "nav-labels",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > a.nav__logo",
+     "text": "Multisurf",
+     "msg": "\"Multisurf\" opens a section headed \"Minecraft launcher and server host for Mac\"",
+     "stop": 0,
+     "crop": "1440-02-nav-labels.jpg",
+     "fix": "name each nav link after the heading of the section it opens"
+    },
+    {
+     "check": "nav-labels",
+     "sev": "WARN",
+     "sel": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(1) > a:nth-of-type(2)",
+     "text": "VersionsReleases back to the alphas",
+     "msg": "\"VersionsReleases back to the alphas\" opens a section headed \"What the launcher does. Four jobs you would otherw\"",
+     "stop": null,
+     "fix": "name each nav link after the heading of the section it opens"
+    },
+    {
+     "check": "nav-labels",
+     "sev": "WARN",
+     "sel": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(2) > a:nth-of-type(1)",
+     "text": "ServersPaper, Fabric, Forge and more",
+     "msg": "\"ServersPaper, Fabric, Forge and more\" opens a section headed \"Host a server your friends can join\"",
+     "stop": null,
+     "fix": "name each nav link after the heading of the section it opens"
+    },
+    {
+     "check": "nav-labels",
+     "sev": "WARN",
+     "sel": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(2) > a:nth-of-type(3)",
+     "text": "BackupsCopies on a schedule",
+     "msg": "\"BackupsCopies on a schedule\" opens a section headed \"Host a server your friends can join\"",
+     "stop": null,
+     "fix": "name each nav link after the heading of the section it opens"
+    },
+    {
+     "check": "nav-labels",
+     "sev": "WARN",
+     "sel": "div.nav__item:nth-of-type(1) > div.nav__menu > div.wrap.grid > a.menu-card.span-3",
+     "text": "New in 0.3.8 Full project pages in Disco",
+     "msg": "\"New in 0.3.8 Full project pages in Disco\" opens a section headed \"A Modrinth modpack in three steps\"",
+     "stop": null,
+     "fix": "name each nav link after the heading of the section it opens"
+    },
+    {
+     "check": "nav-labels",
+     "sev": "WARN",
+     "sel": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(2) > a:nth-of-type(1)",
+     "text": "ServersPaper, Fabric, Forge an",
+     "msg": "3 entries of one menu go to the same place (#host): \"ServersPaper, Fabric, Forge an\", \"Friends joinA free playit.gg a\", \"BackupsCopies on a schedule\"",
+     "fix": "give each menu entry its own target (its section, its tab, its page), or show fewer entries",
+     "stop": null
+    },
+    {
+     "check": "label-centre",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "its label sits 18px off-centre (25px of room at the left, 43px at the right)",
+     "stop": 0,
+     "crop": "1440-03-label-centre.jpg",
+     "fix": "centre the label in its button, or fill the empty side with an icon"
+    },
+    {
+     "check": "copy-length",
+     "sev": "WARN",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf",
+     "msg": "1 section over 90 words a screen outside the UI mocks (\"Questions about Multisur\" 154); 60 words a screen across the page (661 words in 11 screens): a tech page says it in about 80 or fewer",
+     "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
+     "stop": 12,
+     "crop": "1440-17-copy-length.jpg"
+    },
+    {
+     "check": "nav-current",
+     "sev": "WARN",
+     "sel": "header.nav",
+     "text": "",
+     "stop": 1,
+     "msg": "the nav stays on screen with 4 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
+     "crop": "1440-05-nav-current.jpg",
+     "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls"
+    },
+    {
+     "check": "loop-cycle",
+     "sev": "WARN",
+     "sel": "div.grid > div.frame.frame--split > div.stage > div.at-rise.fit",
+     "text": "",
+     "msg": "a fragment loop of 1.0 s: under the 2.5-4 s cycle, it reads as blinking",
+     "stop": 10,
+     "crop": "1440-13-loop-cycle.jpg",
+     "fix": "set the loop's cycle to 2.5-4 s (--m-cycle) with every keyframe on it, repeating"
+    },
+    {
+     "check": "empty-area",
+     "sev": "WARN",
+     "sel": "section#why",
+     "text": "Your world, your server",
+     "msg": "36% of the section is empty: 32px of empty rows between its content, 224px under its last (p), in its 720px of rows (WARN over 35%, FAIL over 50%)",
+     "stop": 3,
+     "crop": "1440-08-empty-area.jpg",
+     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
+    },
+    {
+     "check": "action-repeat",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary:nth-of-type(2)",
+     "text": "download for mac",
+     "stop": 16,
+     "msg": "\"download for mac\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
+     "crop": "1440-19-action-repeat.jpg",
+     "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "ol.install-steps > li:nth-of-type(1) > div > p",
+     "text": "Open the disk image and drag Multisurf i",
+     "msg": "3 text blocks start on a left line at x 128, 48px from the container's left: text starts on the container's left, or on one split line (x 623, 732, 841) (also \"Multisurf isn't notarised by App\", \"After that it keeps itself up to\") (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "1440-rhythm-01-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "WARN",
+     "sel": "div.wrap.mo-pc__grid > div.mo-pc__text > ol.mo-pc__steps > li.mo-pc__step:nth-of-type(1)",
+     "text": "Find a pack in Discover Modpacks, mods, ",
+     "msg": "3 text blocks start on a left line at x 106, 26px from the container's left: text starts on the container's left, or on one split line (x 623, 732, 841) (also \"Open its page and install See th\", \"Press Play in your Library The p\") (it is in a scroll scene: told as a WARN) (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "1440-rhythm-02-container-edges.jpg"
+    }
+   ],
+   "glAsked": 6
+  },
+  {
+   "width": 1024,
+   "height": 768,
+   "screens": 16,
+   "held": 0,
+   "errors": [],
+   "findings": [
+    {
+     "check": "overlap-text",
+     "sev": "FAIL",
+     "sel": "button#copy",
+     "text": "Copy",
+     "msg": "lies over the text \"curl -fsSL https://kenzieabq.github.io/m\" (code#cmd)",
+     "stop": 12,
+     "crop": "1024-12-overlap-text.jpg",
+     "fix": "move the box off the text (or the text off the box)"
+    },
+    {
+     "check": "row-gap",
+     "sev": "FAIL",
+     "sel": "section#host > div.wrap > div.grid > article.card.card--row:nth-of-type(3)",
+     "text": "Decides who gets in Allow only listed players, m",
+     "msg": "stretched alone across the last row (864px) while the 2 like it above are 420px",
+     "stop": 10,
+     "crop": "1024-09-row-gap.jpg",
+     "fix": "fill the row at this width: span the columns, or stack the split"
+    },
+    {
+     "check": "cut-text",
+     "sev": "FAIL",
+     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed",
+     "text": "curl -fsSL kenzieabq.github.io/multisurf/install",
+     "msg": "cut 164px at the right by the overflow of div.frame.frame--split > div.stage > div.at-rise.fit > div.ui.ui-panel",
+     "stop": 11,
+     "crop": "1024-10-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "cut-text",
+     "sev": "FAIL",
+     "sel": "code#cmd",
+     "text": "curl -fsSL https://kenzieabq.github.io/multisurf",
+     "msg": "runs past the edge of its box div.wrap > div.grid > div.span-5 > div.cmd",
+     "stop": 12,
+     "crop": "1024-13-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "text-only",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf",
+     "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+     "stop": 13,
+     "crop": "1024-14-text-only.jpg",
+     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
+    },
+    {
+     "check": "off-grid",
+     "sev": "FAIL",
+     "sel": "div.hero-text.grid > div.hero__text.span-5 > div.btn-row > a.btn.btn--secondary",
+     "text": "Read the source",
+     "stop": 0,
+     "msg": "left edge at 89px, 9px off the page margin at 80px (35 elements, like p.hero__proof)",
+     "crop": "1024-01-off-grid.jpg",
+     "fix": "move it onto the page margin, or the column edge its section uses"
+    },
+    {
+     "check": "text-contrast",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.hero-text.grid > div.hero__text.span-5 > p.hero__proof",
+     "text": "Free, version 0.3.8, for Apple silicon on macOS ",
+     "stop": 0,
+     "msg": "body text in #8c8c91 on #000000 reads 6.28:1 (needs 7:1); 7 like it, like \"Press Play and Multisu\", \"A free playit.gg addre\", \"Difficulty, game rules\"",
+     "crop": "1024-02-text-contrast.jpg",
+     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "FAIL",
+     "sel": "section#launcher / section#modpacks",
+     "text": "",
+     "stop": 16,
+     "msg": "710px between these sections, +223% against the median 220px",
+     "crop": "1024-15-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "FAIL",
+     "sel": "section#modpacks / section#host",
+     "text": "",
+     "stop": 17,
+     "msg": "689px between these sections, +213% against the median 220px",
+     "crop": "1024-16-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "cut-text",
+     "sev": "WARN",
+     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(2) > span.ui-term__path",
+     "text": "Downloading Multisurf for Apple silicon…",
+     "msg": "shortened with an ellipsis",
+     "stop": 11,
+     "crop": "1024-11-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "scroll-linked",
+     "sev": "WARN",
+     "sel": "section#modpacks > div.wrap.mo-pc__grid > div.mo-pc__visuals.frame > figure.mo-pc__visual:nth-of-type(1)",
+     "text": "",
+     "msg": "fades with the scroll and changes back when the scroll goes back (opacity), eased after the scroll stops; 5 more parts of this section change with the scroll too (figure.mo-pc__visual:nth-of-type(2), figure.mo-pc__visual:nth-of-type(3), h3, h3, ...) (inside a dealt moment's section, [data-moment]: expected on every kind, two moments at most, house rule; its still is judged under reduced motion)",
+     "stop": 7,
+     "crop": "1024-06-scroll-linked.jpg",
+     "fix": "remove the scroll-driven motion; motion lives inside a visual as a small loop"
+    },
+    {
+     "check": "scroll-reveal",
+     "sev": "WARN",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps Find a pack in",
+     "msg": "starts \"border-left-color\" (0.3 s) the moment it is scrolled into view (an IntersectionObserver) on li.mo-pc__step:nth-of-type(1) (inside a dealt moment's section, [data-moment]: an enter moment is expected on every kind; its still is judged under reduced motion)",
+     "stop": 7,
+     "crop": "1024-07-scroll-reveal.jpg",
+     "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view"
+    },
+    {
+     "check": "cta",
+     "sev": "WARN",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps",
+     "msg": "a section over 1.5 screens long with no link or button in it",
+     "stop": 7,
+     "crop": "1024-08-cta.jpg",
+     "fix": "add the action: a button in the hero, one on every priced item, one in the closing section"
+    },
+    {
+     "check": "label-centre",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "its label sits 18px off-centre (25px of room at the left, 43px at the right)",
+     "stop": 0,
+     "crop": "1024-03-label-centre.jpg",
+     "fix": "centre the label in its button, or fill the empty side with an icon"
+    },
+    {
+     "check": "copy-length",
+     "sev": "WARN",
+     "sel": "h1#hero-h",
+     "text": "Minecraft launcher and server host for Mac",
+     "msg": "a headline of 7 words on 4 lines at 54.5px: a paragraph set in display type",
+     "stop": 0,
+     "crop": "1024-04-copy-length.jpg",
+     "fix": "cut the heading to one short line (2 to 12 words) and move the rest into the text under it"
+    },
+    {
+     "check": "nav-current",
+     "sev": "WARN",
+     "sel": "header.nav",
+     "text": "",
+     "stop": 1,
+     "msg": "the nav stays on screen with 4 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
+     "crop": "1024-05-nav-current.jpg",
+     "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls"
+    },
+    {
+     "check": "action-repeat",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary:nth-of-type(2)",
+     "text": "download for mac",
+     "stop": 18,
+     "msg": "\"download for mac\" shows 2 times on the first screen at 1024px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
+     "crop": "1024-17-action-repeat.jpg",
+     "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once"
+    }
+   ],
+   "glAsked": 6
+  },
+  {
+   "width": 820,
+   "height": 1180,
+   "screens": 14,
+   "held": 0,
+   "errors": [],
+   "findings": [
+    {
+     "check": "text-only",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf",
+     "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+     "stop": 11,
+     "crop": "820-10-text-only.jpg",
+     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
+    },
+    {
+     "check": "text-contrast",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.hero-text.grid > div.hero__text.span-5 > p.hero__proof",
+     "text": "Free, version 0.3.8, for Apple silicon on macOS ",
+     "stop": 0,
+     "msg": "body text in #8c8c91 on #000000 reads 6.28:1 (needs 7:1); 7 like it, like \"Press Play and Multisu\", \"A free playit.gg addre\", \"Difficulty, game rules\"",
+     "crop": "820-01-text-contrast.jpg",
+     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "FAIL",
+     "sel": "section#launcher / section#modpacks",
+     "text": "",
+     "stop": 5,
+     "msg": "648px between these sections, +247% against the median 187px",
+     "crop": "820-07-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "FAIL",
+     "sel": "section#faq / footer#contact",
+     "text": "",
+     "stop": 12,
+     "msg": "396px between these sections, +112% against the median 187px",
+     "crop": "820-11-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "hole",
+     "sev": "FAIL",
+     "sel": "section#launcher",
+     "text": "What the launcher does. Four jobs you would othe",
+     "msg": "an empty hole 616x504px inside the section (43% of the screen's height), with content above and below it",
+     "stop": 4,
+     "crop": "820-05-hole.jpg",
+     "fix": "close the empty space: move the content together, or give the space the visual it lacks"
+    },
+    {
+     "check": "empty-area",
+     "sev": "FAIL",
+     "sel": "section#why",
+     "text": "Your world, your server",
+     "msg": "55% of the section is empty: 32px of empty rows between its content, 512px under its last (p), in its 988px of rows (WARN over 35%, FAIL over 50%)",
+     "stop": 3,
+     "crop": "820-04-empty-area.jpg",
+     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
+    },
+    {
+     "check": "nav",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > button.nav__toggle",
+     "text": "",
+     "stop": 0,
+     "msg": "the nav is lopsided: its last item ends 13px inside the content's edge (772px), while its first starts on the other edge",
+     "fix": "start the nav's first item and end its last on the content's two edges",
+     "crop": "820-02-nav.jpg"
+    },
+    {
+     "check": "cut-text",
+     "sev": "WARN",
+     "sel": "ul.ui-toggles__list > li.ui-tg:nth-of-type(1) > span.ui-tg__text > span.ui-tg__sub",
+     "text": "The fastest rendering optimization mod",
+     "msg": "shortened with an ellipsis (and 4 more like it: \"Game physics, mob AI and\", \"Shaders, compatible with\", \"A list of the mods you h\", \"Downloading Multisurf fo\")",
+     "stop": 4,
+     "crop": "820-06-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "cut-text",
+     "sev": "WARN",
+     "sel": "ul.ui-toggles__list > li.ui-tg:nth-of-type(5) > span.ui-tg__text > span.ui-tg__label",
+     "text": "AppleSkin 3.0.10",
+     "msg": "cut 7px at the bottom by the overflow of section#launcher > div.wrap > div.grid > article.card.card--row:nth-of-type(1): a fragment run out through its panel's edge",
+     "stop": 5,
+     "crop": "820-08-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "proximity",
+     "sev": "WARN",
+     "sel": "section#install > div.wrap > div.grid > div.frame.frame--split",
+     "text": "Install Multisurf in a minute 1 Drag it to Appli",
+     "msg": "stacked at this width, the visual starts 20px under the text and buttons above it (\"Install Multisurf in a minute \"): it reads glued to them",
+     "fix": "give the stacked split the section's own gap between text and visual (40px or more on a phone)",
+     "stop": 10,
+     "crop": "820-09-proximity.jpg"
+    },
+    {
+     "check": "label-centre",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "its label sits 18px off-centre (25px of room at the left, 43px at the right)",
+     "stop": 0,
+     "crop": "820-03-label-centre.jpg",
+     "fix": "centre the label in its button, or fill the empty side with an icon"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#host",
+     "text": "Host a server your friends can join Swit",
+     "msg": "the section is 2986px tall (2.5 screens), 626px over two screens (2360px): every section after the hero is one screen or two, 2px either way (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "820-rhythm-01-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps Find a",
+     "msg": "the scene's section is 1216px tall (1 screens), 36px over one screen (1180px): every section after the hero is one screen or two, 2px either way; a pinned scene is (hold + 1) screens tall, so write data-big-scene-opts='{\"hold\": 1}' (two screens) and keep --h on the section (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "820-rhythm-02-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#install",
+     "text": "Install Multisurf in a minute 1Drag it t",
+     "msg": "the section is 1207px tall (1 screens), 27px over one screen (1180px): every section after the hero is one screen or two, 2px either way (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "820-rhythm-03-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#install",
+     "text": "Install Multisurf in a minute 1Drag it t",
+     "msg": "the section starts at 10102px, 518px above the screen grid (9 x 1180px): sections start on whole screens (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "820-rhythm-04-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf Something else",
+     "msg": "the section starts at 11309px, 491px above the screen grid (10 x 1180px): sections start on whole screens (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "820-rhythm-05-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "footer#contact",
+     "text": "Download Multisurf for MacFree, for macO",
+     "msg": "the section starts at 12489px, 491px above the screen grid (11 x 1180px): sections start on whole screens (and 1 more like it: \"Host a server your frien\") (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "820-rhythm-06-section-height.jpg"
+    },
+    {
+     "check": "section-air",
+     "sev": "WARN",
+     "sel": "section#install / section#faq",
+     "text": "",
+     "msg": "527px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+     "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+     "rule": "SR-3 T-gap",
+     "crop": "820-rhythm-12-section-air.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "h2#install-h",
+     "text": "Install Multisurf in a minute",
+     "msg": "the screen at scroll 9440px (stride 8) shows 518px of section 7 and the heading of section 7 whole and the content of 2 sections, over 24px each beside section 6: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "820-rhythm-07-one-section.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "h2#faq-h",
+     "text": "Questions about Multisurf",
+     "msg": "the screen at scroll 10620px (stride 9) shows 491px of section 8 and the heading of section 8 whole and the content of 2 sections, over 24px each beside section 7: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "820-rhythm-08-one-section.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "h2#close-h",
+     "text": "Download Multisurf for Mac",
+     "msg": "the screen at scroll 11800px (stride 10) shows 491px of section 9 and the heading of section 9 whole and the content of 2 sections, over 24px each beside section 8: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "820-rhythm-09-one-section.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "ol.install-steps > li:nth-of-type(1) > div > p",
+     "text": "Open the disk image and drag Multisurf i",
+     "msg": "3 text blocks start on a left line at x 96, 48px from the container's left: text starts on the container's left, or on one split line (x 360, 422, 484) (also \"Multisurf isn't notarised by App\", \"After that it keeps itself up to\") (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "820-rhythm-10-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "code#cmd",
+     "text": "curl -fsSL https://kenzieabq.github.io/m",
+     "msg": "1 text block starts on a left line at x 65, 17px from the container's left: text starts on the container's left, or on one split line (x 360, 422, 484) (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "820-rhythm-11-container-edges.jpg"
+    }
+   ],
+   "glAsked": 6
+  },
+  {
+   "width": 768,
+   "height": 1024,
+   "screens": 15,
+   "held": 0,
+   "errors": [],
+   "findings": [
+    {
+     "check": "cut-text",
+     "sev": "FAIL",
+     "sel": "div.at-right.to-edge > div.ui.ui-panel > div.ui-head > div.ui-meta",
+     "text": "4 of 5 on",
+     "msg": "cut 23px at the right by the overflow of div.panel.panel--flush > div.stage.stage--fade-b > div.at-right.to-edge > div.ui.ui-panel",
+     "stop": 4,
+     "crop": "768-05-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "text-only",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf",
+     "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+     "stop": 12,
+     "crop": "768-11-text-only.jpg",
+     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
+    },
+    {
+     "check": "ui-fit",
+     "sev": "FAIL",
+     "sel": "div.panel.panel--flush > div.stage.stage--fade-b > div.at-right.to-edge > div.ui.ui-panel",
+     "text": "Fabulously Optimized · Mods 4 of 5 on Sodium 0.7",
+     "msg": "its \"4 of 5 on\" runs 22px past the fragment's own edge: the fragment is narrower than its content",
+     "stop": 5,
+     "crop": "768-06-ui-fit.jpg",
+     "fix": "give the fragment the width it needs (its meta.json size), or use a smaller fragment"
+    },
+    {
+     "check": "text-contrast",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.hero-text.grid > div.hero__text.span-5 > p.hero__proof",
+     "text": "Free, version 0.3.8, for Apple silicon on macOS ",
+     "stop": 0,
+     "msg": "body text in #8c8c91 on #000000 reads 6.28:1 (needs 7:1); 7 like it, like \"Press Play and Multisu\", \"A free playit.gg addre\", \"Difficulty, game rules\"",
+     "crop": "768-01-text-contrast.jpg",
+     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "FAIL",
+     "sel": "section#launcher / section#modpacks",
+     "text": "",
+     "stop": 5,
+     "msg": "493px between these sections, +162% against the median 188px",
+     "crop": "768-07-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "nav",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > button.nav__toggle",
+     "text": "",
+     "stop": 0,
+     "msg": "the nav is lopsided: its last item ends 13px inside the content's edge (720px), while its first starts on the other edge",
+     "fix": "start the nav's first item and end its last on the content's two edges",
+     "crop": "768-02-nav.jpg"
+    },
+    {
+     "check": "cut-text",
+     "sev": "WARN",
+     "sel": "ul.ui-toggles__list > li.ui-tg:nth-of-type(1) > span.ui-tg__text > span.ui-tg__sub",
+     "text": "The fastest rendering optimization mod",
+     "msg": "shortened with an ellipsis (and 4 more like it: \"Game physics, mob AI and\", \"Shaders, compatible with\", \"A list of the mods you h\", \"Downloading Multisurf fo\")",
+     "stop": 5,
+     "crop": "768-08-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "cut-text",
+     "sev": "WARN",
+     "sel": "ul.ui-toggles__list > li.ui-tg:nth-of-type(5) > span.ui-tg__text > span.ui-tg__label",
+     "text": "AppleSkin 3.0.10",
+     "msg": "cut 7px at the bottom by the overflow of section#launcher > div.wrap > div.grid > article.card.card--row:nth-of-type(1): a fragment run out through its panel's edge",
+     "stop": 5,
+     "crop": "768-09-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "WARN",
+     "sel": "section#faq / footer#contact",
+     "text": "",
+     "stop": 13,
+     "msg": "242px between these sections, +29% against the median 188px",
+     "crop": "768-12-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
+    },
+    {
+     "check": "proximity",
+     "sev": "WARN",
+     "sel": "section#install > div.wrap > div.grid > div.frame.frame--split",
+     "text": "Install Multisurf in a minute 1 Drag it to Appli",
+     "msg": "stacked at this width, the visual starts 20px under the text and buttons above it (\"Install Multisurf in a minute \"): it reads glued to them",
+     "fix": "give the stacked split the section's own gap between text and visual (40px or more on a phone)",
+     "stop": 11,
+     "crop": "768-10-proximity.jpg"
+    },
+    {
+     "check": "label-centre",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "its label sits 18px off-centre (25px of room at the left, 43px at the right)",
+     "stop": 0,
+     "crop": "768-03-label-centre.jpg",
+     "fix": "centre the label in its button, or fill the empty side with an icon"
+    },
+    {
+     "check": "empty-area",
+     "sev": "WARN",
+     "sel": "section#why",
+     "text": "Your world, your server",
+     "msg": "46% of the section is empty: 48px of empty rows between its content, 336px under its last (p), in its 832px of rows (WARN over 35%, FAIL over 50%)",
+     "stop": 3,
+     "crop": "768-04-empty-area.jpg",
+     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#host",
+     "text": "Host a server your friends can join Swit",
+     "msg": "the section is 2986px tall (2.9 screens), 938px over two screens (2048px): every section after the hero is one screen or two, 2px either way (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "768-rhythm-01-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#install",
+     "text": "Install Multisurf in a minute 1Drag it t",
+     "msg": "the section is 1165px tall (1.1 screens), 141px over one screen (1024px): every section after the hero is one screen or two, 2px either way (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "768-rhythm-02-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps Find a",
+     "msg": "the scene's section is 1156px tall (1.1 screens), 132px over one screen (1024px): every section after the hero is one screen or two, 2px either way; a pinned scene is (hold + 1) screens tall, so write data-big-scene-opts='{\"hold\": 1}' (two screens) and keep --h on the section (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "768-rhythm-03-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf Something else",
+     "msg": "the section starts at 10427px, 187px below the screen grid (10 x 1024px): sections start on whole screens (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "768-rhythm-04-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "footer#contact",
+     "text": "Download Multisurf for MacFree, for macO",
+     "msg": "the section starts at 11451px, 187px below the screen grid (11 x 1024px): sections start on whole screens (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "768-rhythm-05-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#host",
+     "text": "Host a server your friends can join Swit",
+     "msg": "the section starts at 6276px, 132px below the screen grid (6 x 1024px): sections start on whole screens (and 1 more like it: \"Install Multisurf in a m\") (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "768-rhythm-06-section-height.jpg"
+    },
+    {
+     "check": "section-air",
+     "sev": "WARN",
+     "sel": "section#install / section#faq",
+     "text": "",
+     "msg": "486px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+     "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+     "rule": "SR-3 T-gap",
+     "crop": "768-rhythm-11-section-air.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "section#install",
+     "text": "Install Multisurf in a minute 1Drag it t",
+     "msg": "the screen at scroll 10240px (stride 10) shows 115px of section 7 beside section 8: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "768-rhythm-07-one-section.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf Something else",
+     "msg": "the screen at scroll 11264px (stride 11) shows 115px of section 8 beside section 9: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "768-rhythm-08-one-section.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "WARN",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps Find a",
+     "msg": "the screen at scroll 6144px (stride 6) shows 60px of section 5 beside section 6: a screen shows one section (another may peek 8px, 24px WARN) (it is in a scroll scene: told as a WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "768-rhythm-12-one-section.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "ol.install-steps > li:nth-of-type(1) > div > p",
+     "text": "Open the disk image and drag Multisurf i",
+     "msg": "3 text blocks start on a left line at x 96, 48px from the container's left: text starts on the container's left, or on one split line (x 338, 396, 454) (also \"Multisurf isn't notarised by App\", \"After that it keeps itself up to\") (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "768-rhythm-09-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "code#cmd",
+     "text": "curl -fsSL https://kenzieabq.github.io/m",
+     "msg": "1 text block starts on a left line at x 65, 17px from the container's left: text starts on the container's left, or on one split line (x 338, 396, 454) (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "768-rhythm-10-container-edges.jpg"
+    }
+   ],
+   "glAsked": 6
+  },
+  {
+   "width": 390,
+   "height": 844,
+   "screens": 15,
+   "held": 0,
+   "errors": [],
+   "findings": [
+    {
+     "check": "collide",
+     "sev": "FAIL",
+     "sel": "code#cmd",
+     "text": "curl -fsSL https://kenzieabq.github.io/multisurf",
+     "msg": "the words \"curl -fsSL https://kenzieabq.git\" lie over \"Copy\": two lines in one place",
+     "stop": 11,
+     "crop": "390-05-collide.jpg",
+     "fix": "on a phone nothing lies on anything else: let the section grow with its content (min-height for its screens, never a fixed height; --hm: 2 when it needs two) or cut what it holds; keep pictures and cards off the buttons; pad the page under a fixed bar by the bar's height (top: the first section; end: the footer)"
+    },
+    {
+     "check": "cut-text",
+     "sev": "FAIL",
+     "sel": "code#cmd",
+     "text": "curl -fsSL https://kenzieabq.github.io/multisurf",
+     "msg": "cut 205px by the right edge of the screen",
+     "stop": 11,
+     "crop": "390-06-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "cut-text",
+     "sev": "FAIL",
+     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed",
+     "text": "curl -fsSL kenzieabq.github.io/multisurf/install",
+     "msg": "cut 194px at the right by the overflow of div.frame.frame--split > div.stage > div.at-rise.fit > div.ui.ui-panel",
+     "stop": 11,
+     "crop": "390-07-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "cut-text",
+     "sev": "FAIL",
+     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(2) > span.ui-term__path",
+     "text": "Downloading Multisurf for Apple silicon…",
+     "msg": "cut 22px at the right by the overflow of div.stage > div.at-rise.fit > div.ui.ui-panel > div.ui-term__screen",
+     "stop": 11,
+     "crop": "390-08-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "text-only",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf",
+     "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+     "stop": 12,
+     "crop": "390-09-text-only.jpg",
+     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
+    },
+    {
+     "check": "right-edge",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.closing__cta.close--word > div.section-head--split > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "stop": 13,
+     "msg": "its right edge runs 21px past the content's right edge (366px, where 15 boxes end)",
+     "crop": "390-10-right-edge.jpg",
+     "fix": "end it on the content's right edge, like the other blocks of its section"
+    },
+    {
+     "check": "text-contrast",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.hero-text.grid > div.hero__text.span-5 > p.hero__proof",
+     "text": "Free, version 0.3.8, for Apple silicon on macOS ",
+     "stop": 0,
+     "msg": "body text in #8c8c91 on #000000 reads 6.28:1 (needs 7:1); 7 like it, like \"Press Play and Multisu\", \"A free playit.gg addre\", \"Difficulty, game rules\"",
+     "crop": "390-01-text-contrast.jpg",
+     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
+    },
+    {
+     "check": "nav",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > button.nav__toggle",
+     "text": "",
+     "stop": 0,
+     "msg": "the nav is lopsided: its last item ends 10px inside the content's edge (366px), while its first starts on the other edge",
+     "fix": "start the nav's first item and end its last on the content's two edges",
+     "crop": "390-02-nav.jpg"
+    },
+    {
+     "check": "cut-text",
+     "sev": "WARN",
+     "sel": "ul.ui-toggles__list > li.ui-tg:nth-of-type(3) > span.ui-tg__text > span.ui-tg__label",
+     "text": "Iris 1.9.6",
+     "msg": "cut 6px at the bottom by the overflow of section#launcher > div.wrap > div.grid > article.card.card--row:nth-of-type(1): a fragment run out through its panel's edge",
+     "stop": 5,
+     "crop": "390-04-cut-text.jpg",
+     "fix": "give the text room: no overflow clipping a line, no line past its box"
+    },
+    {
+     "check": "label-centre",
+     "sev": "WARN",
+     "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "its label sits 18px off-centre (13px of room at the left, 31px at the right)",
+     "stop": 0,
+     "crop": "390-03-label-centre.jpg",
+     "fix": "centre the label in its button, or fill the empty side with an icon"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#host",
+     "text": "Host a server your friends can join Swit",
+     "msg": "the section is 2086px tall (2.5 screens), 398px over two screens (1688px): every section after the hero is one screen or two, 2px either way (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "390-rhythm-01-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#modpacks",
+     "text": "A Modrinth modpack in three steps Find a",
+     "msg": "the scene's section is 1213px tall (1.4 screens), 369px over one screen (844px): every section after the hero is one screen or two, 2px either way; a pinned scene is (hold + 1) screens tall, so write data-big-scene-opts='{\"hold\": 1}' (two screens) and keep --h on the section (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "390-rhythm-02-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf Something else",
+     "msg": "the section is 1093px tall (1.3 screens), 249px over one screen (844px): every section after the hero is one screen or two, 2px either way (and 3 more like it: \"What the launcher does. \", \"Download Multisurf for M\", \"Install Multisurf in a m\") (SR-2)",
+     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+     "rule": "SR-2 T-height",
+     "crop": "390-rhythm-03-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "footer#contact",
+     "text": "Download Multisurf for MacFree, for macO",
+     "msg": "the section starts at 9795px, 333px above the screen grid (12 x 844px): sections start on whole screens (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "390-rhythm-04-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#host",
+     "text": "Host a server your friends can join Swit",
+     "msg": "the section starts at 5616px, 292px above the screen grid (7 x 844px): sections start on whole screens (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "390-rhythm-05-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about Multisurf Something else",
+     "msg": "the section starts at 8702px, 262px below the screen grid (10 x 844px): sections start on whole screens (and 2 more like it: \"A Modrinth modpack in th\", \"Install Multisurf in a m\") (SR-2)",
+     "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+     "rule": "SR-2 T-grid",
+     "crop": "390-rhythm-06-section-height.jpg"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#launcher",
+     "text": "What the launcher does. Four jobs you wo",
+     "msg": "the section's content does not fit it: its first screen group ends 1020px below its top, past 796px (SR-2)",
+     "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+     "rule": "SR-2 T-fit",
+     "crop": "390-rhythm-07-section-height.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "h2#close-h",
+     "text": "Download Multisurf for Mac",
+     "msg": "the screen at scroll 9284px (stride 11) shows 333px of section 9 and the heading of section 9 whole and the content of 2 sections, over 24px each beside section 8: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "390-rhythm-08-one-section.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "h2#host-h",
+     "text": "Host a server your friends can join",
+     "msg": "the screen at scroll 5064px (stride 6) shows 292px of section 6 and the heading of section 6 whole and the content of 2 sections, over 24px each beside section 5: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "390-rhythm-09-one-section.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "section#install",
+     "text": "Install Multisurf in a minute 1Drag it t",
+     "msg": "the screen at scroll 8440px (stride 10) shows 206px of section 7 and the content of 2 sections, over 24px each beside section 8: a screen shows one section (another may peek 8px, 24px WARN) (and 2 more like it: scroll 4220px, scroll 7596px) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views",
+     "crop": "390-rhythm-10-one-section.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "header.nav",
+     "text": "Skip to content Multisurf Launcher Play ",
+     "msg": "the nav's first box starts at 24px and its last ends at 369px, not on its .wrap at 24-366px (SR-6)",
+     "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+     "rule": "SR-6 T1-margins",
+     "crop": "390-rhythm-11-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.closing__cta.close--word > div.section-head--split > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "\"Download for Mac\" runs 24-387px, outside the container lines of section 9 at 24-366px: full width is for background layers and grounds only (SR-6)",
+     "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+     "rule": "SR-6 T2-containment",
+     "crop": "390-rhythm-12-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.closing__cta.close--word > div.section-head--split > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "a box runs 24-387px, outside the container lines of section 9 at 24-366px: full width is for background layers and grounds only (SR-6)",
+     "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+     "rule": "SR-6 T2-containment",
+     "crop": "390-rhythm-13-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "footer#contact > div.wrap > div.closing__links > div.footer__legal",
+     "text": "© 2026 Multisurf, MIT License Not an off",
+     "msg": "a box runs 24-387px, outside the container lines of section 9 at 24-366px: full width is for background layers and grounds only (and 4 more like it: \"Multisurf\", \"Download Multisurf for M\", \"Menu\") (SR-6)",
+     "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+     "rule": "SR-6 T2-containment",
+     "crop": "390-rhythm-14-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "ol.install-steps > li:nth-of-type(1) > div > p",
+     "text": "Open the disk image and drag Multisurf i",
+     "msg": "3 text blocks start on a left line at x 72, 48px from the container's left: text starts on the container's left, or on one split line (x 177, 207, 238) (also \"Multisurf isn't notarised by App\", \"After that it keeps itself up to\") (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "390-rhythm-15-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "code#cmd",
+     "text": "curl -fsSL https://kenzieabq.github.io/m",
+     "msg": "1 text block starts on a left line at x 41, 17px from the container's left: text starts on the container's left, or on one split line (x 177, 207, 238) (and 1 more like it: x 50) (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "390-rhythm-16-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.closing__cta.close--word > div.section-head--split > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "a box over half the container wide runs 24-387px, not on the container's lines at 24-366px (SR-6)",
+     "fix": "run the picture or box from the container's left line to its right line, or put it in a row or a split",
+     "rule": "SR-6 T6-right-edges",
+     "crop": "390-rhythm-17-container-edges.jpg"
+    },
+    {
+     "check": "container-edges",
+     "sev": "FAIL",
+     "sel": "footer#contact > div.wrap > div.closing__links > div.footer__legal",
+     "text": "© 2026 Multisurf, MIT License Not an off",
+     "msg": "a box over half the container wide runs 24-387px, not on the container's lines at 24-366px (SR-6)",
+     "fix": "run the picture or box from the container's left line to its right line, or put it in a row or a split",
+     "rule": "SR-6 T6-right-edges",
+     "crop": "390-rhythm-18-container-edges.jpg"
+    },
+    {
+     "check": "row-lines",
+     "sev": "FAIL",
+     "sel": "div.group > div.grid > div.span-5 > div.kinds",
+     "text": "Vanilla Paper Fabric Forge NeoForge",
+     "msg": "a row of 3 items: its last item ends at 302px, the container's right line at 366px (2px either way) (SR-7)",
+     "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+     "rule": "SR-7 T-rows",
+     "crop": "390-rhythm-19-row-lines.jpg"
+    },
+    {
+     "check": "row-lines",
+     "sev": "FAIL",
+     "sel": "footer#contact > div.wrap > div.closing__links > div.grid",
+     "text": "A Minecraft launcher and server host for",
+     "msg": "a row of 2 items: its last item ends at 387px, the container's right line at 366px (2px either way) (SR-7)",
+     "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+     "rule": "SR-7 T-rows",
+     "crop": "390-rhythm-20-row-lines.jpg"
+    },
+    {
+     "check": "row-lines",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.closing__cta.close--word > div.section-head--split > a.btn.btn--primary",
+     "text": "Download for Mac",
+     "msg": "\"Download for Mac\" ends at 387px, past the container's right line at 366px (SR-7)",
+     "fix": "end it at the container's right line",
+     "rule": "SR-7 T-right",
+     "crop": "390-rhythm-21-row-lines.jpg"
+    },
+    {
+     "check": "row-lines",
+     "sev": "FAIL",
+     "sel": "footer#contact > div.wrap > div.closing__cta.close--word > p.close__word.wordmark",
+     "text": "Multisurf",
+     "msg": "\"Multisurf\" ends at 387px, past the container's right line at 366px (SR-7)",
+     "fix": "end it at the container's right line",
+     "rule": "SR-7 T-right",
+     "crop": "390-rhythm-22-row-lines.jpg"
+    },
+    {
+     "check": "row-lines",
+     "sev": "FAIL",
+     "sel": "h2#close-h",
+     "text": "Download Multisurf for Mac",
+     "msg": "\"Download Multisurf for Mac\" ends at 374px, past the container's right line at 366px (SR-7)",
+     "fix": "end it at the container's right line",
+     "rule": "SR-7 T-right",
+     "crop": "390-rhythm-23-row-lines.jpg"
+    },
+    {
+     "check": "empty-visual",
+     "sev": "FAIL",
+     "sel": "img (h-servers.webp)",
+     "text": "h-servers.webp",
+     "msg": "on a phone over a slow mobile line (1.6 Mbit/s) the frame of h-servers.webp is still empty 1 s after a tap on \"ServersPaper, Fabric, Forge an\" in the menu brings it on screen: the file is 54 KB, 1400px wide for a 308px frame",
+     "fix": "serve the photograph at the size it is drawn (srcset and sizes: an 800px file for the phone), load it before it is reached (no loading=lazy on the next screen), or give the frame a blurred still of it",
+     "crop": "390-slow-01-empty-visual.jpg"
+    },
+    {
+     "check": "empty-visual",
+     "sev": "FAIL",
+     "sel": "img (c-discover.webp)",
+     "text": "c-discover.webp",
+     "msg": "on a phone over a slow mobile line (1.6 Mbit/s) the frame of c-discover.webp is still empty 1 s after a tap on \"ModpacksFrom Modrinth in one c\" in the menu brings it on screen: the file is 77 KB, 1400px wide for a 316px frame",
+     "fix": "serve the photograph at the size it is drawn (srcset and sizes: an 800px file for the phone), load it before it is reached (no loading=lazy on the next screen), or give the frame a blurred still of it",
+     "crop": "390-slow-02-empty-visual.jpg"
+    },
+    {
+     "check": "empty-visual",
+     "sev": "FAIL",
+     "sel": "img (c-project.webp)",
+     "text": "c-project.webp",
+     "msg": "on a phone over a slow mobile line (1.6 Mbit/s) the frame of c-project.webp is still empty 1 s after a tap on \"ModpacksFrom Modrinth in one c\" in the menu brings it on screen: the file is 60 KB, 1400px wide for a 316px frame",
+     "fix": "serve the photograph at the size it is drawn (srcset and sizes: an 800px file for the phone), load it before it is reached (no loading=lazy on the next screen), or give the frame a blurred still of it",
+     "crop": "390-slow-03-empty-visual.jpg"
+    },
+    {
+     "check": "empty-visual",
+     "sev": "FAIL",
+     "sel": "img (f-versions.webp)",
+     "text": "f-versions.webp",
+     "msg": "on a phone over a slow mobile line (1.6 Mbit/s) the frame of f-versions.webp is still empty 1 s after a tap on \"Launcher\" in the menu brings it on screen: the file is 36 KB, 1400px wide for a 310px frame",
+     "fix": "serve the photograph at the size it is drawn (srcset and sizes: an 800px file for the phone), load it before it is reached (no loading=lazy on the next screen), or give the frame a blurred still of it",
+     "crop": "390-slow-04-empty-visual.jpg"
+    }
+   ],
+   "glAsked": 6
+  }
+ ],
+ "shaders": 9,
+ "glFallback": {
+  "hosts": 5,
+  "asked": 6,
+  "empty": 0
+ },
+ "reduced": {
+  "screens": 12,
+  "notRead": 0
+ },
+ "hidden": {
+  "screens": 24
+ },
+ "slow": {
+  "stops": 15,
+  "late": 4
+ },
+ "sweep": {
+  "widths": [
+   1280,
+   1152,
+   896
+  ],
+  "errors": [],
+  "findings": []
+ },
+ "narrow": {
+  "width": 320,
+  "height": 640,
+  "errors": [],
+  "findings": [
+   {
+    "check": "collide",
+    "sev": "FAIL",
+    "sel": "code#cmd",
+    "text": "curl -fsSL https://kenzieabq.github.io/multisurf",
+    "msg": "the words \"curl -fsSL https://kenzieabq.git\" lie over \"Copy\": two lines in one place",
+    "crop": "narrow-320-01-collide.jpg",
+    "width": 320,
+    "fix": "on a phone nothing lies on anything else: let the section grow with its content (min-height for its screens, never a fixed height; --hm: 2 when it needs two) or cut what it holds; keep pictures and cards off the buttons; pad the page under a fixed bar by the bar's height (top: the first section; end: the footer)"
+   },
+   {
+    "check": "off-viewport",
+    "sev": "FAIL",
+    "sel": "header.nav > div.wrap.nav__bar > button.nav__toggle",
+    "text": "",
+    "msg": "at 320px wide it runs 39px past the screen's right edge (the page is 322px wide and scrolls sideways)",
+    "crop": "narrow-320-02-off-viewport.jpg",
+    "width": 320,
+    "fix": "keep it inside the screen at this width: let it shrink, wrap or stack"
+   },
+   {
+    "check": "off-viewport",
+    "sev": "FAIL",
+    "sel": "footer#contact > div.wrap > div.closing__cta.close--word",
+    "text": "Download Multisurf for Mac Free, for macOS 12.3 ",
+    "msg": "at 320px wide it runs 2px past the screen's right edge (the page is 322px wide and scrolls sideways)",
+    "crop": "narrow-320-03-off-viewport.jpg",
+    "width": 320,
+    "fix": "keep it inside the screen at this width: let it shrink, wrap or stack"
+   },
+   {
+    "check": "off-viewport",
+    "sev": "FAIL",
+    "sel": "footer#contact > div.wrap > div.closing__links",
+    "text": "A Minecraft launcher and server host for Mac. La",
+    "msg": "at 320px wide it runs 2px past the screen's right edge (the page is 322px wide and scrolls sideways)",
+    "crop": "narrow-320-04-off-viewport.jpg",
+    "width": 320,
+    "fix": "keep it inside the screen at this width: let it shrink, wrap or stack"
+   }
+  ]
+ },
+ "counts": {
+  "FAIL": 84,
+  "WARN": 47
+ },
+ "checks": {
+  "assets": "PASS",
+  "shader-lint": "PASS",
+  "gl-fallback": "PASS",
+  "empty-visual": "FAIL",
+  "hero-fill": "PASS",
+  "flush": "PASS",
+  "placeholder": "PASS",
+  "sample-label": "PASS",
+  "caption": "PASS",
+  "credit-wall": "PASS",
+  "nav": "WARN",
+  "nav-covers": "PASS",
+  "spill": "PASS",
+  "off-viewport": "FAIL",
+  "fold-card": "PASS",
+  "hover-spill": "PASS",
+  "overlap-text": "FAIL",
+  "collide": "FAIL",
+  "tap-size": "PASS",
+  "row-gap": "FAIL",
+  "cut-text": "FAIL",
+  "fold-cut": "PASS",
+  "marquee": "PASS",
+  "scroll-linked": "WARN",
+  "scroll-reveal": "WARN",
+  "pinned": "PASS",
+  "loop-pause": "PASS",
+  "reduced-motion": "PASS",
+  "hidden-content": "PASS",
+  "webgl": "PASS",
+  "no-visual": "PASS",
+  "text-only": "FAIL",
+  "card-visual": "PASS",
+  "hidden-visual": "PASS",
+  "card-family": "PASS",
+  "card-layout": "PASS",
+  "nesting": "PASS",
+  "effect-repeat": "PASS",
+  "ui-fit": "FAIL",
+  "ui-centre": "PASS",
+  "dark-ground": "PASS",
+  "button-styles": "PASS",
+  "button-shape": "PASS",
+  "same-action": "PASS",
+  "button-picture": "PASS",
+  "cta": "WARN",
+  "pricing-tiers": "PASS",
+  "copy-headline": "PASS",
+  "copy-fact": "PASS",
+  "copy-headings": "FAIL",
+  "copy-buttons": "PASS",
+  "copy-actions": "PASS",
+  "heading-scale": "PASS",
+  "stagger": "PASS",
+  "top-stagger": "PASS",
+  "off-grid": "FAIL",
+  "col-edge": "PASS",
+  "right-edge": "FAIL",
+  "centre-axis": "PASS",
+  "tilt": "PASS",
+  "contrast": "PASS",
+  "text-contrast": "FAIL",
+  "body-size": "PASS",
+  "busy-ground": "PASS",
+  "section-gaps": "FAIL",
+  "proximity": "WARN",
+  "hole": "FAIL",
+  "links": "PASS",
+  "forms": "PASS",
+  "photo-upscale": "PASS",
+  "photo-set": "PASS",
+  "photo-credit": "PASS",
+  "nav-family": "PASS",
+  "nav-labels": "WARN",
+  "link-styles": "PASS",
+  "heading-align": "PASS",
+  "label-centre": "WARN",
+  "fake-button": "PASS",
+  "stranded-action": "PASS",
+  "orphan": "PASS",
+  "unit-break": "PASS",
+  "tab-wrap": "PASS",
+  "effects-fit": "PASS",
+  "fade-cut": "PASS",
+  "photo-weight": "PASS",
+  "copy-length": "WARN",
+  "nav-current": "WARN",
+  "progress-bar": "PASS",
+  "photo-repeat": "PASS",
+  "button-contrast": "PASS",
+  "photo-print": "PASS",
+  "grounds": "PASS",
+  "split-align": "PASS",
+  "fact-agree": "PASS",
+  "fold-action": "PASS",
+  "action-count": "PASS",
+  "one-screen": "PASS",
+  "hover": "PASS",
+  "hover-move": "PASS",
+  "product-shown": "PASS",
+  "same-object": "PASS",
+  "font-load": "PASS",
+  "visual-caption": "PASS",
+  "visual-empty": "PASS",
+  "effect-kind": "PASS",
+  "hero-enter": "PASS",
+  "moment-none": "PASS",
+  "street-number": "PASS",
+  "postcode": "PASS",
+  "coordinates": "PASS",
+  "company-number": "PASS",
+  "phone-number": "PASS",
+  "hero-screen": "PASS",
+  "section-height": "FAIL",
+  "section-air": "WARN",
+  "one-section": "FAIL",
+  "one-heading": "PASS",
+  "container-edges": "FAIL",
+  "row-lines": "FAIL",
+  "split-pair": "PASS",
+  "motion-layer": "PASS",
+  "count-text": "PASS",
+  "loop-cycle": "WARN",
+  "section-tile": "PASS",
+  "empty-area": "FAIL",
+  "a11y-name": "PASS",
+  "img-alt": "PASS",
+  "field-label": "PASS",
+  "heading-order": "PASS",
+  "tabindex": "PASS",
+  "focus-ring": "PASS",
+  "focus-visible": "PASS",
+  "focus-hidden": "PASS",
+  "skip-link": "PASS",
+  "menu-toggle": "PASS",
+  "lang": "PASS",
+  "page-meta": "PASS",
+  "share-meta": "PASS",
+  "action-repeat": "WARN",
+  "map-link": "PASS",
+  "open-now": "PASS",
+  "assumed": "PASS",
+  "run-on": "PASS",
+  "form-fields": "PASS",
+  "form-send": "PASS"
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "start": "2026-12-02T13:32:17.785Z",
+ "round": 0,
+ "idle": 0,
+ "errors": 1,
+ "status": "error",
+ "history": [
+  {
+   "at": "2026-12-02T14:18:07.813Z",
+   "mode": "hook",
+   "host": "claude",
+   "status": "error",
+   "fails": 0,
+   "round": 0,
+   "reused": false,
+   "stopHookActive": false,
+   "decision": "block",
+   "reason": "the checks could not run (consistency.mjs gave no report (exit 1: Error: No Chrome, Edge or Chromium found; set CHROME_PATH.); check.mjs could not run (exit 2: "
+  },
+  {
+   "at": "2026-12-02T14:18:24.284Z",
+   "mode": "hook",
+   "host": "claude",
+   "decision": "allow",
+   "reason": "the checks crashed on this unchanged page and the agent was told; stop allowed",
+   "stopHookActive": true
+  },
+  {
+   "at": "2026-12-02T14:19:38.448Z",
+   "mode": "hook",
+   "host": "claude",
+   "decision": "allow",
+   "reason": "the checks crashed on this unchanged page and the agent was told; stop allowed",
+   "stopHookActive": false
+  }
+ ],
+ "max": 3,
+ "marker": {
+  "page": "site/index.html",
+  "url": null,
+  "root": null,
+  "kind": "software",
+  "category": "Minecraft launcher for Mac",
+  "primary": "Download for Mac",
+  "rounds": 3,
+  "start": "2026-12-02T13:32:17.785Z",
+  "by": "gate.mjs --start"
+ },
+ "fp": "2e59046f774e0e91",
+ "page": "site/index.html",
+ "found": {
+  "fails": [],
+  "warns": [],
+  "crashed": [
+   "consistency.mjs gave no report (exit 1: Error: No Chrome, Edge or Chromium found; set CHROME_PATH.)",
+   "check.mjs could not run (exit 2: no Chrome found (set CHROME_PATH))"
+  ],
+  "seconds": {
+   "consistency": 0,
+   "layout": 0
+  }
+ },
+ "open": [],
+ "waived": [],
+ "warnCount": 0,
+ "note": "consistency.mjs gave no report (exit 1: Error: No Chrome, Edge or Chromium found; set CHROME_PATH.); check.mjs could not run (exit 2: no Chrome found (set CHROME_PATH))",
+ "at": "2026-12-02T14:18:07.816Z",
+ "errorTold": true,
+ "session": "69407dd1-5149-4f4a-8c9d-8cb8808e4cdb"
+}

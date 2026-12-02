@@ -1,0 +1,11 @@
+{
+ "page": "site/index.html",
+ "url": null,
+ "root": null,
+ "kind": "software",
+ "category": "Minecraft launcher for Mac",
+ "primary": "Download for Mac",
+ "rounds": 3,
+ "start": "2026-12-02T13:32:17.785Z",
+ "by": "gate.mjs --start"
+}

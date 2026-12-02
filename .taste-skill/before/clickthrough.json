@@ -1,0 +1,350 @@
+[
+  {
+    "view": "desktop",
+    "links": [
+      {
+        "text": "Multisurf home",
+        "href": "#",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Play",
+        "href": "#play",
+        "visible": true,
+        "anchorFound": true,
+        "clicked": true,
+        "landed": true
+      },
+      {
+        "text": "Host",
+        "href": "#host",
+        "visible": true,
+        "anchorFound": true,
+        "clicked": true,
+        "landed": true
+      },
+      {
+        "text": "Install",
+        "href": "#install",
+        "visible": true,
+        "anchorFound": true,
+        "clicked": true,
+        "landed": false
+      },
+      {
+        "text": "GitHub",
+        "href": "https://github.com/KenzieABQ/multisurf",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Download for Mac",
+        "href": "https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Intel Mac?",
+        "href": "https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-x64.dmg",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Read the script",
+        "href": "install.sh",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Download for Mac",
+        "href": "https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "All releases",
+        "href": "https://github.com/KenzieABQ/multisurf/releases",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Source code",
+        "href": "https://github.com/KenzieABQ/multisurf",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Report a problem",
+        "href": "https://github.com/KenzieABQ/multisurf/issues",
+        "visible": true,
+        "anchorFound": null
+      }
+    ],
+    "buttons": [
+      {
+        "i": 0,
+        "text": "Discover",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 1,
+        "text": "Modpack page",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 2,
+        "text": "Play",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 3,
+        "text": "Library",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 4,
+        "text": "Servers",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 5,
+        "text": "Create server",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 6,
+        "text": "Copy invite",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 7,
+        "text": "Install",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 8,
+        "text": "Install",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 9,
+        "text": "Back up now",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 10,
+        "text": "Copy command",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": null,
+        "changed": true
+      }
+    ],
+    "forms": 0,
+    "errors": []
+  },
+  {
+    "view": "phone",
+    "links": [
+      {
+        "text": "Multisurf home",
+        "href": "#",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Play",
+        "href": "#play",
+        "visible": false,
+        "anchorFound": true
+      },
+      {
+        "text": "Host",
+        "href": "#host",
+        "visible": false,
+        "anchorFound": true
+      },
+      {
+        "text": "Install",
+        "href": "#install",
+        "visible": false,
+        "anchorFound": true
+      },
+      {
+        "text": "GitHub",
+        "href": "https://github.com/KenzieABQ/multisurf",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Download for Mac",
+        "href": "https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Intel Mac?",
+        "href": "https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-x64.dmg",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Read the script",
+        "href": "install.sh",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Download for Mac",
+        "href": "https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "All releases",
+        "href": "https://github.com/KenzieABQ/multisurf/releases",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Source code",
+        "href": "https://github.com/KenzieABQ/multisurf",
+        "visible": true,
+        "anchorFound": null
+      },
+      {
+        "text": "Report a problem",
+        "href": "https://github.com/KenzieABQ/multisurf/issues",
+        "visible": true,
+        "anchorFound": null
+      }
+    ],
+    "buttons": [
+      {
+        "i": 0,
+        "text": "Discover",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 1,
+        "text": "Modpack page",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 2,
+        "text": "Play",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 3,
+        "text": "Library",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 4,
+        "text": "Servers",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": "true",
+        "changed": true
+      },
+      {
+        "i": 5,
+        "text": "Create server",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 6,
+        "text": "Copy invite",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 7,
+        "text": "Install",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 8,
+        "text": "Install",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 9,
+        "text": "Back up now",
+        "visible": true,
+        "tabindex": "-1"
+      },
+      {
+        "i": 10,
+        "text": "Copy command",
+        "visible": true,
+        "tabindex": null,
+        "clicked": true,
+        "expanded": null,
+        "selected": null,
+        "changed": true
+      }
+    ],
+    "forms": 0,
+    "errors": []
+  }
+]

@@ -1,0 +1,274 @@
+{
+ "url": "http://127.0.0.1:5300/index.html",
+ "views": {
+  "desktop": {
+   "width": 1440,
+   "height": 900,
+   "navH": 65,
+   "scrollHeight": 6027,
+   "screens": 6.7,
+   "sections": [
+    {
+     "n": 1,
+     "tag": "header",
+     "id": "",
+     "cls": "hero",
+     "top": 65,
+     "h": 1451,
+     "hScreens": 1.61,
+     "offGrid": 551,
+     "tiles": [
+      {
+       "file": "desktop-sec-01-a.jpg",
+       "scrollY": 65
+      },
+      {
+       "file": "desktop-sec-01-b.jpg",
+       "scrollY": 616
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tag": "section",
+     "id": "play",
+     "cls": "wrap",
+     "top": 1516,
+     "h": 939,
+     "hScreens": 1.04,
+     "offGrid": 39,
+     "tiles": [
+      {
+       "file": "desktop-sec-02-a.jpg",
+       "scrollY": 1516
+      },
+      {
+       "file": "desktop-sec-02-b.jpg",
+       "scrollY": 1555
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tag": "section",
+     "id": "host",
+     "cls": "wrap",
+     "top": 2455,
+     "h": 1990,
+     "hScreens": 2.21,
+     "offGrid": 190,
+     "tiles": [
+      {
+       "file": "desktop-sec-03-a.jpg",
+       "scrollY": 2455
+      },
+      {
+       "file": "desktop-sec-03-b.jpg",
+       "scrollY": 3355
+      },
+      {
+       "file": "desktop-sec-03-c.jpg",
+       "scrollY": 3545
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "tag": "section",
+     "id": "install",
+     "cls": "wrap",
+     "top": 4445,
+     "h": 874,
+     "hScreens": 0.97,
+     "offGrid": 874,
+     "tiles": [
+      {
+       "file": "desktop-sec-04-a.jpg",
+       "scrollY": 4445
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "tag": "section",
+     "id": "",
+     "cls": "final wrap",
+     "top": 5318,
+     "h": 583,
+     "hScreens": 0.65,
+     "offGrid": 583,
+     "tiles": [
+      {
+       "file": "desktop-sec-05-a.jpg",
+       "scrollY": 5127,
+       "cutTop": 191,
+       "height": 583
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "tag": "footer",
+     "id": "",
+     "cls": "",
+     "top": 5901,
+     "h": 126,
+     "hScreens": 0.14,
+     "offGrid": 126,
+     "tiles": [
+      {
+       "file": "desktop-sec-06-a.jpg",
+       "scrollY": 5127,
+       "cutTop": 774,
+       "height": 126
+      }
+     ]
+    }
+   ],
+   "consoleErrors": []
+  },
+  "mobile": {
+   "width": 390,
+   "height": 844,
+   "navH": 65,
+   "scrollHeight": 8449,
+   "screens": 10.01,
+   "sections": [
+    {
+     "n": 1,
+     "tag": "header",
+     "id": "",
+     "cls": "hero",
+     "top": 65,
+     "h": 875,
+     "hScreens": 1.04,
+     "offGrid": 31,
+     "tiles": [
+      {
+       "file": "mobile-sec-01-a.jpg",
+       "scrollY": 65
+      },
+      {
+       "file": "mobile-sec-01-b.jpg",
+       "scrollY": 96
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tag": "section",
+     "id": "play",
+     "cls": "wrap",
+     "top": 940,
+     "h": 1909,
+     "hScreens": 2.26,
+     "offGrid": 221,
+     "tiles": [
+      {
+       "file": "mobile-sec-02-a.jpg",
+       "scrollY": 940
+      },
+      {
+       "file": "mobile-sec-02-b.jpg",
+       "scrollY": 1784
+      },
+      {
+       "file": "mobile-sec-02-c.jpg",
+       "scrollY": 2005
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tag": "section",
+     "id": "host",
+     "cls": "wrap",
+     "top": 2849,
+     "h": 3729,
+     "hScreens": 4.42,
+     "offGrid": 353,
+     "tiles": [
+      {
+       "file": "mobile-sec-03-a.jpg",
+       "scrollY": 2849
+      },
+      {
+       "file": "mobile-sec-03-b.jpg",
+       "scrollY": 3693
+      },
+      {
+       "file": "mobile-sec-03-c.jpg",
+       "scrollY": 4537
+      },
+      {
+       "file": "mobile-sec-03-d.jpg",
+       "scrollY": 5381
+      },
+      {
+       "file": "mobile-sec-03-e.jpg",
+       "scrollY": 5734
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "tag": "section",
+     "id": "install",
+     "cls": "wrap",
+     "top": 6578,
+     "h": 1096,
+     "hScreens": 1.3,
+     "offGrid": 252,
+     "tiles": [
+      {
+       "file": "mobile-sec-04-a.jpg",
+       "scrollY": 6578
+      },
+      {
+       "file": "mobile-sec-04-b.jpg",
+       "scrollY": 6830
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "tag": "section",
+     "id": "",
+     "cls": "final wrap",
+     "top": 7674,
+     "h": 595,
+     "hScreens": 0.7,
+     "offGrid": 595,
+     "tiles": [
+      {
+       "file": "mobile-sec-05-a.jpg",
+       "scrollY": 7605,
+       "cutTop": 69,
+       "height": 595
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "tag": "footer",
+     "id": "",
+     "cls": "",
+     "top": 8270,
+     "h": 179,
+     "hScreens": 0.21,
+     "offGrid": 179,
+     "tiles": [
+      {
+       "file": "mobile-sec-06-a.jpg",
+       "scrollY": 7605,
+       "cutTop": 665,
+       "height": 179
+      }
+     ]
+    }
+   ],
+   "consoleErrors": []
+  }
+ },
+ "at": "2026-12-02T13:30:08.103Z"
+}

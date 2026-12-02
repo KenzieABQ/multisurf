@@ -1,0 +1,20 @@
+
+== site/index.html  (749 words)  0 FAIL, 1 WARN
+  WARN copy-exclaim         3 lines with an exclamation mark
+       - Join my Minecraft server "Survival SMP"!
+       - [19:40:02 INFO ]: Done ( 3.42s )! For help, type "help"
+       - [19:41:58 WARN ]: Can't keep up! Running 2041ms behind
+       fix: end on a full stop: copy.md bans exclamation marks
+  INFO copy-two-fragment    two-fragment headings "X. Y.": 1 of 1
+       - Play Minecraft. Host it too.
+  INFO copy-contrast        contrast frames ("X, not Y", isn't, rather than, instead of, without the): 2 of 2
+       - "instead of" in: Switches and menus instead of text files.
+       - "isn't" in: Multisurf isn't notarized by Apple yet, so the first time macOS won't open it.
+  INFO copy-negation        negation runs "No X, no Y": 1 of 1
+       - "No text files, no port forwarding, no Terminal" in: No text files, no port forwarding, no Terminal.
+  INFO copy-triads          9 lists of three (about one in 83 words)
+       - mods, resource packs and shaders
+       - Small, fast and native
+       - snapshots, betas and alphas
+       - shaders, worlds and screenshots
+  INFO copy-rhythm          44 sentences, mean 13.9 words, spread 6.6, 2% of 4 words or fewer

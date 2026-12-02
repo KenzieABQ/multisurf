@@ -1,0 +1,84 @@
+
+1440x900  lines x 160 and 1280, nav 0px, one screen 900px
+  hero 939 tall; h1 -; lead -; buttons -; visual -
+  section #play section.wrap "Play A launcher that feelsat hom"        y  1516  h   939  content 819
+  section #host section.wrap "Host Servers your friendscan act"        y  2455  h  1990  content 221
+  section #install section.wrap "Install Up and running in a minu"     y  4445  h   874  content 754
+  section section.final.wrap section.final.wrap "Your world, your serv y  5318  h   583  content 323
+  edge-right       footer span.foot-brand "Multisurf · MIT License": ends at x 351.2; the right line is 1280
+  edge-left        footer span.footer-links "Source code Report a problem": starts at x 1030.1; the lines are 160 and the column starts
+  screen-height    #host section.wrap "Host Servers your friendscan act": 1990px, 2.21 screens; a section is exactly one or two (--h)
+  sparse           #host section.wrap "Host Servers your friendscan act": its content fills 11% of its screen; merge it or give it its visual (0.55 is the aim)
+  screen-short     #install section.wrap "Install Up and running in a minu": 874px tall; one screen under the nav is 900px
+  screen-height    #install section.wrap "Install Up and running in a minu": 874px, 0.97 screens; a section is exactly one or two (--h)
+  neighbour-ground #install section.wrap "Install Up and running in a minu": framed, 26px of section.final.wrap section.final.wrap "Your world, your server. Downloa"'s ground shows
+  screen-short     section.final.wrap section.final.wrap "Your world, your server. Downlo: 583px tall; one screen under the nav is 900px
+  screen-height    section.final.wrap section.final.wrap "Your world, your server. Downlo: 583px, 0.65 screens; a section is exactly one or two (--h)
+  neighbour        section.final.wrap section.final.wrap "Your world, your server. Downlo: framed, 126px of the footer shows
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": starts at y 1516, not under the nav
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": ends at y 2455, past the fold (900): 1.04 screens tall
+
+1024x768  lines x 24 and 1000, nav 0px, one screen 768px
+  hero 928 tall; h1 -; lead -; buttons -; visual -
+  section #play section.wrap "Play A launcher that feelsat hom"        y  1407  h   928  content 808
+  section #host section.wrap "Host Servers your friendscan act"        y  2335  h  2003  content 211
+  section #install section.wrap "Install Up and running in a minu"     y  4338  h   868  content 748
+  section section.final.wrap section.final.wrap "Your world, your serv y  5206  h   577  content 317
+  edge-right       footer span.foot-brand "Multisurf · MIT License": ends at x 215.2; the right line is 1000
+  edge-left        footer span.footer-links "Source code Report a problem": starts at x 750.1; the lines are 24 and the column starts
+  screen-height    #host section.wrap "Host Servers your friendscan act": 2003px, 2.61 screens; a section is exactly one or two (--h)
+  sparse           #host section.wrap "Host Servers your friendscan act": its content fills 11% of its screen; merge it or give it its visual (0.55 is the aim)
+  screen-short     section.final.wrap section.final.wrap "Your world, your server. Downlo: 577px tall; one screen under the nav is 768px
+  neighbour        section.final.wrap section.final.wrap "Your world, your server. Downlo: framed, 126px of the footer shows
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": starts at y 1407, not under the nav
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": ends at y 2335, past the fold (768): 1.21 screens tall
+
+820x1180  lines x 24 and 796, nav 0px, one screen 1180px
+  hero 1107 tall; h1 -; lead -; buttons -; visual -
+  section #play section.wrap "Play A launcher that feelsat hom"        y  1246  h  1107  content 987
+  section #host section.wrap "Host Servers your friendscan act"        y  2352  h  3515  content 191
+  section #install section.wrap "Install Up and running in a minu"     y  5868  h   858  content 738
+  section section.final.wrap section.final.wrap "Your world, your serv y  6726  h   567  content 307
+  edge-right       footer span.foot-brand "Multisurf · MIT License": ends at x 215.2; the right line is 796
+  edge-left        footer span.footer-links "Source code Report a problem": starts at x 546.1; the lines are 24 and the column starts
+  screen-short     #play section.wrap "Play A launcher that feelsat hom": 1107px tall; one screen under the nav is 1180px
+  screen-height    #host section.wrap "Host Servers your friendscan act": 3515px, 2.98 screens; a section is exactly one or two (--h)
+  sparse           #host section.wrap "Host Servers your friendscan act": its content fills 5% of its screen; merge it or give it its visual (0.55 is the aim)
+  screen-short     #install section.wrap "Install Up and running in a minu": 858px tall; one screen under the nav is 1180px
+  neighbour        #install section.wrap "Install Up and running in a minu": framed, 104px of section.final.wrap section.final.wrap "Your world, your server. Downloa" shows
+  screen-short     section.final.wrap section.final.wrap "Your world, your server. Downlo: 567px tall; one screen under the nav is 1180px
+  neighbour        section.final.wrap section.final.wrap "Your world, your server. Downlo: framed, 126px of the footer shows
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": starts at y 1246, not under the nav
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": ends at y 2352, past the fold (1180): 0.94 screens tall
+
+768x1024  lines x 24 and 744, nav 0px, one screen 1024px
+  hero 1124 tall; h1 -; lead -; buttons -; visual -
+  section #play section.wrap "Play A launcher that feelsat hom"        y  1205  h  1124  content 1004
+  section #host section.wrap "Host Servers your friendscan act"        y  2329  h  3533  content 184
+  section #install section.wrap "Install Up and running in a minu"     y  5862  h   855  content 735
+  section section.final.wrap section.final.wrap "Your world, your serv y  6717  h   564  content 304
+  edge-right       footer span.foot-brand "Multisurf · MIT License": ends at x 215.2; the right line is 744
+  edge-left        footer span.footer-links "Source code Report a problem": starts at x 494.1; the lines are 24 and the column starts
+  screen-height    #host section.wrap "Host Servers your friendscan act": 3533px, 3.45 screens; a section is exactly one or two (--h)
+  sparse           #host section.wrap "Host Servers your friendscan act": its content fills 5% of its screen; merge it or give it its visual (0.55 is the aim)
+  screen-short     #install section.wrap "Install Up and running in a minu": 855px tall; one screen under the nav is 1024px
+  neighbour        #install section.wrap "Install Up and running in a minu": framed, 29px of section.final.wrap section.final.wrap "Your world, your server. Downloa" shows
+  screen-short     section.final.wrap section.final.wrap "Your world, your server. Downlo: 564px tall; one screen under the nav is 1024px
+  neighbour        section.final.wrap section.final.wrap "Your world, your server. Downlo: framed, 126px of the footer shows
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": starts at y 1205, not under the nav
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": ends at y 2329, past the fold (1024): 1.10 screens tall
+
+390x844  lines x 24 and 366, nav 0px, one screen 844px
+  hero 1909 tall; h1 -; lead -; buttons -; visual -
+  section #play section.wrap "Play A launcher that feelsat hom"        y   940  h  1909  content 1789
+  section #host section.wrap "Host Servers your friendscan act"        y  2849  h  3729  content 204
+  section #install section.wrap "Install Up and running in a minu"     y  6578  h  1096  content 976
+  section section.final.wrap section.final.wrap "Your world, your serv y  7674  h   595  content 335
+  edge-right       footer span.foot-brand "Multisurf · MIT License": ends at x 215.2; the right line is 366
+  screen-height    #host section.wrap "Host Servers your friendscan act": 3729px, 4.42 screens; a section is exactly one or two (--h), or on a phone at least one that its content fills
+  sparse           #host section.wrap "Host Servers your friendscan act": its content fills 5% of its screen; merge it or give it its visual (0.55 is the aim)
+  screen-short     section.final.wrap section.final.wrap "Your world, your server. Downlo: 595px tall; one screen under the nav is 844px
+  screen-height    section.final.wrap section.final.wrap "Your world, your server. Downlo: 595px, 0.71 screens; a section is exactly one or two (--h), or on a phone at least one that its content fills
+  neighbour        section.final.wrap section.final.wrap "Your world, your server. Downlo: framed, 179px of the footer shows
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": starts at y 940, not under the nav
+  hero-fold        #play section.wrap "Play A launcher that feelsat hom": ends at y 2849, past the fold (844): 2.26 screens tall
