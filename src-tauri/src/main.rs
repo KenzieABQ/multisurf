@@ -21,6 +21,7 @@ mod mirrors;
 mod profiles;
 mod shell;
 mod skins;
+mod traffic_lights;
 mod updater;
 
 #[cfg(test)]
@@ -63,6 +64,9 @@ fn main() {
         })
         .setup(|app| {
             updater::watch(app.handle().clone());
+            if let Some(w) = app.get_webview_window("main") {
+                traffic_lights::place(&w);
+            }
             // Servers set to start with the app need the engine running from the start.
             let handle = app.handle().clone();
             if handle.state::<EngineHost>().has_servers() {
@@ -78,6 +82,15 @@ fn main() {
         // Closing the window keeps running servers going, as in Multisurf 0.1: the window
         // hides, and the Dock icon or the menu bar brings it back. ⌘Q asks first.
         .on_window_event(|window, event| {
+            // AppKit moves the window buttons back on these; put them where the title bar is.
+            if matches!(
+                event,
+                WindowEvent::Resized(_) | WindowEvent::Focused(_) | WindowEvent::ThemeChanged(_) | WindowEvent::ScaleFactorChanged { .. }
+            ) {
+                if let Some(w) = window.app_handle().get_webview_window(window.label()) {
+                    traffic_lights::place(&w);
+                }
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
                 if !QUITTING.load(Ordering::SeqCst) && app.state::<EngineHost>().servers_busy() {

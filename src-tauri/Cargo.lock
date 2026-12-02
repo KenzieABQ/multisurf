@@ -2284,12 +2284,13 @@ dependencies = [
 
 [[package]]
 name = "multisurf"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "base64 0.22.1",
  "dirs 7.0.0",
  "md5",
  "minisign-verify",
+ "objc2-app-kit",
  "reqwest",
  "serde",
  "serde_json",

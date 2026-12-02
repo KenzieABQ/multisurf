@@ -1,6 +1,6 @@
 [package]
 name = "multisurf"
-version = "0.3.5"
+version = "0.3.6"
 description = "Minecraft servers on your Mac, and a native launcher to play on them"
 edition = "2021"
 rust-version = "1.92"
@@ -41,6 +41,9 @@ thiserror = "2.0.21"
 dirs = "7.0.0"
 shlex = "2.0.1"
 base64 = "0.22.1"
+
+# Placing the window buttons (traffic_lights.rs). Same versions Tauri already uses.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "objc2-core-foundation"] }
 
 [dev-dependencies]
 # Checks release signatures the way the updater does.
