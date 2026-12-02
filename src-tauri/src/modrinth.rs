@@ -169,8 +169,10 @@ pub struct VersionSummary {
 /// A project's page, with its eight newest releases.
 pub async fn project_details(http: &reqwest::Client, id: &str) -> Result<ProjectDetails> {
     check_id(id)?;
-    let project = crate::mirrors::send(&format!("{API}/project/{id}"), |u| http.get(u));
-    let versions = crate::mirrors::send(&format!("{API}/project/{id}/version"), |u| http.get(u));
+    let project_url = format!("{API}/project/{id}");
+    let versions_url = format!("{API}/project/{id}/version");
+    let project = crate::mirrors::send(&project_url, |u| http.get(u));
+    let versions = crate::mirrors::send(&versions_url, |u| http.get(u));
     let (project, versions) = tokio::join!(project, versions);
     let mut details: ProjectDetails = project?.json().await?;
     if let Ok(resp) = versions {
