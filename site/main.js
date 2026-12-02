@@ -253,7 +253,7 @@ const reveal = new IntersectionObserver((entries) => {
     reveal.unobserve(e.target)
   }
 }, { threshold: 0.15 })
-document.querySelectorAll('.card, .kind, .step, h2').forEach((el, i) => {
+document.querySelectorAll('.card, .tile, .kind, .step, h2').forEach((el, i) => {
   el.classList.add('reveal')
   el.style.transitionDelay = `${(i % 3) * 60}ms`
   reveal.observe(el)
@@ -269,7 +269,7 @@ navigator.userAgentData?.getHighEntropyValues?.(['architecture']).then(({ archit
   const base = 'https://github.com/KenzieABQ/multisurf/releases/latest/download/'
   document.querySelectorAll('[data-download]').forEach((a) => (a.href = `${base}Multisurf-x64.dmg`))
   const meta = document.querySelector('[data-meta]')
-  if (meta) meta.innerHTML = `Free · Intel · macOS 12 or later · <a href="${base}Multisurf-arm64.dmg">Apple silicon?</a>`
+  if (meta) meta.innerHTML = `Free · Intel · macOS 12.3 or later · <a href="${base}Multisurf-arm64.dmg">Apple silicon?</a>`
 }).catch(() => {})
 
 const copy = document.getElementById('copy')
@@ -278,3 +278,103 @@ copy?.addEventListener('click', async () => {
   copy.innerHTML = '<svg><use href="#i-check"/></svg>'
   setTimeout(() => (copy.innerHTML = '<svg><use href="#i-copy"/></svg>'), 1600)
 })
+
+// The hero's night sky: a few pixels of gradient and stars, scaled up without smoothing,
+// like the picture at the top of the app's sidebar.
+function drawSky() {
+  const canvas = document.getElementById('sky')
+  if (!canvas) return
+  const W = 480
+  const H = 190
+  canvas.width = W
+  canvas.height = H
+  const c = canvas.getContext('2d')
+  const bands = ['#0d0824', '#110a2c', '#150c34', '#1a0f3c', '#1f1243', '#24154a', '#2a1950', '#2f1d55']
+  for (let y = 0; y < H; y++) {
+    // Darker at the edges, so the sky sits in a soft pool behind the headline.
+    c.fillStyle = bands[Math.min(bands.length - 1, Math.floor((y / H) * bands.length))]
+    c.fillRect(0, y, W, 1)
+  }
+  const edge = c.createLinearGradient(0, 0, W, 0)
+  edge.addColorStop(0, 'rgba(0,0,0,0.75)')
+  edge.addColorStop(0.3, 'rgba(0,0,0,0)')
+  edge.addColorStop(0.7, 'rgba(0,0,0,0)')
+  edge.addColorStop(1, 'rgba(0,0,0,0.75)')
+  c.fillStyle = edge
+  c.fillRect(0, 0, W, H)
+  let seed = 7
+  const rand = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296)
+  for (let i = 0; i < 150; i++) {
+    const x = Math.floor(rand() * W)
+    const y = Math.floor(rand() * H * 0.9)
+    // Dimmer in the middle, where the headline is.
+    const middle = Math.abs(x / W - 0.5) < 0.22 && y > H * 0.15
+    const a = (0.2 + rand() * 0.55) * (middle ? 0.35 : 1)
+    c.fillStyle = `rgba(235,230,255,${a})`
+    c.fillRect(x, y, 1, 1)
+    if (rand() < 0.06) {
+      c.fillStyle = `rgba(235,230,255,${a * 0.45})`
+      c.fillRect(x - 1, y, 1, 1)
+      c.fillRect(x + 1, y, 1, 1)
+      c.fillRect(x, y - 1, 1, 1)
+      c.fillRect(x, y + 1, 1, 1)
+    }
+  }
+}
+drawSky()
+
+// The hero's screens: tabs switch them, and they move on by themselves until someone picks one.
+const tour = document.getElementById('tour')
+if (tour) {
+  const tabs = [...tour.querySelectorAll('[role=tab]')]
+  const imgs = [...tour.querySelectorAll('.frame img')]
+  const caption = tour.querySelector('[data-caption]')
+  const thumb = tour.querySelector('.thumb')
+  const captions = {
+    discover: 'Modpacks, mods, resource packs and shaders from Modrinth, filtered to what runs.',
+    project: 'Every project opens as a full page: pictures, its description and recent releases.',
+    playing: 'Press Play. The game’s log, your account and your servers sit beside it.',
+    library: 'Each instance keeps its own mods, packs and worlds. Switch any of them off.',
+    servers: 'Switch to Servers: start, share and watch your own Minecraft servers.'
+  }
+  let at = 0
+  let auto = !reduced
+  const show = (i) => {
+    at = i
+    const name = tabs[i].dataset.screen
+    tabs.forEach((t, j) => t.setAttribute('aria-selected', String(i === j)))
+    imgs.forEach((img) => {
+      if (img.dataset.screen === name) img.loading = 'eager'
+      img.classList.toggle('on', img.dataset.screen === name)
+    })
+    thumb.style.setProperty('--i', i)
+    caption.textContent = captions[name]
+  }
+  tabs.forEach((t, i) =>
+    t.addEventListener('click', () => {
+      auto = false
+      show(i)
+    })
+  )
+  tour.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    auto = false
+    const i = (at + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length
+    show(i)
+    tabs[i].focus()
+  })
+  let visible = false
+  new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.4 }).observe(tour)
+  setInterval(() => {
+    if (auto && visible && !document.hidden) show((at + 1) % tabs.length)
+  }, 5000)
+}
+
+// The newest version's number, from GitHub (the page keeps the one it shipped with if that fails).
+fetch('https://api.github.com/repos/KenzieABQ/multisurf/releases/latest')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((r) => {
+    const v = r?.tag_name?.replace(/^v/, '')
+    if (v && /^[\d.]+$/.test(v)) document.querySelectorAll('[data-version]').forEach((el) => (el.textContent = v))
+  })
+  .catch(() => {})

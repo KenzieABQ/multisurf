@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
@@ -139,8 +139,21 @@ function Gallery({ images }: { images: ProjectDetails['gallery'] }) {
 /** The project's description: Modrinth's Markdown, cleaned of anything that could run. */
 function Body({ markdown }: { markdown: string }) {
   const html = useMemo(() => DOMPurify.sanitize(marked.parse(markdown, { async: false, gfm: true }) as string, { FORBID_TAGS: ['style', 'form', 'input'] }), [markdown])
+  const ref = useRef<HTMLDivElement>(null)
+  // Pictures that don't load (a dead link, a blocked host) are left out instead of
+  // showing a broken image. Load errors don't bubble, so listen while capturing.
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const hide = (e: Event) => {
+      if (e.target instanceof HTMLImageElement) e.target.style.display = 'none'
+    }
+    el.addEventListener('error', hide, true)
+    return () => el.removeEventListener('error', hide, true)
+  }, [])
   return (
     <div
+      ref={ref}
       className="project-body selectable text-base leading-relaxed text-fg-2"
       onClick={(e) => {
         const link = (e.target as HTMLElement).closest('a')

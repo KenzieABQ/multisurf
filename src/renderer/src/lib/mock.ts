@@ -86,12 +86,21 @@ let instances: any[] = [
     loader: "fabric",
     loaderVersion: "0.20.1",
     versionId: "fabric-loader-0.20.1-26.3",
-    iconUrl: icon(150),
+    iconUrl: "https://cdn.modrinth.com/data/1KVo5zza/d8152911f8fd5d7e9a8c499fe89045af81fe816e_96.webp",
     modpack: { projectId: "1KVo5zza", versionId: "x", versionNumber: "9.2.0", title: "Fabulously Optimized" },
     createdAt: Date.now() / 1000 - 86400,
     lastPlayed: Date.now() / 1000 - 3600,
     gameDir: "~/Library/Application Support/Multisurf/launcher/instances/fabulously-optimized-3f9a/minecraft",
   },
+];
+
+// Real icons from Modrinth's CDN, so the design preview looks like the app.
+const MOD_ICONS = [
+  "https://cdn.modrinth.com/data/AANobbMI/295862f4724dc3f78df3447ad6072b2dcd3ef0c9_96.webp",
+  "https://cdn.modrinth.com/data/gvQqBUqZ/bcc8686c13af0143adf4285d741256af824f70b7_96.webp",
+  "https://cdn.modrinth.com/data/YL57xq9U/18d0e7f076d3d6ed5bedd472b853909aac5da202_96.webp",
+  "https://cdn.modrinth.com/data/mOgUt4GM/5a20ed1450a0e1e79a1fe04e61bb4e5878bf1d20.png",
+  "https://cdn.modrinth.com/data/EsAfCjCV/icon.png",
 ];
 
 const contentFor: Record<string, any[]> = {
@@ -101,9 +110,9 @@ const contentFor: Record<string, any[]> = {
     ["Iris", "1.9.6", "A modern shaders mod compatible with OptiFine shaders.", 280],
     ["Mod Menu", "21.0.2", "Adds a mod menu to view the list of mods you have installed.", 200],
     ["AppleSkin", "3.0.10", "Food and hunger information in the HUD.", 0],
-  ].map(([name, version, description, hue], i) => ({ file: `${String(name).toLowerCase()}.jar${i === 4 ? ".disabled" : ""}`, name, version, description, icon: icon(hue as number), enabled: i !== 4, size: 900000, modified: 0, isDir: false })),
+  ].map(([name, version, description, hue], i) => ({ file: `${String(name).toLowerCase()}.jar${i === 4 ? ".disabled" : ""}`, name, version, description, icon: MOD_ICONS[i] ?? icon(hue as number), enabled: i !== 4, size: 900000, modified: 0, isDir: false })),
   resourcepacks: [
-    { file: "FreshAnimations_v1.11.2.zip", name: "FreshAnimations_v1.11.2", version: null, description: "Fresh Animations by FreshLX", icon: icon(30), enabled: true, size: 4200000, modified: 0, isDir: false },
+    { file: "FreshAnimations_v1.11.2.zip", name: "FreshAnimations_v1.11.2", version: null, description: "Fresh Animations by FreshLX", icon: "https://cdn.modrinth.com/data/50dA9Sha/3132c10e9e3c73fde9799720fd3da5561071708c_96.webp", enabled: true, size: 4200000, modified: 0, isDir: false },
   ],
   shaderpacks: [],
   worlds: [
@@ -131,6 +140,29 @@ const hits = (type: string) =>
     projectType: type,
   }));
 let timer: number | undefined;
+
+// Discover asks the real Modrinth API when it can (it allows browsers), so pages look
+// like they do in the app; offline it falls back to the made-up results above.
+const camel = (v: any): any =>
+  Array.isArray(v) ? v.map(camel) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(/_(\w)/g, (_, c) => c.toUpperCase()), camel(x)])) : v;
+const modrinth = {
+  async get(path: string, params: Record<string, string> = {}) {
+    const res = await fetch(`https://api.modrinth.com/v2${path}?${new URLSearchParams(params)}`);
+    if (!res.ok) throw `Modrinth answered ${res.status}`;
+    return res.json();
+  },
+  async search({ query = "", projectType, loader, offset = 0 }: Record<string, any>) {
+    const loaders = projectType === "modpack" ? ["fabric", "quilt"] : projectType === "mod" && loader ? [loader] : [];
+    const facets = [[`project_type:${projectType}`], ...(loaders.length ? [loaders.map((l) => `categories:${l}`)] : [])];
+    const json = await this.get("/search", { query, facets: JSON.stringify(facets), index: query.trim() ? "relevance" : "downloads", limit: "20", offset: String(offset) });
+    return camel(json);
+  },
+  async project(id: string) {
+    const [project, versions] = await Promise.all([this.get(`/project/${id}`), this.get(`/project/${id}/version`).catch(() => [])]);
+    const p = camel(project);
+    return { ...p, gallery: p.gallery ?? [], license: p.license ?? null, recentVersions: camel(versions).slice(0, 8) };
+  },
+};
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -239,9 +271,14 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       instances.push(i);
       return r(i);
     }
-    case "modrinth_search":
+    case "modrinth_search": {
+      const live = await modrinth.search(args).catch(() => null);
+      if (live) return r(live);
       await delay(200);
       return r({ hits: hits(args.projectType).filter((h) => !args.query || String(h.title).toLowerCase().includes(String(args.query).toLowerCase())), totalHits: 3, offset: 0 });
+    }
+    case "modrinth_project":
+      return r(await modrinth.project(args.id));
     case "list_content":
       return r(structuredClone(contentFor[args.kind] ?? []));
     case "set_content_enabled": {
