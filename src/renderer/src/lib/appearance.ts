@@ -15,9 +15,6 @@ export interface Appearance {
   consoleSize: number
   /** Color of buttons, switches and selection. */
   accent: AccentId
-  corners: 'square' | 'default' | 'round'
-  font: 'inter' | 'system'
-  consoleFont: 'jetbrains' | 'sf-mono' | 'menlo'
 }
 
 export type AccentId = 'blue' | 'purple' | 'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'graphite'
@@ -34,14 +31,6 @@ export const ACCENTS: Record<AccentId, { label: string; dark: string; light: str
   graphite: { label: 'Graphite', dark: '#8c8c8c', light: '#6e6e73' }
 }
 
-const CORNERS = { square: [4, 6], default: [8, 12], round: [12, 16] } as const
-const FONTS = { inter: "'Inter Variable', ui-sans-serif, system-ui, sans-serif", system: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }
-const MONO = {
-  jetbrains: "'JetBrains Mono', ui-monospace, Menlo, monospace",
-  'sf-mono': "ui-monospace, 'SF Mono', Menlo, monospace",
-  menlo: 'Menlo, Monaco, monospace'
-}
-
 export const DEFAULTS: Appearance = {
   theme: 'dark',
   zoom: 1,
@@ -50,10 +39,7 @@ export const DEFAULTS: Appearance = {
   sidebarArt: true,
   consoleColors: true,
   consoleSize: 13,
-  accent: 'blue',
-  corners: 'default',
-  font: 'inter',
-  consoleFont: 'jetbrains'
+  accent: 'blue'
 }
 const KEY = 'appearance'
 
@@ -88,11 +74,6 @@ function apply(): void {
   const accentColor = root.dataset.theme === 'light' ? accent.light : accent.dark
   root.style.setProperty('--color-accent', accentColor)
   root.style.setProperty('--color-accent-strong', `color-mix(in srgb, ${accentColor} 86%, black)`)
-  const [control, menu] = CORNERS[current.corners] ?? CORNERS.default
-  root.style.setProperty('--radius-control', `${control}px`)
-  root.style.setProperty('--radius-menu', `${menu}px`)
-  root.style.setProperty('--font-sans', FONTS[current.font] ?? FONTS.inter)
-  root.style.setProperty('--font-mono', MONO[current.consoleFont] ?? MONO.jetbrains)
   root.style.setProperty('--titlebar-h', `${52 / zoom}px`)
   // The buttons end about 74pt in; leave a clear gap before the sidebar button.
   root.style.setProperty('--traffic-w', `${100 / zoom}px`)

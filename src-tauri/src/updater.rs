@@ -3,10 +3,13 @@
 //! its signature against the public key built into the app (tauri.conf.json), so only
 //! updates signed with Multisurf's key are installed.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::engine::EngineHost;
@@ -66,8 +69,18 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     app.restart();
 }
 
-/// Checks shortly after launch and then every six hours, and tells the interface.
-/// Development builds don't check.
+/// Whether `watch` checks; Settings turns it off. On unless told otherwise.
+static AUTO_CHECK: AtomicBool = AtomicBool::new(true);
+/// The last version a notification was shown for, so each is announced once.
+static ANNOUNCED: Mutex<Option<String>> = Mutex::new(None);
+
+#[tauri::command]
+pub fn set_auto_update(enabled: bool) {
+    AUTO_CHECK.store(enabled, Ordering::SeqCst);
+}
+
+/// Checks shortly after launch and then every six hours, tells the interface, and
+/// shows a notification when the window isn't in front. Development builds don't check.
 pub fn watch(app: AppHandle) {
     if cfg!(debug_assertions) {
         return;
@@ -75,16 +88,37 @@ pub fn watch(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(8)).await;
         loop {
-            match check_update(app.clone()).await {
-                Ok(Some(info)) => {
-                    let _ = app.emit(EVENT_AVAILABLE, info);
+            if AUTO_CHECK.load(Ordering::SeqCst) {
+                match check_update(app.clone()).await {
+                    Ok(Some(info)) => announce(&app, info),
+                    Ok(None) => {}
+                    Err(e) => eprintln!("[updater] {e}"),
                 }
-                Ok(None) => {}
-                Err(e) => eprintln!("[updater] {e}"),
             }
             tokio::time::sleep(Duration::from_secs(6 * 60 * 60)).await;
         }
     });
+}
+
+fn announce(app: &AppHandle, info: UpdateInfo) {
+    let _ = app.emit(EVENT_AVAILABLE, info.clone());
+    let mut announced = ANNOUNCED.lock().unwrap_or_else(|e| e.into_inner());
+    if announced.as_deref() == Some(info.version.as_str()) {
+        return;
+    }
+    *announced = Some(info.version.clone());
+    let focused = app
+        .get_webview_window("main")
+        .and_then(|w| Some(w.is_focused().ok()? && w.is_visible().ok()?))
+        .unwrap_or(false);
+    if !focused {
+        let _ = app
+            .notification()
+            .builder()
+            .title(format!("Multisurf {} is available", info.version))
+            .body("Open Multisurf to update. It installs when you say so.")
+            .show();
+    }
 }
 
 #[cfg(test)]

@@ -158,6 +158,42 @@ export interface SearchHit {
   projectType: string;
 }
 
+export interface ProjectDetails {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  /** Markdown, sometimes with HTML in it. */
+  body: string;
+  iconUrl: string | null;
+  projectType: string;
+  downloads: number;
+  followers: number;
+  categories: string[];
+  loaders: string[];
+  gameVersions: string[];
+  clientSide: string;
+  serverSide: string;
+  published: string;
+  updated: string;
+  license: { id: string; name: string } | null;
+  sourceUrl: string | null;
+  issuesUrl: string | null;
+  wikiUrl: string | null;
+  discordUrl: string | null;
+  gallery: { url: string; featured: boolean; title: string | null }[];
+  recentVersions: {
+    id: string;
+    name: string;
+    versionNumber: string;
+    gameVersions: string[];
+    loaders: string[];
+    datePublished: string;
+    downloads: number;
+    versionType: string;
+  }[];
+}
+
 export interface SearchResult {
   hits: SearchHit[];
   totalHits: number;
@@ -249,6 +285,7 @@ export const api = {
   installModpack: (projectId: string, versionId?: string) => invoke<Instance>("install_modpack", { projectId, versionId: versionId ?? null }),
   modrinthSearch: (query: string, projectType: ProjectType, gameVersion: string | null, loader: Loader | null, offset = 0) =>
     invoke<SearchResult>("modrinth_search", { query, projectType, gameVersion, loader, offset }),
+  modrinthProject: (id: string) => invoke<ProjectDetails>("modrinth_project", { id }),
 
   listContent: (target: Target, kind: ContentKind) => invoke<ContentItem[]>("list_content", { target, kind }),
   setContentEnabled: (target: Target, kind: ContentKind, file: string, enabled: boolean) =>

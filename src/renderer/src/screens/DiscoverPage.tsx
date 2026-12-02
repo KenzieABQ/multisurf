@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, Compass, Download, Loader2, Search } from 'lucide-react'
+import { Check, ChevronRight, Compass, Download, Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, LOADER_LABEL, type ContentKind, type ProjectType, type SearchHit, type SearchResult } from '@/lib/api'
 import type { Launcher } from '@/lib/useLauncher'
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSubTab } from '@/lib/subtabs'
 import { Select } from '@/components/ui/select'
+import { ProjectSheet } from './ProjectSheet'
 
 const KIND: Record<Exclude<ProjectType, 'modpack'>, ContentKind> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }
 const NOUN: Record<ProjectType, string> = { modpack: 'modpacks', mod: 'mods', resourcepack: 'resource packs', shader: 'shaders' }
@@ -34,6 +35,8 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
   const [loading, setLoading] = useState(false)
   const [installed, setInstalled] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
+  /** The project whose page is open. */
+  const [viewing, setViewing] = useState<SearchHit | null>(null)
   const search = useRef<HTMLInputElement>(null)
   useFind(search)
 
@@ -98,6 +101,21 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
     }
   }
 
+  const actionFor = (hit: SearchHit, size: 'sm' | 'md' = 'sm') => (
+    <HitAction
+      type={type}
+      size={size}
+      job={launcher.libraryJobs[hit.projectId]?.label}
+      busy={busy === hit.projectId}
+      done={installed[hit.projectId]}
+      onInstall={() => void install(hit)}
+      onOpen={(id) => {
+        setViewing(null)
+        onOpenInstance(id)
+      }}
+    />
+  )
+
   return (
     <Page title="Discover" actions={actions} fill>
       <div className="flex h-full min-h-0 flex-col px-6 pb-4">
@@ -132,16 +150,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
           ) : (
             <ul className="p-1.5">
               {result.hits.map((hit) => (
-                <Hit
-                  key={hit.projectId}
-                  hit={hit}
-                  type={type}
-                  job={launcher.libraryJobs[hit.projectId]?.label}
-                  busy={busy === hit.projectId}
-                  done={installed[hit.projectId]}
-                  onInstall={() => void install(hit)}
-                  onOpen={(id) => onOpenInstance(id)}
-                />
+                <Hit key={hit.projectId} hit={hit} type={type} onView={() => setViewing(hit)} action={actionFor(hit)} />
               ))}
               {result.hits.length < result.totalHits && (
                 <li className="flex justify-center p-3">
@@ -155,6 +164,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
           )}
         </div>
       </div>
+      <ProjectSheet hit={viewing} onClose={() => setViewing(null)} action={viewing ? actionFor(viewing, 'md') : null} />
     </Page>
   )
 }
@@ -163,26 +173,22 @@ function compact(n: number): string {
   return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 }
 
-function Hit({
-  hit,
-  type,
-  job,
-  busy,
-  done,
-  onInstall,
-  onOpen
-}: {
-  hit: SearchHit
-  type: ProjectType
-  job?: string
-  busy: boolean
-  done?: string
-  onInstall: () => void
-  onOpen: (instanceId: string) => void
-}) {
+function Hit({ hit, type, onView, action }: { hit: SearchHit; type: ProjectType; onView: () => void; action: ReactNode }) {
   const loaders = hit.displayCategories.filter((c) => ['fabric', 'quilt', 'forge', 'neoforge', 'iris', 'optifine'].includes(c))
   return (
-    <li className="flex items-center gap-3 rounded-[10px] px-2.5 py-2.5 hover:bg-hover">
+    <li
+      role="button"
+      tabIndex={0}
+      onClick={onView}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          onView()
+        }
+      }}
+      title={`More about ${hit.title}`}
+      className="flex cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2.5 hover:bg-hover"
+    >
       {hit.iconUrl ? (
         <img src={hit.iconUrl} onError={modrinthImageFallback} alt="" loading="lazy" className="size-12 shrink-0 rounded-[10px] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]" />
       ) : (
@@ -208,22 +214,50 @@ function Hit({
           ))}
         </div>
       </div>
-      {done && type === 'modpack' ? (
-        <Button size="sm" onClick={() => onOpen(done)}>
-          <Check className="text-success" />
-          Open
-        </Button>
-      ) : done ? (
-        <span className="flex items-center gap-1 px-2 text-sm text-fg-3">
-          <Check className="size-3.5 text-success" />
-          Added
-        </span>
-      ) : (
-        <Button size="sm" variant={type === 'modpack' ? 'primary' : 'secondary'} disabled={busy || !!job} onClick={onInstall} tip={job}>
-          {busy || job ? <Loader2 className="animate-spin" /> : <Download />}
-          {job ? 'Installing' : type === 'modpack' ? 'Install' : 'Add'}
-        </Button>
-      )}
+      {/* The button acts on its own; it doesn't open the page. */}
+      <span className="contents" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        {action}
+      </span>
+      {type === 'modpack' && <ChevronRight className="size-4 shrink-0 text-fg-3" aria-hidden="true" />}
     </li>
+  )
+}
+
+function HitAction({
+  type,
+  size,
+  job,
+  busy,
+  done,
+  onInstall,
+  onOpen
+}: {
+  type: ProjectType
+  size: 'sm' | 'md'
+  job?: string
+  busy: boolean
+  done?: string
+  onInstall: () => void
+  onOpen: (instanceId: string) => void
+}) {
+  if (done && type === 'modpack')
+    return (
+      <Button size={size} onClick={() => onOpen(done)}>
+        <Check className="text-success" />
+        Open
+      </Button>
+    )
+  if (done)
+    return (
+      <span className="flex items-center gap-1 px-2 text-sm text-fg-3">
+        <Check className="size-3.5 text-success" />
+        Added
+      </span>
+    )
+  return (
+    <Button size={size} variant={type === 'modpack' ? 'primary' : 'secondary'} disabled={busy || !!job} onClick={onInstall} tip={job}>
+      {busy || job ? <Loader2 className="animate-spin" /> : <Download />}
+      {job ? 'Installing' : type === 'modpack' ? 'Install' : 'Add'}
+    </Button>
   )
 }

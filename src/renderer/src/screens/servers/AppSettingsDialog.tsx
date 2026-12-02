@@ -14,7 +14,7 @@ import { ACCENTS, DEFAULTS as APPEARANCE_DEFAULTS, setAppearance, useAppearance,
 import { setPrefs, usePrefs } from '@/lib/prefs'
 import { useData } from '@/lib/hooks'
 import { useLauncherContext } from '@/lib/launcher-context'
-import { useUpdates } from '@/lib/updates'
+import { syncAutoUpdate, useUpdates } from '@/lib/updates'
 import { isTauri } from '@/lib/api'
 import { cn, errorMessage } from '@/lib/utils'
 import { JavaSection, GameSection } from '../LauncherSettings'
@@ -34,7 +34,7 @@ const SECTIONS: SectionDef[] = [
   { id: 'general', label: 'General', icon: <SlidersHorizontal />, keywords: 'login startup menu bar tray sleep awake open start page confirm stop players' },
   { id: 'game', label: 'Game', icon: <Gamepad2 />, keywords: 'memory ram xmx xms game folder directory window size resolution fullscreen minimize hide console downloads parallel play launcher' },
   { id: 'java', label: 'Java', icon: <Coffee />, keywords: 'java jdk jre runtime temurin download arguments jvm flags lwjgl arm64 rosetta' },
-  { id: 'appearance', label: 'Appearance', icon: <Palette />, keywords: 'theme dark light system color scheme accent colour text size zoom corners rounded square contrast motion animation sidebar art landscape console colors font typeface mono' },
+  { id: 'appearance', label: 'Appearance', icon: <Palette />, keywords: 'theme dark light system color scheme accent colour text size zoom contrast motion animation sidebar art landscape console colors' },
   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard />, keywords: 'keys keybindings hotkeys' },
   { id: 'playit', label: 'playit.gg', icon: <Globe />, keywords: 'tunnel public address account link unlink' },
   { id: 'storage', label: 'Storage', icon: <HardDrive />, keywords: 'data folder finder disk location' },
@@ -263,29 +263,6 @@ function AppearanceSection() {
         <Row label="Text size" description="Scales the whole window: text, controls and spacing.">
           <Segmented label="Text size" value={size} options={SIZES} onValueChange={(v) => setAppearance({ zoom: Number(v) })} />
         </Row>
-        <Row label="Font" description="Inter, or the Mac’s own San Francisco.">
-          <Segmented
-            label="Font"
-            value={a.font}
-            onValueChange={(v) => setAppearance({ font: v as Appearance['font'] })}
-            options={[
-              { value: 'inter', label: 'Inter' },
-              { value: 'system', label: 'San Francisco' }
-            ]}
-          />
-        </Row>
-        <Row label="Corners" description="How round buttons, fields and menus are.">
-          <Segmented
-            label="Corners"
-            value={a.corners}
-            onValueChange={(v) => setAppearance({ corners: v as Appearance['corners'] })}
-            options={[
-              { value: 'square', label: 'Square' },
-              { value: 'default', label: 'Default' },
-              { value: 'round', label: 'Round' }
-            ]}
-          />
-        </Row>
         <Row label="Increase contrast" description="Stronger dividers and brighter secondary text.">
           <Switch checked={a.contrast === 'high'} onCheckedChange={(v) => setAppearance({ contrast: v ? 'high' : 'normal' })} aria-label="Increase contrast" />
         </Row>
@@ -301,18 +278,6 @@ function AppearanceSection() {
       <Group>
         <Row label="Syntax colors" description="Colors names, numbers, links and errors. Warnings and errors stay colored either way.">
           <Switch checked={a.consoleColors} onCheckedChange={(v) => setAppearance({ consoleColors: v })} aria-label="Syntax colors" />
-        </Row>
-        <Row label="Console font">
-          <Segmented
-            label="Console font"
-            value={a.consoleFont}
-            onValueChange={(v) => setAppearance({ consoleFont: v as Appearance['consoleFont'] })}
-            options={[
-              { value: 'jetbrains', label: 'JetBrains Mono' },
-              { value: 'sf-mono', label: 'SF Mono' },
-              { value: 'menlo', label: 'Menlo' }
-            ]}
-          />
         </Row>
         <Row label="Console text size">
           <NumberField value={a.consoleSize} min={10} max={18} unit="px" onChange={(v) => setAppearance({ consoleSize: v })} aria-label="Console text size" />
@@ -596,6 +561,7 @@ function StorageSection() {
 
 function UpdateCheck() {
   const u = useUpdates()
+  const prefs = usePrefs()
   if (!isTauri) return null
   return (
     <div className="mt-5 flex flex-col items-center gap-2">
@@ -611,7 +577,18 @@ function UpdateCheck() {
         </Button>
       )}
       {u.upToDate && <span className="text-sm text-fg-3">Multisurf is up to date.</span>}
-      <span className="text-xs text-fg-3">Updates are checked when Multisurf opens, and install themselves when you say so.</span>
+      <label className="mt-1 flex items-center gap-2 text-sm text-fg-2">
+        <Switch
+          checked={prefs.autoUpdate}
+          onCheckedChange={(v) => {
+            setPrefs({ autoUpdate: v })
+            syncAutoUpdate(v)
+          }}
+          aria-label="Check for updates automatically"
+        />
+        Check for updates automatically
+      </label>
+      <span className="text-xs text-fg-3">Multisurf looks when it opens and every few hours, and tells you. Updates install only when you say so.</span>
     </div>
   )
 }
@@ -622,7 +599,7 @@ function AboutSection() {
   return (
     <div className="flex flex-col items-center pt-10 text-center">
       <AppIcon size={80} />
-      <Wordmark className="mt-4 text-[22px]" />
+      <Wordmark className="mt-4 text-[30px]" />
       <p className="mt-1 text-sm text-fg-3">
         Version {launcher.system?.launcherVersion ?? data?.version ?? '…'} · {launcher.system?.arch === 'arm64' ? 'Apple silicon' : launcher.system?.arch === 'x86_64' ? 'Intel' : ''}
       </p>

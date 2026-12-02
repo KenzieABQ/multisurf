@@ -119,6 +119,7 @@ fn main() {
             library::delete_instance,
             library::install_modpack,
             library::modrinth_search,
+            library::modrinth_project,
             library::list_content,
             library::set_content_enabled,
             library::remove_content,
@@ -137,6 +138,7 @@ fn main() {
             engine::quit_app,
             updater::check_update,
             updater::install_update,
+            updater::set_auto_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Multisurf");

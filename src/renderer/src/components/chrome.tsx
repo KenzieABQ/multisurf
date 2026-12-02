@@ -29,11 +29,11 @@ export const useChrome = () => useContext(ChromeContext)
 /** The app's name: "Multi" bold, "surf" in grey. */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span data-tauri-drag-region className={cn('select-none text-[19px] leading-none tracking-[-0.02em]', className)} aria-label="Multisurf">
+    <span data-tauri-drag-region className={cn("select-none whitespace-nowrap font-['Pixelify_Sans'] text-[22px] leading-none tracking-[0.01em]", className)} aria-label="Multisurf">
       <span data-tauri-drag-region className="font-bold text-fg">
         Multi
       </span>
-      <span data-tauri-drag-region className="font-normal text-fg-2">
+      <span data-tauri-drag-region className="font-medium text-fg-2">
         surf
       </span>
     </span>

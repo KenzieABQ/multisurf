@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
 import { isTauri } from './api'
+import { getPrefs } from './prefs'
 import { errorMessage } from './utils'
 
 export interface UpdateInfo {
@@ -34,8 +35,37 @@ let subscribed = false
 function subscribe(): void {
   if (subscribed || !isTauri) return
   subscribed = true
-  void listen<UpdateInfo>('update-available', (e) => set({ available: e.payload, upToDate: false }))
+  // Tell the app whether to look for updates by itself; Settings changes it.
+  syncAutoUpdate(getPrefs().autoUpdate)
+  void listen<UpdateInfo>('update-available', (e) => {
+    const fresh = state.available?.version !== e.payload.version
+    set({ available: e.payload, upToDate: false })
+    if (fresh) announce(e.payload)
+  })
   void listen<{ received: number; total: number | null }>('update-progress', (e) => set({ received: e.payload.received, total: e.payload.total }))
+}
+
+export function syncAutoUpdate(enabled: boolean): void {
+  if (isTauri) void invoke('set_auto_update', { enabled }).catch(() => {})
+}
+
+function announce(info: UpdateInfo): void {
+  toast(`Multisurf ${info.version} is available`, {
+    description: 'It installs when you say so, then Multisurf restarts.',
+    duration: 20_000,
+    action: { label: 'Update', onClick: () => void install() }
+  })
+}
+
+/** Downloads and installs; the app then restarts into the new version. */
+async function install(): Promise<void> {
+  set({ installing: true, received: 0, total: null })
+  try {
+    await invoke('install_update')
+  } catch (e) {
+    toast.error(errorMessage(e))
+    set({ installing: false })
+  }
 }
 
 export function useUpdates() {
@@ -58,17 +88,6 @@ export function useUpdates() {
       toast.error(errorMessage(e))
     } finally {
       set({ checking: false })
-    }
-  }, [])
-
-  /** Downloads and installs; the app then restarts into the new version. */
-  const install = useCallback(async () => {
-    set({ installing: true, received: 0, total: null })
-    try {
-      await invoke('install_update')
-    } catch (e) {
-      toast.error(errorMessage(e))
-      set({ installing: false })
     }
   }, [])
 

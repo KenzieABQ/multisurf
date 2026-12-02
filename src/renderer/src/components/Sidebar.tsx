@@ -101,8 +101,11 @@ export function Sidebar(p: Props) {
         className="relative flex h-[var(--titlebar-h)] shrink-0 items-center gap-1 pl-[var(--traffic-w)] pr-2 transition-[padding] duration-200"
       >
         <SidebarToggle />
-        <Wordmark className="ml-1 min-w-0 truncate" />
-        <HistoryButtons className="ml-auto" />
+        <HistoryButtons />
+      </div>
+      {/* The name gets a row of its own under the window buttons, so it's never cut off. */}
+      <div data-tauri-drag-region className="relative px-4 pb-3 pt-0.5">
+        <Wordmark />
       </div>
 
       <div className="relative px-3 pt-1">
@@ -169,7 +172,7 @@ export function Sidebar(p: Props) {
             onClick={p.onSettings}
             className={cn(
               'flex h-8 w-full items-center gap-3 rounded-lg px-2.5 text-left text-base transition-colors [&>svg]:size-[18px]',
-              p.settingsOpen ? 'bg-selected text-fg [&>svg]:text-accent' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
+              p.settingsOpen ? 'bg-selected text-fg [&>svg]:text-fg' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
             )}
           >
             <Cog />
@@ -215,9 +218,9 @@ function NavList<T extends string>({
                 className={cn(
                   'group/nav flex h-8 shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-base transition-colors [&>svg]:size-[18px] [&>svg]:shrink-0',
                   on && !childOn
-                    ? 'bg-selected text-fg [&>svg]:text-accent'
+                    ? 'bg-selected text-fg [&>svg]:text-fg'
                     : on
-                      ? 'font-medium text-fg hover:bg-hover [&>svg]:text-accent'
+                      ? 'font-medium text-fg hover:bg-hover [&>svg]:text-fg'
                       : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
                 )}
               >
@@ -244,7 +247,7 @@ function NavList<T extends string>({
                   const active = on && child.id === item.activeChild
                   return (
                     <li key={child.id} className="relative">
-                      {active && <span className="absolute -left-[9px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-accent" aria-hidden="true" />}
+                      {active && <span className="absolute -left-[9px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-fg-2" aria-hidden="true" />}
                       <button
                         onClick={() => {
                           onSelect(item.id)
@@ -253,7 +256,7 @@ function NavList<T extends string>({
                         aria-current={active ? 'page' : undefined}
                         className={cn(
                           'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors [&>svg]:size-3.5 [&>svg]:shrink-0',
-                          active ? 'bg-selected font-medium text-fg [&>svg]:text-accent' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
+                          active ? 'bg-selected font-medium text-fg [&>svg]:text-fg' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
                         )}
                       >
                         {child.icon}

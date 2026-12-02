@@ -13,6 +13,8 @@ export interface Prefs {
   consoleOnGameStart: boolean
   /** Ask before stopping a server that has players online. */
   confirmStopWithPlayers: boolean
+  /** Look for a new Multisurf at launch and every few hours, and say when there is one. */
+  autoUpdate: boolean
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -20,7 +22,8 @@ export const DEFAULT_PREFS: Prefs = {
   onGameStart: 'stay',
   restoreOnGameExit: true,
   consoleOnGameStart: false,
-  confirmStopWithPlayers: true
+  confirmStopWithPlayers: true,
+  autoUpdate: true
 }
 const KEY = 'prefs'
 

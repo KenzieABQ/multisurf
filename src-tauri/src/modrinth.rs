@@ -79,6 +79,108 @@ pub struct Project {
     pub project_type: String,
 }
 
+/// Everything a project page shows: Modrinth's own fields, passed through.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectDetails {
+    pub id: String,
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    #[serde(default)]
+    pub body: String,
+    #[serde(alias = "icon_url", default)]
+    pub icon_url: Option<String>,
+    #[serde(alias = "project_type", default)]
+    pub project_type: String,
+    #[serde(default)]
+    pub downloads: u64,
+    #[serde(default)]
+    pub followers: u64,
+    #[serde(default)]
+    pub categories: Vec<String>,
+    #[serde(default)]
+    pub loaders: Vec<String>,
+    #[serde(alias = "game_versions", default)]
+    pub game_versions: Vec<String>,
+    #[serde(alias = "client_side", default)]
+    pub client_side: String,
+    #[serde(alias = "server_side", default)]
+    pub server_side: String,
+    #[serde(default)]
+    pub published: String,
+    #[serde(default)]
+    pub updated: String,
+    #[serde(default)]
+    pub license: Option<License>,
+    #[serde(alias = "source_url", default)]
+    pub source_url: Option<String>,
+    #[serde(alias = "issues_url", default)]
+    pub issues_url: Option<String>,
+    #[serde(alias = "wiki_url", default)]
+    pub wiki_url: Option<String>,
+    #[serde(alias = "discord_url", default)]
+    pub discord_url: Option<String>,
+    #[serde(default)]
+    pub gallery: Vec<GalleryImage>,
+    /// Filled in separately: the newest few releases.
+    #[serde(default)]
+    pub recent_versions: Vec<VersionSummary>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct License {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GalleryImage {
+    pub url: String,
+    #[serde(default)]
+    pub featured: bool,
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionSummary {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(alias = "version_number")]
+    pub version_number: String,
+    #[serde(alias = "game_versions", default)]
+    pub game_versions: Vec<String>,
+    #[serde(default)]
+    pub loaders: Vec<String>,
+    #[serde(alias = "date_published", default)]
+    pub date_published: String,
+    #[serde(default)]
+    pub downloads: u64,
+    #[serde(alias = "version_type", default)]
+    pub version_type: String,
+}
+
+/// A project's page, with its eight newest releases.
+pub async fn project_details(http: &reqwest::Client, id: &str) -> Result<ProjectDetails> {
+    check_id(id)?;
+    let project = crate::mirrors::send(&format!("{API}/project/{id}"), |u| http.get(u));
+    let versions = crate::mirrors::send(&format!("{API}/project/{id}/version"), |u| http.get(u));
+    let (project, versions) = tokio::join!(project, versions);
+    let mut details: ProjectDetails = project?.json().await?;
+    if let Ok(resp) = versions {
+        let mut list: Vec<VersionSummary> = resp.json().await.unwrap_or_default();
+        list.truncate(8);
+        details.recent_versions = list;
+    }
+    Ok(details)
+}
+
 impl Version {
     /// The file to download: the one marked primary, else the first.
     pub fn primary_file(&self) -> Option<&VersionFile> {

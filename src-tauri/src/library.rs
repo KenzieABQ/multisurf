@@ -93,6 +93,11 @@ pub async fn install_modpack(app: AppHandle, state: State<'_, AppState>, project
 // ───────────────────────────── Modrinth ─────────────────────────────
 
 #[tauri::command]
+pub async fn modrinth_project(state: State<'_, AppState>, id: String) -> Result<crate::modrinth::ProjectDetails> {
+    crate::modrinth::project_details(&state.http, &id).await
+}
+
+#[tauri::command]
 pub async fn modrinth_search(
     state: State<'_, AppState>,
     query: String,

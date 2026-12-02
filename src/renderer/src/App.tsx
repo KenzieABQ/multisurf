@@ -500,7 +500,7 @@ function ResizeHandle({
       className="group absolute inset-y-0 right-0 z-30 w-[7px] translate-x-[3px] cursor-col-resize"
     >
       <span
-        className="absolute inset-y-0 left-[3px] w-px bg-accent opacity-0 transition-opacity group-hover:opacity-60 group-active:opacity-100"
+        className="absolute inset-y-0 left-[3px] w-px bg-tint/40 opacity-0 transition-opacity group-hover:opacity-60 group-active:opacity-100"
         aria-hidden="true"
       />
     </div>
