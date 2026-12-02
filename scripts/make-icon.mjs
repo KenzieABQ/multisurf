@@ -11,7 +11,7 @@ import { deflateSync } from 'node:zlib'
 
 const out = process.argv[2] ?? 'icon.png'
 const SIZE = Number(process.argv[3] ?? 1024)
-const G = 14 // art grid: a 12-pixel sprite with a pixel of margin
+const G = 18 // art grid: a 12-pixel sprite with three pixels of black around it
 
 // ------------------------------------------------------------------ helpers
 
@@ -46,20 +46,23 @@ const SPRITE = [
   '     tu     '
 ]
 // Every pixel picks one of a few close colours, for the grainy look of game textures.
+// Minecraft's spruce colours: its leaf texture's greys times the fixed spruce foliage
+// tint (#619961), and spruce log bark for the stem.
+const tint = (k) => '#' + [0x61, 0x99, 0x61].map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join('')
 const PALETTE = {
-  a: ['#6a9a52', '#5f8f4a', '#76a65c'],
-  b: ['#4b7a40', '#447238', '#538146'],
-  c: ['#36603a', '#305734', '#3c673f'],
-  d: ['#24442c', '#1f3c27', '#2a4b31'],
-  t: ['#7a5531', '#6e4a2a'],
-  u: ['#4a311b', '#553a20']
+  a: [tint(0.8), tint(0.76), tint(0.84)],
+  b: [tint(0.64), tint(0.6), tint(0.68)],
+  c: [tint(0.5), tint(0.46), tint(0.54)],
+  d: [tint(0.36), tint(0.33), tint(0.4)],
+  t: ['#6d5030', '#614527'],
+  u: ['#3e2912', '#4a3219']
 }
 let seed = 11
 const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
 SPRITE.forEach((row, y) => {
   ;[...row].forEach((ch, x) => {
     const options = PALETTE[ch]
-    if (options) put(x + 1, y + 1, options[Math.floor(rand() * options.length)])
+    if (options) put(x + 3, y + 3, options[Math.floor(rand() * options.length)])
   })
 })
 
@@ -96,11 +99,6 @@ for (let y = 0; y < SIZE; y++) {
     const gx = Math.min(G - 1, Math.max(0, Math.floor(((x - OFF) / BOX) * G)))
     const gy = Math.min(G - 1, Math.max(0, Math.floor(((y - OFF) / BOX) * G)))
     let [r, g, b] = art[gy][gx]
-    // A faint top highlight and inner rim, like Apple's icons.
-    const rim = Math.max(0, 1 - Math.abs(d + 3 * S) / (3 * S))
-    r = r + (255 - r) * rim * 0.12
-    g = g + (255 - g) * rim * 0.12
-    b = b + (255 - b) * rim * 0.12
     // Shadow under the square
     const sd = roundRectDist(x + 0.5, y + 0.5 - 12 * S)
     const shadow = sd > 0 ? 0.42 * Math.exp(-sd / (16 * S)) : 0.42
