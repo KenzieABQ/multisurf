@@ -7,6 +7,7 @@ import {
   Compass,
   Loader2,
   Check,
+  ChevronRight,
   ChevronsUpDown,
   Cog,
   FolderOpen,
@@ -24,13 +25,14 @@ import {
 } from 'lucide-react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SUB_TABS, setSubTab, useSubTabs, type SubTabKey } from '@/lib/subtabs'
 import type { Section, ServerSummary } from '@shared/types'
 import { ADDON_NOUN, KIND_TECH, STATUS } from '@/lib/status'
 import type { Launcher, View } from '@/lib/useLauncher'
 import { useUpdates } from '@/lib/updates'
 import { cn, formatMemory, formatUptime } from '@/lib/utils'
 import { confirmed } from './overlays'
-import { SidebarToggle, Wordmark } from './chrome'
+import { HistoryButtons, SidebarToggle, Wordmark } from './chrome'
 import { ServerAvatar } from './icons'
 import { NightSky } from './NightSky'
 import { Segmented } from './ui/segmented'
@@ -55,6 +57,18 @@ interface Props {
   onNewAccount: () => void
   settingsOpen: boolean
   onSettings: () => void
+  /** The instance the Library shows; null for the list. */
+  libraryInstance: string | null
+  onLibraryInstance: (id: string | null) => void
+  /** The folder Play's Files shows. */
+  filesScope: string
+  onFilesScope: (scope: string) => void
+}
+
+interface NavChild {
+  id: string
+  label: string
+  icon?: ReactNode
 }
 
 interface NavItem<T> {
@@ -63,6 +77,11 @@ interface NavItem<T> {
   icon: ReactNode
   shortcut: string
   badge?: ReactNode
+  /** The page's sections, shown as a tree under it. */
+  children?: NavChild[]
+  /** Which child is showing, when the page is. */
+  activeChild?: string | null
+  onChild?: (id: string) => void
 }
 
 /**
@@ -75,11 +94,15 @@ export function Sidebar(p: Props) {
   const running = servers.filter((s) => s.state.status === 'running' || s.state.status === 'starting')
 
   return (
-    <aside className="relative flex h-full w-[264px] shrink-0 flex-col border-r border-tint/[0.11] bg-canvas">
+    <aside className="relative flex h-full w-full flex-col border-r border-tint/[0.11] bg-canvas">
       <NightSky className="absolute inset-x-0 top-0 h-[150px]" />
-      <div data-tauri-drag-region className="relative flex h-[var(--titlebar-h)] shrink-0 items-center gap-1.5 pl-[var(--traffic-w)] pr-3">
+      <div
+        data-tauri-drag-region
+        className="relative flex h-[var(--titlebar-h)] shrink-0 items-center gap-1 pl-[var(--traffic-w)] pr-2 transition-[padding] duration-200"
+      >
         <SidebarToggle />
-        <Wordmark className="ml-0.5" />
+        <Wordmark className="ml-1 min-w-0 truncate" />
+        <HistoryButtons className="ml-auto" />
       </div>
 
       <div className="relative px-3 pt-1">
@@ -126,7 +149,13 @@ export function Sidebar(p: Props) {
         )}
         {mode === 'servers' && (launcher.game.running || launcher.game.launching) && (
           <CrossLink
-            icon={launcher.game.running ? <AccountAvatar name={launcher.game.game?.username ?? ''} size={18} /> : <Loader2 className="size-4 animate-spin text-fg-2" />}
+            icon={
+              launcher.game.running ? (
+                <AccountAvatar name={launcher.game.game?.username ?? ''} size={18} />
+              ) : (
+                <Loader2 className="size-4 animate-spin text-fg-2" />
+              )
+            }
             label={launcher.game.running ? `Playing ${launcher.game.game?.version} as ${launcher.game.game?.username}` : 'Opening Minecraft…'}
             card={<GameCard launcher={launcher} />}
             onClick={() => {
@@ -140,7 +169,7 @@ export function Sidebar(p: Props) {
             onClick={p.onSettings}
             className={cn(
               'flex h-8 w-full items-center gap-3 rounded-lg px-2.5 text-left text-base transition-colors [&>svg]:size-[18px]',
-              p.settingsOpen ? 'bg-selected text-fg' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
+              p.settingsOpen ? 'bg-selected text-fg [&>svg]:text-accent' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
             )}
           >
             <Cog />
@@ -152,36 +181,112 @@ export function Sidebar(p: Props) {
   )
 }
 
-function NavList<T extends string>({ items, selected, onSelect, label }: { items: NavItem<T>[]; selected: T | null; onSelect: (id: T) => void; label: string }) {
+function NavList<T extends string>({
+  items,
+  selected,
+  onSelect,
+  label
+}: {
+  items: NavItem<T>[]
+  selected: T | null
+  onSelect: (id: T) => void
+  label: string
+}) {
+  // Pages the user opened or closed by hand; the others follow whether they're showing.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
   return (
-    <nav className="relative mt-4 flex flex-col gap-0.5 px-3" aria-label={label}>
+    <nav className="relative mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-2" aria-label={label}>
       {items.map((item) => {
         const on = selected === item.id
+        const kids = item.children ?? []
+        const open = kids.length > 0 && (toggled[item.id] ?? on)
+        const childOn = on && kids.some((c) => c.id === item.activeChild)
         return (
-          <Tip key={item.id} content={item.label} shortcut={item.shortcut} side="right">
-            <button
-              onClick={() => onSelect(item.id)}
-              aria-current={on ? 'page' : undefined}
-              className={cn(
-                'flex h-8 items-center gap-3 rounded-lg px-2.5 text-left text-base transition-colors [&>svg]:size-[18px] [&>svg]:shrink-0',
-                on ? 'bg-selected text-fg [&>svg]:text-fg' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
-              )}
-            >
-              {item.icon}
-              <span className="flex-1 truncate">{item.label}</span>
-              {item.badge && <span className="text-sm text-fg-3">{item.badge}</span>}
-            </button>
-          </Tip>
+          <div key={item.id} className="flex flex-col gap-0.5">
+            <Tip content={item.label} shortcut={item.shortcut} side="right">
+              <button
+                onClick={() => {
+                  onSelect(item.id)
+                  if (on && kids.length) setToggled((t) => ({ ...t, [item.id]: !open }))
+                  else if (kids.length) setToggled((t) => ({ ...t, [item.id]: true }))
+                }}
+                aria-current={on && !childOn ? 'page' : undefined}
+                aria-expanded={kids.length ? open : undefined}
+                className={cn(
+                  'group/nav flex h-8 shrink-0 items-center gap-3 rounded-lg px-2.5 text-left text-base transition-colors [&>svg]:size-[18px] [&>svg]:shrink-0',
+                  on && !childOn
+                    ? 'bg-selected text-fg [&>svg]:text-accent'
+                    : on
+                      ? 'font-medium text-fg hover:bg-hover [&>svg]:text-accent'
+                      : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
+                )}
+              >
+                {item.icon}
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.badge && <span className="text-sm font-normal text-fg-3">{item.badge}</span>}
+                {kids.length > 0 && (
+                  <span
+                    role="presentation"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setToggled((t) => ({ ...t, [item.id]: !open }))
+                    }}
+                    className="-mr-1 flex size-5 items-center justify-center rounded text-fg-3 hover:bg-hover hover:text-fg"
+                  >
+                    <ChevronRight className={cn('size-3.5 transition-transform duration-150', open && 'rotate-90')} />
+                  </span>
+                )}
+              </button>
+            </Tip>
+            {open && (
+              <ul className="relative ml-[19px] flex flex-col gap-px border-l border-tint/[0.1] py-0.5 pl-2" aria-label={`${item.label} sections`}>
+                {kids.map((child) => {
+                  const active = on && child.id === item.activeChild
+                  return (
+                    <li key={child.id} className="relative">
+                      {active && <span className="absolute -left-[9px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-accent" aria-hidden="true" />}
+                      <button
+                        onClick={() => {
+                          onSelect(item.id)
+                          item.onChild?.(child.id)
+                        }}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors [&>svg]:size-3.5 [&>svg]:shrink-0',
+                          active ? 'bg-selected font-medium text-fg [&>svg]:text-accent' : 'text-fg-2 hover:bg-hover hover:text-fg [&>svg]:text-fg-3'
+                        )}
+                      >
+                        {child.icon}
+                        <span className="min-w-0 flex-1 truncate">{child.label}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
         )
       })}
     </nav>
   )
 }
 
+/** A page's fixed sections from subtabs.ts, as tree children. */
+function useSections() {
+  const get = useSubTabs()
+  return (key: SubTabKey) => ({
+    children: SUB_TABS[key].map((t) => ({ id: t.value, label: t.label })),
+    activeChild: get(key, SUB_TABS[key][0].value),
+    onChild: (id: string) => setSubTab(key, id)
+  })
+}
+
 function PlayNav(p: Props) {
   const { launcher } = p
   const problems = launcher.lines.some((l) => l.stream === 'launcher' && l.text.startsWith('✖'))
   const installed = launcher.versions?.versions.filter((v) => v.installed).length
+  const sections = useSections()
+  const instances = launcher.instances ?? []
   const items: NavItem<View>[] = [
     { id: 'play', label: 'Play', icon: <Gamepad2 />, shortcut: '⌘1' },
     {
@@ -193,11 +298,43 @@ function PlayNav(p: Props) {
         <Loader2 className="size-3.5 animate-spin" aria-label="Installing" />
       ) : launcher.instances?.length ? (
         <span className="tabular-nums">{launcher.instances.length}</span>
-      ) : null
+      ) : null,
+      children: instances.length ? [{ id: '', label: 'All instances' }, ...instances.map((i) => ({ id: i.id, label: i.name }))] : undefined,
+      activeChild: p.libraryInstance ?? '',
+      onChild: (id) => p.onLibraryInstance(id || null)
     },
-    { id: 'discover', label: 'Discover', icon: <Compass />, shortcut: '⌘3' },
-    { id: 'versions', label: 'Versions', icon: <Layers />, shortcut: '⌘4', badge: installed ? <span className="tabular-nums">{installed}</span> : null },
-    { id: 'files', label: 'Files', icon: <FolderOpen />, shortcut: '⌘5' },
+    {
+      id: 'discover',
+      label: 'Discover',
+      icon: <Compass />,
+      shortcut: '⌘3',
+      ...sections('play:discover')
+    },
+    {
+      id: 'versions',
+      label: 'Versions',
+      icon: <Layers />,
+      shortcut: '⌘4',
+      badge: installed ? <span className="tabular-nums">{installed}</span> : null,
+      ...sections('play:versions')
+    },
+    {
+      id: 'files',
+      label: 'Files',
+      icon: <FolderOpen />,
+      shortcut: '⌘5',
+      children: instances.length
+        ? [
+            { id: 'game:default', label: 'Game folder' },
+            ...instances.map((i) => ({
+              id: `game:instance:${i.id}`,
+              label: i.name
+            }))
+          ]
+        : undefined,
+      activeChild: p.filesScope,
+      onChild: p.onFilesScope
+    },
     {
       id: 'console',
       label: 'Console',
@@ -207,9 +344,16 @@ function PlayNav(p: Props) {
         <span className="size-1.5 rounded-full bg-success" aria-label="Game is running" />
       ) : problems ? (
         <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" />
-      ) : null
+      ) : null,
+      ...sections('play:console')
     },
-    { id: 'accounts', label: 'Accounts', icon: <Users />, shortcut: '⌘7', badge: launcher.store.profiles.length ? <span className="tabular-nums">{launcher.store.profiles.length}</span> : null }
+    {
+      id: 'accounts',
+      label: 'Accounts',
+      icon: <Users />,
+      shortcut: '⌘7',
+      badge: launcher.store.profiles.length ? <span className="tabular-nums">{launcher.store.profiles.length}</span> : null
+    }
   ]
   return <NavList label="Play sections" items={items} selected={p.settingsOpen ? null : p.playView} onSelect={p.onPlayView} />
 }
@@ -218,6 +362,7 @@ function PlayNav(p: Props) {
 function ServerNav(p: Props & { server: ServerSummary }) {
   const { server } = p
   const addons = ADDON_NOUN[server.config.kind]
+  const sections = useSections()
   const items: NavItem<Section>[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutGrid />, shortcut: '⌘1' },
     {
@@ -225,7 +370,8 @@ function ServerNav(p: Props & { server: ServerSummary }) {
       label: 'Console',
       icon: <SquareTerminal />,
       shortcut: '⌘2',
-      badge: server.state.problem ? <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" /> : null
+      badge: server.state.problem ? <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" /> : null,
+      ...sections('server:console')
     },
     {
       id: 'players',
@@ -235,11 +381,27 @@ function ServerNav(p: Props & { server: ServerSummary }) {
       badge: server.players.online.length ? <span className="tabular-nums">{server.players.online.length}</span> : null
     },
     { id: 'world', label: 'World', icon: <Globe2 />, shortcut: '⌘4' },
-    ...(addons ? [{ id: 'addons' as const, label: addons.title, icon: server.config.kind === 'paper' ? <Puzzle /> : <Blocks />, shortcut: '⌘5' }] : []),
+    ...(addons
+      ? [
+          {
+            id: 'addons' as const,
+            label: addons.title,
+            icon: server.config.kind === 'paper' ? <Puzzle /> : <Blocks />,
+            shortcut: '⌘5',
+            ...sections('server:addons')
+          }
+        ]
+      : []),
     { id: 'backups', label: 'Backups', icon: <Archive />, shortcut: '⌘6' },
     { id: 'network', label: 'Network', icon: <Network />, shortcut: '⌘7' },
     { id: 'files', label: 'Files', icon: <FolderOpen />, shortcut: '⌘8' },
-    { id: 'settings', label: 'Server settings', icon: <Settings2 />, shortcut: '⌘,' }
+    {
+      id: 'settings',
+      label: 'Server settings',
+      icon: <Settings2 />,
+      shortcut: '⌘,',
+      ...sections('server:settings')
+    }
   ]
   return <NavList label="Server sections" items={items} selected={p.settingsOpen ? null : p.section} onSelect={p.onSection} />
 }
@@ -277,7 +439,10 @@ function CrossLink({ icon, label, card, onClick }: { icon: ReactNode; label: str
   return (
     <Tooltip.Root delayDuration={150}>
       <Tooltip.Trigger asChild>
-        <button onClick={onClick} className="mb-1 flex h-8 w-full items-center gap-2.5 rounded-lg bg-tint/[0.04] px-2.5 text-left text-sm text-fg-2 transition-colors hover:bg-hover hover:text-fg">
+        <button
+          onClick={onClick}
+          className="mb-1 flex h-8 w-full items-center gap-2.5 rounded-lg bg-tint/[0.04] px-2.5 text-left text-sm text-fg-2 transition-colors hover:bg-hover hover:text-fg"
+        >
           <span className="flex size-[18px] shrink-0 items-center justify-center" aria-hidden="true">
             {icon}
           </span>
@@ -377,8 +542,7 @@ function GameCard({ launcher }: { launcher: Launcher }) {
 
 const switcherClass =
   'group flex h-14 w-full items-center gap-3 rounded-xl bg-tint/[0.04] px-2.5 text-left outline-none ring-1 ring-tint/[0.08] backdrop-blur-sm transition-colors hover:bg-tint/[0.06] data-[state=open]:bg-tint/[0.08]'
-const menuClass =
-  'z-50 animate-pop-in rounded-[var(--radius-menu)] bg-menu p-1 shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_16px_40px_var(--drop-strong)]'
+const menuClass = 'z-50 animate-pop-in rounded-[var(--radius-menu)] bg-menu p-1 shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_16px_40px_var(--drop-strong)]'
 const itemClass = 'flex items-center gap-2.5 rounded-md px-2 py-1.5 outline-none data-[highlighted]:bg-tint/[0.08]'
 
 function NewItem({ label, shortcut, onSelect }: { label: string; shortcut: string; onSelect: () => void }) {
@@ -440,7 +604,17 @@ function AccountSwitcher({ launcher, onNew }: { launcher: Launcher; onNew: () =>
 }
 
 /** Multisurf's server switcher. */
-function ServerSwitcher({ servers, current, onSelect, onNew }: { servers: ServerSummary[]; current: ServerSummary | null; onSelect: (id: string) => void; onNew: () => void }) {
+function ServerSwitcher({
+  servers,
+  current,
+  onSelect,
+  onNew
+}: {
+  servers: ServerSummary[]
+  current: ServerSummary | null
+  onSelect: (id: string) => void
+  onNew: () => void
+}) {
   const [menuOpen, setMenuOpen] = useState(false)
   const active = current && current.state.status !== 'stopped'
   return (

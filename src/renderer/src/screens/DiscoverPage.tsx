@@ -9,7 +9,7 @@ import { ModrinthLogo } from '@/components/icons'
 import { Empty, Page } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Segmented } from '@/components/ui/segmented'
+import { useSubTab } from '@/lib/subtabs'
 import { Select } from '@/components/ui/select'
 
 const KIND: Record<Exclude<ProjectType, 'modpack'>, ContentKind> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }
@@ -18,16 +18,16 @@ const NOUN: Record<ProjectType, string> = { modpack: 'modpacks', mod: 'mods', re
 interface Props {
   launcher: Launcher
   actions: ReactNode
-  type: ProjectType
   /** Where mods and packs go: an instance id or "default". */
   target: string | null
-  onChange: (next: { type: ProjectType; target: string | null }) => void
+  onChange: (target: string | null) => void
   onOpenInstance: (id: string) => void
 }
 
 /** Modpacks, mods, resource packs and shaders from Modrinth, installed in one click. */
-export function DiscoverPage({ launcher, actions, type, target, onChange, onOpenInstance }: Props) {
+export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstance }: Props) {
   const { instances } = launcher
+  const [type] = useSubTab<ProjectType>('play:discover')
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
   const [result, setResult] = useState<SearchResult | null>(null)
@@ -106,21 +106,10 @@ export function DiscoverPage({ launcher, actions, type, target, onChange, onOpen
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
             <Input ref={search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${NOUN[type]}  ⌘F`} aria-label={`Search ${NOUN[type]}`} className="pl-8" />
           </div>
-          <Segmented
-            label="What to find"
-            value={type}
-            onValueChange={(t) => onChange({ type: t, target })}
-            options={[
-              { value: 'modpack', label: 'Modpacks' },
-              { value: 'mod', label: 'Mods' },
-              { value: 'resourcepack', label: 'Resource packs' },
-              { value: 'shader', label: 'Shaders' }
-            ]}
-          />
           {type !== 'modpack' && targets.length > 0 && (
             <label className="ml-auto flex items-center gap-2 text-sm text-fg-3">
               Add to
-              <Select aria-label="Add to" options={targets} value={chosen ?? ''} onValueChange={(v) => onChange({ type, target: v })} className="w-[260px]" />
+              <Select aria-label="Add to" options={targets} value={chosen ?? ''} onValueChange={(v) => onChange(v)} className="w-[260px]" />
             </label>
           )}
           <span className="flex items-center gap-1.5 text-sm text-fg-3 [&_img]:size-3.5">

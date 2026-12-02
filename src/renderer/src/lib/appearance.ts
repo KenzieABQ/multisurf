@@ -94,7 +94,8 @@ function apply(): void {
   root.style.setProperty('--font-sans', FONTS[current.font] ?? FONTS.inter)
   root.style.setProperty('--font-mono', MONO[current.consoleFont] ?? MONO.jetbrains)
   root.style.setProperty('--titlebar-h', `${52 / zoom}px`)
-  root.style.setProperty('--traffic-w', `${80 / zoom}px`)
+  // The buttons end about 74pt in; leave a clear gap before the sidebar button.
+  root.style.setProperty('--traffic-w', `${100 / zoom}px`)
   void window.api.applyAppearance?.({ theme: current.theme, zoom: current.zoom }).catch(() => {})
   listeners.forEach((l) => l())
 }

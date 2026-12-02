@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { useData } from '@/lib/hooks'
+import { useSubTab } from '@/lib/subtabs'
 import { GROUPS, KNOWN_KEYS, type Field } from '@/lib/settings-schema'
 import { isActive, KIND_LABEL, KIND_TECH } from '@/lib/status'
 import { cn, errorMessage, formatMemory } from '@/lib/utils'
@@ -26,28 +27,11 @@ type Tab = 'server' | 'rules' | 'startup' | 'software'
 
 export function SettingsPage({ server, controls }: { server: ServerSummary; controls: ReactNode }) {
   const id = server.config.id
-  // Other pages can open a specific tab, such as Overview's "Update…".
-  const [tab, setTab] = useState<Tab>(() => {
-    const wanted = sessionStorage.getItem('settings-tab') as Tab | null
-    sessionStorage.removeItem('settings-tab')
-    return wanted ?? 'server'
-  })
+  // The sidebar and other pages (Overview's "Update…") pick the section.
+  const [tab] = useSubTab<Tab>('server:settings')
   const { data } = useData(id, 'settings', () => window.api.getSettings(id), [server.state.live])
   return (
     <Page title="Settings" actions={controls}>
-      <div className="sticky top-0 z-20 -mx-8 mb-1 flex items-center gap-3 bg-canvas px-8 pb-3 pt-2">
-        <Segmented
-          label="Settings section"
-          value={tab}
-          onValueChange={setTab}
-          options={[
-            { value: 'server', label: 'Server' },
-            { value: 'rules', label: 'Game rules' },
-            { value: 'startup', label: 'Startup' },
-            { value: 'software', label: 'Manage' }
-          ]}
-        />
-      </div>
       {tab === 'rules' ? (
         <GameRulesPanel server={server} />
       ) : tab === 'software' ? (

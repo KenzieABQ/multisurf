@@ -4,7 +4,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { Toaster } from 'sonner'
 import type { Section, ServerSummary } from '@shared/types'
-import type { ProjectType } from '@/lib/api'
+import { setSubTab, subTabSnapshot, useSubTabs } from '@/lib/subtabs'
+import { useNavHistory } from '@/lib/history'
 import { ChromeContext } from '@/components/chrome'
 import { LaunchControls, gameStatus } from '@/components/LaunchControls'
 import { confirmed, OverlayHosts } from '@/components/overlays'
@@ -40,9 +41,32 @@ import { SettingsPage } from '@/screens/servers/SettingsPage'
 import { WorldPage } from '@/screens/servers/WorldPage'
 import { VersionsPage } from '@/screens/VersionsPage'
 
-const KEYS = { mode: 'mode', collapsed: 'sidebar-collapsed', server: 'selected-server' }
-const PLAY_KEYS: Record<string, View> = { '1': 'play', '2': 'library', '3': 'discover', '4': 'versions', '5': 'files', '6': 'console', '7': 'accounts' }
-const SERVER_KEYS: Record<string, Section> = { '1': 'overview', '2': 'console', '3': 'players', '4': 'world', '5': 'addons', '6': 'backups', '7': 'network', '8': 'files' }
+const KEYS = {
+  mode: 'mode',
+  collapsed: 'sidebar-collapsed',
+  server: 'selected-server',
+  width: 'sidebar-width'
+}
+const WIDTH = { min: 272, max: 440, initial: 288 }
+const PLAY_KEYS: Record<string, View> = {
+  '1': 'play',
+  '2': 'library',
+  '3': 'discover',
+  '4': 'versions',
+  '5': 'files',
+  '6': 'console',
+  '7': 'accounts'
+}
+const SERVER_KEYS: Record<string, Section> = {
+  '1': 'overview',
+  '2': 'console',
+  '3': 'players',
+  '4': 'world',
+  '5': 'addons',
+  '6': 'backups',
+  '7': 'network',
+  '8': 'files'
+}
 
 export default function App() {
   const launcher = useLauncher()
@@ -90,8 +114,35 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   const settingsOpen = useAppSettingsOpen()
   /** The instance the Library shows (null: the list), and Discover's target. */
   const [libraryInstance, setLibraryInstance] = useState<string | null>(null)
-  const [discover, setDiscover] = useState<{ type: ProjectType; target: string | null }>({ type: 'modpack', target: null })
+  const [discoverTarget, setDiscoverTarget] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(KEYS.collapsed) === '1')
+  const [width, setWidth] = useState(() => clampWidth(Number(localStorage.getItem(KEYS.width)) || WIDTH.initial))
+  const [resizing, setResizing] = useState(false)
+
+  // Full screen has no traffic lights; styles.css drops the room kept for them.
+  useEffect(() => window.api.onFullScreenChange?.((fs) => document.documentElement.toggleAttribute('data-fullscreen', fs)), [])
+
+  // Back and forward (⌘[ and ⌘]) through pages, sections and servers.
+  useSubTabs()
+  const place = {
+    mode,
+    playView,
+    section,
+    serverId,
+    libraryInstance,
+    filesScope,
+    sub: subTabSnapshot()
+  }
+  const history = useNavHistory(place, (to) => {
+    for (const [k, v] of Object.entries(to.sub)) setSubTab(k, v)
+    setPlayView(to.playView)
+    setSection(to.section)
+    if (to.serverId) setServerId(to.serverId)
+    setLibraryInstance(to.libraryInstance)
+    setFilesScope(to.filesScope)
+    setCreating(null)
+    onMode(to.mode)
+  })
 
   // Keep a valid server selected as servers load or get deleted.
   useEffect(() => {
@@ -176,8 +227,8 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   }, [])
 
   // Keyboard shortcuts: each side keeps the ones its original app had.
-  const latest = useRef({ launcher, mode, current, creating })
-  latest.current = { launcher, mode, current, creating }
+  const latest = useRef({ launcher, mode, current, creating, history })
+  latest.current = { launcher, mode, current, creating, history }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { launcher: l, mode: m, current: server } = latest.current
@@ -187,6 +238,14 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
       if (e.metaKey && e.altKey && (digit === '1' || digit === '2')) return void (e.preventDefault(), onMode(digit === '1' ? 'play' : 'servers'))
       if (!e.metaKey || e.ctrlKey || e.altKey) return
       const stop = () => e.preventDefault()
+      if (key === '[' || key === 'arrowleft') {
+        if (key === 'arrowleft' && isTyping(e)) return
+        return void (stop(), latest.current.history.back())
+      }
+      if (key === ']' || key === 'arrowright') {
+        if (key === 'arrowright' && isTyping(e)) return
+        return void (stop(), latest.current.history.forward())
+      }
       if (key === 'f') return void (stop(), window.dispatchEvent(new Event('multisurf:find')))
       if (key === 'n') return void (stop(), m === 'play' ? newAccount() : newServer())
       if (key === ',' && (m === 'play' || e.shiftKey)) return void (stop(), openAppSettings())
@@ -213,8 +272,17 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
         void window.api.stopServer(id).catch(() => {})
       }
     }
+    // The mouse's own back and forward buttons.
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3) latest.current.history.back()
+      else if (e.button === 4) latest.current.history.forward()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('mouseup', onMouse)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mouseup', onMouse)
+    }
   }, [toggleSidebar, onMode, newAccount, newServer, goPlay, goSection])
 
   const onCreated = (server: ServerSummary) => {
@@ -250,7 +318,8 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
             goPlay('files')
           }}
           onDiscover={(type, target) => {
-            setDiscover({ type, target })
+            setSubTab('play:discover', type)
+            setDiscoverTarget(target)
             goPlay('discover')
           }}
         />
@@ -258,9 +327,8 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
         <DiscoverPage
           launcher={launcher}
           actions={gameControls}
-          type={discover.type}
-          target={discover.target}
-          onChange={setDiscover}
+          target={discoverTarget}
+          onChange={setDiscoverTarget}
           onOpenInstance={(id) => {
             setLibraryInstance(id)
             goPlay('library')
@@ -303,30 +371,51 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
           sidebarCollapsed: collapsed,
           toggleSidebar,
           crumb,
-          onCrumb: () => (mode === 'servers' ? goSection('overview') : goPlay('play'))
+          onCrumb: () => (mode === 'servers' ? goSection('overview') : goPlay('play')),
+          ...history
         }}
       >
         <div className="flex h-full">
-          <div className={cn('h-full shrink-0 overflow-hidden transition-[width] duration-200 ease-out', collapsed ? 'w-0' : 'w-[264px]')}>
-            <Sidebar
-              mode={mode}
-              onMode={(m) => {
-                          onMode(m)
-              }}
-              launcher={launcher}
-              playView={playView}
-              onPlayView={goPlay}
-              servers={servers}
-              currentServer={current}
-              section={visibleSection}
-              onSection={goSection}
-              onSelectServer={openServer}
-              creatingServer={!!creating || (loaded && servers.length === 0)}
-              onNewServer={() => newServer()}
-              onNewAccount={newAccount}
-              settingsOpen={settingsOpen}
-              onSettings={() => openAppSettings()}
-            />
+          <div
+            className={cn('relative h-full shrink-0 overflow-hidden', !resizing && 'transition-[width] duration-200 ease-out')}
+            style={{ width: collapsed ? 0 : width }}
+          >
+            {/* Fixed width inside, so hiding the sidebar slides it away instead of squeezing it. */}
+            <div className="h-full" style={{ width }}>
+              <Sidebar
+                mode={mode}
+                onMode={onMode}
+                launcher={launcher}
+                playView={playView}
+                onPlayView={goPlay}
+                servers={servers}
+                currentServer={current}
+                section={visibleSection}
+                onSection={goSection}
+                onSelectServer={openServer}
+                creatingServer={!!creating || (loaded && servers.length === 0)}
+                onNewServer={() => newServer()}
+                onNewAccount={newAccount}
+                settingsOpen={settingsOpen}
+                onSettings={() => openAppSettings()}
+                libraryInstance={libraryInstance}
+                onLibraryInstance={setLibraryInstance}
+                filesScope={filesScope}
+                onFilesScope={setFilesScope}
+              />
+            </div>
+            {!collapsed && (
+              <ResizeHandle
+                width={width}
+                onResize={(w) => setWidth(clampWidth(w))}
+                onDone={(w) => localStorage.setItem(KEYS.width, String(clampWidth(w)))}
+                onResizing={setResizing}
+                onReset={() => {
+                  setWidth(WIDTH.initial)
+                  localStorage.removeItem(KEYS.width)
+                }}
+              />
+            )}
           </div>
           <main className="relative flex min-w-0 flex-1 flex-col">{page}</main>
         </div>
@@ -346,6 +435,75 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
         }}
       />
     </TooltipProvider>
+  )
+}
+
+function clampWidth(w: number): number {
+  return Math.round(Math.min(WIDTH.max, Math.max(WIDTH.min, w)))
+}
+
+function isTyping(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement | null
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
+}
+
+/** The sidebar's right edge: drag to resize, double-click to reset. */
+function ResizeHandle({
+  width,
+  onResize,
+  onDone,
+  onResizing,
+  onReset
+}: {
+  width: number
+  onResize: (w: number) => void
+  onDone: (w: number) => void
+  onResizing: (on: boolean) => void
+  onReset: () => void
+}) {
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize sidebar"
+      aria-valuenow={width}
+      aria-valuemin={WIDTH.min}
+      aria-valuemax={WIDTH.max}
+      tabIndex={-1}
+      onDoubleClick={onReset}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        const el = e.currentTarget
+        el.setPointerCapture(e.pointerId)
+        const startX = e.clientX
+        const startW = width
+        let last = startW
+        onResizing(true)
+        document.documentElement.style.cursor = 'col-resize'
+        const move = (ev: PointerEvent) => {
+          last = startW + ev.clientX - startX
+          onResize(last)
+        }
+        const up = () => {
+          el.removeEventListener('pointermove', move)
+          el.removeEventListener('pointerup', up)
+          el.removeEventListener('pointercancel', up)
+          document.documentElement.style.cursor = ''
+          onResizing(false)
+          onDone(last)
+        }
+        el.addEventListener('pointermove', move)
+        el.addEventListener('pointerup', up)
+        el.addEventListener('pointercancel', up)
+      }}
+      className="group absolute inset-y-0 right-0 z-30 w-[7px] translate-x-[3px] cursor-col-resize"
+    >
+      <span
+        className="absolute inset-y-0 left-[3px] w-px bg-accent opacity-0 transition-opacity group-hover:opacity-60 group-active:opacity-100"
+        aria-hidden="true"
+      />
+    </div>
   )
 }
 

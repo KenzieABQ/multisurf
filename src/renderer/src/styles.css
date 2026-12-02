@@ -59,7 +59,7 @@
 :root {
   /* Overwritten from the interface size so the title bar lines up with the traffic lights. */
   --titlebar-h: 52px;
-  --traffic-w: 80px;
+  --traffic-w: 100px;
   --tint-rgb: 255 255 255;
   --btn-top: rgb(255 255 255 / 0.1);
   --btn-bottom: rgb(255 255 255 / 0.055);
@@ -262,7 +262,11 @@
     outline-offset: 1px;
   }
   ::selection {
-    background: rgb(100 210 255 / 0.35);
+    background: color-mix(in srgb, var(--color-accent) 38%, transparent);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-accent);
   }
 }
 
@@ -301,4 +305,22 @@
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* The accent colour reaches past buttons: selected rows, segments, checkboxes, text selection. */
+:root {
+  accent-color: var(--color-accent);
+  --color-selected: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --color-hover: color-mix(in srgb, var(--color-accent) 7%, rgb(255 255 255 / 0.04));
+  --seg-on: color-mix(in srgb, var(--color-accent) 30%, rgb(255 255 255 / 0.1));
+}
+:root[data-theme='light'] {
+  --color-selected: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --color-hover: color-mix(in srgb, var(--color-accent) 5%, rgb(0 0 0 / 0.035));
+  --seg-on: color-mix(in srgb, var(--color-accent) 12%, #ffffff);
+}
+
+/* Full screen has no traffic lights, so no room is kept for them. */
+:root[data-fullscreen] {
+  --traffic-w: 12px !important;
 }

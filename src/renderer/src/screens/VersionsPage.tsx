@@ -8,7 +8,7 @@ import { Empty, Page } from '@/components/layout'
 import { gameStatus } from '@/components/LaunchControls'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Segmented } from '@/components/ui/segmented'
+import { useSubTab } from '@/lib/subtabs'
 import { cn, formatDate } from '@/lib/utils'
 
 type Filter = 'release' | 'snapshot' | 'old' | 'installed'
@@ -39,7 +39,7 @@ export function VersionsPage({
   onHostServer: (versionId: string) => void
 }) {
   const { versions, versionsLoading, selectedVersion } = launcher
-  const [filter, setFilter] = useState<Filter>('release')
+  const [filter] = useSubTab<Filter>('play:versions')
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query.trim().toLowerCase())
   const search = useRef<HTMLInputElement>(null)
@@ -63,17 +63,6 @@ export function VersionsPage({
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
             <Input ref={search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search  ⌘F" aria-label="Search versions" className="pl-8" />
           </div>
-          <Segmented
-            label="Which versions"
-            value={filter}
-            onValueChange={setFilter}
-            options={[
-              { value: 'release', label: 'Releases' },
-              { value: 'snapshot', label: 'Snapshots' },
-              { value: 'old', label: 'Beta and Alpha' },
-              { value: 'installed', label: 'Installed' }
-            ]}
-          />
           <span className="ml-auto text-sm tabular-nums text-fg-3">
             {versions?.offline ? 'Offline · ' : ''}
             {list.length.toLocaleString()} versions

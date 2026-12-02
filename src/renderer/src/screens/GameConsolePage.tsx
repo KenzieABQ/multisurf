@@ -7,7 +7,7 @@ import { useFind } from '@/components/chrome'
 import { Page } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Segmented } from '@/components/ui/segmented'
+import { useSubTab } from '@/lib/subtabs'
 
 const RENDER_LIMIT = 3000
 
@@ -15,7 +15,7 @@ const RENDER_LIMIT = 3000
 export function GameConsolePage({ launcher, actions }: { launcher: Launcher; actions: ReactNode }) {
   const { lines } = launcher
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<'all' | 'game' | 'problems'>('all')
+  const [filter] = useSubTab<'all' | 'game' | 'problems'>('play:console')
   const [atBottom, setAtBottom] = useState(true)
   const scroller = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
@@ -57,16 +57,6 @@ export function GameConsolePage({ launcher, actions }: { launcher: Launcher; act
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
             <Input ref={search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search  ⌘F" aria-label="Search messages" className="pl-8" />
           </div>
-          <Segmented
-            label="Which messages"
-            value={filter}
-            onValueChange={setFilter}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'game', label: 'Game only' },
-              { value: 'problems', label: 'Warnings and errors' }
-            ]}
-          />
           <span className="ml-auto text-sm tabular-nums text-fg-3">
             {visible.length === lines.length ? `${lines.length.toLocaleString()} messages` : `${visible.length.toLocaleString()} of ${lines.length.toLocaleString()}`}
           </span>

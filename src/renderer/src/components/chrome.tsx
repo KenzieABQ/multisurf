@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, type ReactNode, type RefObject } from 'react'
-import { PanelLeft } from 'lucide-react'
+import { ChevronLeft, ChevronRight, PanelLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
 
@@ -12,15 +12,23 @@ interface ChromeState {
   /** Shown before the page title, like "26.3 / Console". */
   crumb?: string
   onCrumb?: () => void
+  /** Back and forward through the pages visited, like a browser. */
+  back?: () => void
+  forward?: () => void
+  canBack?: boolean
+  canForward?: boolean
 }
 
-export const ChromeContext = createContext<ChromeState>({ sidebarCollapsed: false, toggleSidebar: () => {} })
+export const ChromeContext = createContext<ChromeState>({
+  sidebarCollapsed: false,
+  toggleSidebar: () => {}
+})
 export const useChrome = () => useContext(ChromeContext)
 
 /** The app's name: "Multi" bold, "surf" in grey. */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span data-tauri-drag-region className={cn('select-none text-[15px] tracking-[-0.01em]', className)} aria-label="Multisurf">
+    <span data-tauri-drag-region className={cn('select-none text-[19px] leading-none tracking-[-0.02em]', className)} aria-label="Multisurf">
       <span data-tauri-drag-region className="font-bold text-fg">
         Multi
       </span>
@@ -38,7 +46,12 @@ export function AppIcon({ size = 80 }: { size?: number }) {
     <span
       aria-hidden="true"
       className="block overflow-hidden shadow-[0_0_0_0.5px_rgb(255_255_255/0.14),0_8px_24px_var(--drop-strong)]"
-      style={{ width: size, height: size, borderRadius: size * 0.225, background: 'radial-gradient(120% 90% at 50% 0%, #121214 0%, #000 60%)' }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.225,
+        background: 'radial-gradient(120% 90% at 50% 0%, #121214 0%, #000 60%)'
+      }}
     >
       <svg viewBox="0 0 824 824" width={size} height={size}>
         <defs>
@@ -73,6 +86,30 @@ export function SidebarToggle() {
   )
 }
 
+/** Back and forward, beside the wordmark. */
+export function HistoryButtons({ className }: { className?: string }) {
+  const { back, forward, canBack, canForward } = useChrome()
+  return (
+    <span className={cn('flex shrink-0 items-center', className)}>
+      <Button variant="ghost" size="icon-sm" onClick={back} disabled={!canBack} tip="Back" shortcut="⌘[" aria-label="Back" className="disabled:opacity-35">
+        <ChevronLeft />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={forward}
+        disabled={!canForward}
+        tip="Forward"
+        shortcut="⌘]"
+        aria-label="Forward"
+        className="disabled:opacity-35"
+      >
+        <ChevronRight />
+      </Button>
+    </span>
+  )
+}
+
 /** The title bar above each page. With the sidebar hidden it makes room for the traffic lights. */
 export function TitleBar({ title, actions, bordered }: { title: ReactNode; actions?: ReactNode; bordered?: boolean }) {
   const { sidebarCollapsed, crumb, onCrumb } = useChrome()
@@ -81,12 +118,13 @@ export function TitleBar({ title, actions, bordered }: { title: ReactNode; actio
       data-tauri-drag-region
       className={cn(
         'flex h-[var(--titlebar-h)] shrink-0 items-center gap-2 border-b pr-5 transition-colors duration-150',
-        sidebarCollapsed ? 'pl-[calc(var(--traffic-w)+4px)]' : 'pl-6',
+        sidebarCollapsed ? 'pl-[var(--traffic-w)]' : 'pl-6',
         bordered ? 'border-separator' : 'border-transparent'
       )}
     >
       {sidebarCollapsed && <SidebarToggle />}
-      {sidebarCollapsed && <Wordmark className="mr-2" />}
+      {sidebarCollapsed && <Wordmark className="ml-1" />}
+      {sidebarCollapsed && <HistoryButtons className="mr-2" />}
       <nav data-tauri-drag-region aria-label="Location" className="flex min-w-0 items-center gap-2 text-lg">
         {crumb && (
           <>

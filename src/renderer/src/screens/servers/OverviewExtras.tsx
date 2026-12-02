@@ -8,6 +8,7 @@ import { Panel } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { useData, useLog, useSystemInfo } from '@/lib/hooks'
 import { ADDON_NOUN, KIND_TECH, joinAddress } from '@/lib/status'
+import { setSubTab } from '@/lib/subtabs'
 import { cn, errorMessage, formatAgo, formatBytes, formatMemory } from '@/lib/utils'
 
 const DAY = 86_400_000
@@ -46,7 +47,7 @@ type Facts = ReturnType<typeof useOverviewFacts>
 
 /** Opens Settings on a given tab. */
 function openSettings(tab: 'server' | 'rules' | 'startup' | 'software', onNavigate: (s: SectionId) => void) {
-  sessionStorage.setItem('settings-tab', tab)
+  setSubTab('server:settings', tab)
   onNavigate('settings')
 }
 

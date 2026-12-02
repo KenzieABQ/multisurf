@@ -1,9 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Blocks, FolderOpen, Plus, Puzzle, X } from 'lucide-react'
 import { ModrinthBrowser } from './ModrinthBrowser'
-import { ModrinthLogo } from '@/components/icons'
 import { contextMenu, confirmed } from '@/components/overlays'
-import { Segmented } from '@/components/ui/segmented'
 import { toast } from 'sonner'
 import type { AddonInfo, ServerSummary } from '@shared/types'
 import { DropOverlay, Empty, Page, Section } from '@/components/layout'
@@ -11,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useAction, useData, useFileDrop } from '@/lib/hooks'
 import { ADDON_NOUN, isActive } from '@/lib/status'
+import { useSubTab } from '@/lib/subtabs'
 import { errorMessage, formatBytes } from '@/lib/utils'
 
 export function AddonsPage({ server, controls }: { server: ServerSummary; controls: ReactNode }) {
@@ -20,7 +19,7 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
   const { run } = useAction()
   const Icon = server.config.kind === 'paper' ? Puzzle : Blocks
   const running = isActive(server.state.status)
-  const [tab, setTab] = useState<'installed' | 'browse'>('installed')
+  const [tab, setTab] = useSubTab<'installed' | 'browse'>('server:addons')
 
   const add = (paths?: string[]) =>
     run('add', async () => {
@@ -72,17 +71,6 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
         </>
       }
     >
-      <div className="sticky top-0 z-20 -mx-8 bg-canvas px-8 pb-3 pt-2">
-        <Segmented
-          label="Show"
-          value={tab}
-          onValueChange={setTab}
-          options={[
-            { value: 'installed', label: addons ? `Installed (${addons.length})` : 'Installed' },
-            { value: 'browse', label: 'Browse Modrinth', icon: <ModrinthLogo size={14} /> }
-          ]}
-        />
-      </div>
       {tab === 'browse' ? (
         <ModrinthBrowser server={server} noun={noun} />
       ) : (
@@ -90,7 +78,7 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
         <DropOverlay show={drop.over} label={`Drop to add ${noun.many}`} />
         {addons && addons.length === 0 ? (
           <Empty icon={<Icon />} title={`No ${noun.many} yet`} className="pt-16">
-            Browse Modrinth above, drop .jar files here, or choose Add {noun.many}. {links}
+            Browse Modrinth, drop .jar files here, or choose Add {noun.many}. {links}
             <div className="mt-4">
               <Button variant="primary" onClick={() => setTab('browse')}>
                 Browse {noun.many}
