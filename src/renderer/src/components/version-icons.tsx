@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Instance, VersionKind } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { PlayerAvatar } from './icons'
 
 // Drawn blocks, the same isometric 4×4 cubes Multisurf uses as server stand-ins.
 // Each version type gets its own block: grass for releases, a crafting-table
@@ -187,16 +188,10 @@ export function InstanceAvatar({ instance, size = 32, status }: { instance: Pick
  * An offline account's initial on a colour from its name. Unlike PlayerAvatar
  * (icons.tsx), it never fetches a skin: an offline name may belong to someone else.
  */
+/**
+ * An account's face: the skin of the Minecraft player with that name, when there is
+ * one, or its initial.
+ */
 export function AccountAvatar({ name, size = 24 }: { name: string; size?: number }) {
-  let hash = 0
-  for (const ch of name.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) % 360
-  return (
-    <span
-      className="inline-flex shrink-0 items-center justify-center rounded-[5px] font-semibold uppercase"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.46), background: `hsl(${hash} 28% 20%)`, color: `hsl(${hash} 60% 78%)` }}
-      aria-hidden="true"
-    >
-      {name[0]}
-    </span>
-  )
+  return <PlayerAvatar name={name} size={size} />
 }

@@ -1,6 +1,8 @@
 import { Loader2, Play, RotateCw, Square, X } from 'lucide-react'
 import type { ServerSummary } from '@shared/types'
+import { confirmed } from '@/components/overlays'
 import { Button } from '@/components/ui/button'
+import { getPrefs } from '@/lib/prefs'
 import { useAction } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 
@@ -9,7 +11,19 @@ export function ServerControls({ server }: { server: ServerSummary }) {
   const { config, state } = server
   const { busy, run } = useAction()
   const start = () => run('start', () => window.api.startServer(config.id))
-  const stop = () => run('stop', () => window.api.stopServer(config.id))
+  const stop = async () => {
+    const online = server.players.online.length
+    if (online && state.status === 'running' && getPrefs().confirmStopWithPlayers) {
+      const ok = await confirmed({
+        title: `Stop ${config.name}?`,
+        detail: `${online === 1 ? `${server.players.online[0]} is` : `${online} players are`} playing. The world is saved before it stops.`,
+        confirmLabel: 'Stop',
+        destructive: true
+      })
+      if (!ok) return
+    }
+    run('stop', () => window.api.stopServer(config.id))
+  }
   const restart = () => run('restart', () => window.api.restartServer(config.id))
 
   if (state.task) {
@@ -122,7 +136,7 @@ export function PowerControls({ server }: { server: ServerSummary }) {
       <Button
         className="h-9 px-4"
         disabled={!canStop || (working && status !== 'starting')}
-        onClick={() => run('stop', () => window.api.stopServer(config.id))}
+        onClick={() => void stop()}
         tip={status === 'starting' ? 'Stop loading' : 'Save the world and stop'}
         shortcut="⌘."
       >

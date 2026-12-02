@@ -92,12 +92,8 @@ pub async fn load_manifest(
     }
 
     let fetched = async {
-        let bytes = client
-            .get(VERSION_MANIFEST_URL)
-            .timeout(Duration::from_secs(10))
-            .send()
+        let bytes = crate::mirrors::send(VERSION_MANIFEST_URL, |u| client.get(u).timeout(Duration::from_secs(10)))
             .await?
-            .error_for_status()?
             .bytes()
             .await?;
         let manifest: VersionManifest = serde_json::from_slice(&bytes)?;

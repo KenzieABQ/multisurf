@@ -30,6 +30,8 @@ import { AddonsPage } from '@/screens/servers/AddonsPage'
 import { BackupsPage } from '@/screens/servers/BackupsPage'
 import { ConsolePage } from '@/screens/servers/ConsolePage'
 import { FilesPage } from '@/screens/servers/FilesPage'
+import { getPrefs, useGameWindowPrefs } from '@/lib/game-window'
+import { GameFilesPage } from '@/screens/GameFilesPage'
 import { NetworkPage } from '@/screens/servers/NetworkPage'
 import { NewServerWizard } from '@/screens/servers/NewServerWizard'
 import { OverviewPage } from '@/screens/servers/OverviewPage'
@@ -39,13 +41,17 @@ import { WorldPage } from '@/screens/servers/WorldPage'
 import { VersionsPage } from '@/screens/VersionsPage'
 
 const KEYS = { mode: 'mode', collapsed: 'sidebar-collapsed', server: 'selected-server' }
-const PLAY_KEYS: Record<string, View> = { '1': 'play', '2': 'library', '3': 'discover', '4': 'versions', '5': 'console', '6': 'accounts' }
+const PLAY_KEYS: Record<string, View> = { '1': 'play', '2': 'library', '3': 'discover', '4': 'versions', '5': 'files', '6': 'console', '7': 'accounts' }
 const SERVER_KEYS: Record<string, Section> = { '1': 'overview', '2': 'console', '3': 'players', '4': 'world', '5': 'addons', '6': 'backups', '7': 'network', '8': 'files' }
 
 export default function App() {
   const launcher = useLauncher()
   const engine = useEngineStatus()
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(KEYS.mode) === 'servers' ? 'servers' : 'play'))
+  const [mode, setMode] = useState<Mode>(() => {
+    const start = getPrefs().startIn
+    if (start !== 'last') return start
+    return localStorage.getItem(KEYS.mode) === 'servers' ? 'servers' : 'play'
+  })
   const [visitedServers, setVisitedServers] = useState(mode === 'servers')
   // The engine starts only when servers are wanted: the Servers side was opened, or some exist.
   const serversActive = visitedServers || !!engine?.hasServers || !!engine?.running
@@ -73,6 +79,11 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   const appearance = useAppearance()
   const { servers, loaded, upsert } = useServersContext()
   const [playView, setPlayView] = useState<View>('play')
+  const [filesScope, setFilesScope] = useState('game:default')
+  useGameWindowPrefs(launcher, () => {
+    onMode('play')
+    setPlayView('console')
+  })
   const [section, setSection] = useState<Section>('overview')
   const [serverId, setServerId] = useState<string | null>(() => localStorage.getItem(KEYS.server))
   const [creating, setCreating] = useState<Creating | null>(null)
@@ -234,6 +245,10 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
           actions={gameControls}
           instanceId={libraryInstance}
           onOpen={setLibraryInstance}
+          onFiles={(scope) => {
+            setFilesScope(scope)
+            goPlay('files')
+          }}
           onDiscover={(type, target) => {
             setDiscover({ type, target })
             goPlay('discover')
@@ -253,6 +268,8 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
         />
       ) : playView === 'versions' ? (
         <VersionsPage launcher={launcher} actions={gameControls} onNavigate={goPlay} onHostServer={(v) => newServer(v)} />
+      ) : playView === 'files' ? (
+        <GameFilesPage launcher={launcher} actions={gameControls} scope={filesScope} onScope={setFilesScope} />
       ) : playView === 'console' ? (
         <GameConsolePage launcher={launcher} actions={gameControls} />
       ) : (

@@ -25,6 +25,8 @@ export interface Settings {
   patchLwjglArm64: boolean;
   windowWidth: number | null;
   windowHeight: number | null;
+  /** Start the game in fullscreen. */
+  fullscreen: boolean;
 }
 
 export interface Profile {

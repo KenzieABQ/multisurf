@@ -80,8 +80,8 @@ export function TitleBar({ title, actions, bordered }: { title: ReactNode; actio
     <header
       data-tauri-drag-region
       className={cn(
-        'flex h-[52px] shrink-0 items-center gap-2 border-b pr-5 transition-colors duration-150',
-        sidebarCollapsed ? 'pl-[84px]' : 'pl-6',
+        'flex h-[var(--titlebar-h)] shrink-0 items-center gap-2 border-b pr-5 transition-colors duration-150',
+        sidebarCollapsed ? 'pl-[calc(var(--traffic-w)+4px)]' : 'pl-6',
         bordered ? 'border-separator' : 'border-transparent'
       )}
     >

@@ -1,11 +1,5 @@
 import type { ServerKind, VersionOption } from '@shared/types'
-import { fetchJson, USER_AGENT } from './http'
-
-async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(20_000) })
-  if (!res.ok) throw new Error(`Request to ${new URL(url).host} failed (${res.status})`)
-  return res.text()
-}
+import { fetchJson, fetchText } from './http'
 
 // Each download source lives here, so an API change touches one file.
 
@@ -53,7 +47,14 @@ async function forgePromos(): Promise<Record<string, string>> {
 }
 
 async function neoVersions(): Promise<string[]> {
-  return (await cached('neoforge', () => fetchJson<{ versions: string[] }>(NEO_VERSIONS))).versions.filter((v) => /^[\d.]+$/.test(v))
+  const list = await cached('neoforge', () =>
+    fetchJson<{ versions: string[] }>(NEO_VERSIONS).catch(async () => {
+      // NeoForge's own version API has no mirror; its Maven listing does.
+      const xml = await fetchText(`${NEO_MAVEN}/maven-metadata.xml`)
+      return { versions: [...xml.matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]) }
+    })
+  )
+  return list.versions.filter((v) => /^[\d.]+$/.test(v))
 }
 
 interface FabricGame {

@@ -378,6 +378,15 @@ pub fn serve_asset(app: AppHandle, request: tauri::http::Request<Vec<u8>>, respo
             };
             return responder.respond(response);
         }
+        // Skins too: the Play side shows them without the engine running.
+        if kind == "skin" {
+            let http = app.state::<crate::commands::AppState>().http.clone();
+            let response = match crate::skins::skin(&http, &name).await {
+                Ok(Some(data)) => image(data, "image/png"),
+                _ => not_found(),
+            };
+            return responder.respond(response);
+        }
         let result = app.state::<EngineHost>().call(&app, "asset:get", vec![json!(kind), json!(name)]).await;
         let response = match result {
             Ok(Value::Object(o)) => {

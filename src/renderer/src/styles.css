@@ -57,6 +57,9 @@
 }
 
 :root {
+  /* Overwritten from the interface size so the title bar lines up with the traffic lights. */
+  --titlebar-h: 52px;
+  --traffic-w: 80px;
   --tint-rgb: 255 255 255;
   --btn-top: rgb(255 255 255 / 0.1);
   --btn-bottom: rgb(255 255 255 / 0.055);

@@ -63,3 +63,13 @@ export function formatDate(iso: string): string {
 export function tildify(path: string): string {
   return path.replace(/^\/Users\/[^/]+/, '~')
 }
+
+/**
+ * For an <img> of a Modrinth icon: when cdn.modrinth.com can't be reached (some school
+ * and work networks block it), load the same file from the MCIM mirror instead.
+ */
+export function modrinthImageFallback(e: { currentTarget: HTMLImageElement }): void {
+  const img = e.currentTarget
+  const src = img.getAttribute('src') ?? ''
+  if (src.startsWith('https://cdn.modrinth.com/')) img.src = src.replace('https://cdn.modrinth.com/', 'https://mod.mcimirror.top/')
+}

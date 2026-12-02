@@ -118,6 +118,8 @@ pub struct Settings {
     pub patch_lwjgl_arm64: bool,
     pub window_width: Option<u32>,
     pub window_height: Option<u32>,
+    /// Start the game in fullscreen.
+    pub fullscreen: bool,
 }
 
 impl Default for Settings {
@@ -135,6 +137,7 @@ impl Default for Settings {
             patch_lwjgl_arm64: true,
             window_width: None,
             window_height: None,
+            fullscreen: false,
         }
     }
 }

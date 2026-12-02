@@ -22,12 +22,13 @@ import {
   SquareTerminal,
   Users
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import * as Tooltip from '@radix-ui/react-tooltip'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Section, ServerSummary } from '@shared/types'
 import { ADDON_NOUN, KIND_TECH, STATUS } from '@/lib/status'
 import type { Launcher, View } from '@/lib/useLauncher'
 import { useUpdates } from '@/lib/updates'
-import { cn } from '@/lib/utils'
+import { cn, formatMemory, formatUptime } from '@/lib/utils'
 import { confirmed } from './overlays'
 import { SidebarToggle, Wordmark } from './chrome'
 import { ServerAvatar } from './icons'
@@ -76,7 +77,7 @@ export function Sidebar(p: Props) {
   return (
     <aside className="relative flex h-full w-[264px] shrink-0 flex-col border-r border-tint/[0.11] bg-canvas">
       <NightSky className="absolute inset-x-0 top-0 h-[150px]" />
-      <div data-tauri-drag-region className="relative flex h-[52px] shrink-0 items-center gap-1.5 pl-[80px] pr-3">
+      <div data-tauri-drag-region className="relative flex h-[var(--titlebar-h)] shrink-0 items-center gap-1.5 pl-[var(--traffic-w)] pr-3">
         <SidebarToggle />
         <Wordmark className="ml-0.5" />
       </div>
@@ -108,8 +109,15 @@ export function Sidebar(p: Props) {
         <UpdateLink servers={servers} />
         {mode === 'play' && running.length > 0 && (
           <CrossLink
-            dot="bg-success"
+            icon={
+              running.length === 1 ? (
+                <ServerAvatar id={running[0].config.id} kind={running[0].config.kind} iconVersion={running[0].iconVersion} size={18} />
+              ) : (
+                <Server className="size-4 text-fg-2" />
+              )
+            }
             label={running.length === 1 ? `${running[0].config.name} is running` : `${running.length} servers running`}
+            card={<ServersCard servers={running} onOpen={(id) => (p.onMode('servers'), p.onSelectServer(id))} />}
             onClick={() => {
               p.onMode('servers')
               if (running.length === 1) p.onSelectServer(running[0].config.id)
@@ -118,8 +126,9 @@ export function Sidebar(p: Props) {
         )}
         {mode === 'servers' && (launcher.game.running || launcher.game.launching) && (
           <CrossLink
-            dot={launcher.game.running ? 'bg-success' : 'bg-warning animate-pulse'}
+            icon={launcher.game.running ? <AccountAvatar name={launcher.game.game?.username ?? ''} size={18} /> : <Loader2 className="size-4 animate-spin text-fg-2" />}
             label={launcher.game.running ? `Playing ${launcher.game.game?.version} as ${launcher.game.game?.username}` : 'Opening Minecraft…'}
+            card={<GameCard launcher={launcher} />}
             onClick={() => {
               p.onMode('play')
               p.onPlayView('console')
@@ -188,18 +197,19 @@ function PlayNav(p: Props) {
     },
     { id: 'discover', label: 'Discover', icon: <Compass />, shortcut: '⌘3' },
     { id: 'versions', label: 'Versions', icon: <Layers />, shortcut: '⌘4', badge: installed ? <span className="tabular-nums">{installed}</span> : null },
+    { id: 'files', label: 'Files', icon: <FolderOpen />, shortcut: '⌘5' },
     {
       id: 'console',
       label: 'Console',
       icon: <SquareTerminal />,
-      shortcut: '⌘5',
+      shortcut: '⌘6',
       badge: launcher.game.running ? (
         <span className="size-1.5 rounded-full bg-success" aria-label="Game is running" />
       ) : problems ? (
         <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" />
       ) : null
     },
-    { id: 'accounts', label: 'Accounts', icon: <Users />, shortcut: '⌘6', badge: launcher.store.profiles.length ? <span className="tabular-nums">{launcher.store.profiles.length}</span> : null }
+    { id: 'accounts', label: 'Accounts', icon: <Users />, shortcut: '⌘7', badge: launcher.store.profiles.length ? <span className="tabular-nums">{launcher.store.profiles.length}</span> : null }
   ]
   return <NavList label="Play sections" items={items} selected={p.settingsOpen ? null : p.playView} onSelect={p.onPlayView} />
 }
@@ -262,12 +272,106 @@ function UpdateLink({ servers }: { servers: ServerSummary[] }) {
   )
 }
 
-function CrossLink({ dot, label, onClick }: { dot: string; label: string; onClick: () => void }) {
+/** What the other half of the app is doing. Hover for the details. */
+function CrossLink({ icon, label, card, onClick }: { icon: ReactNode; label: string; card: ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="mb-1 flex h-8 w-full items-center gap-2.5 rounded-lg bg-tint/[0.04] px-2.5 text-left text-sm text-fg-2 transition-colors hover:bg-hover hover:text-fg">
-      <span className={cn('size-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-    </button>
+    <Tooltip.Root delayDuration={150}>
+      <Tooltip.Trigger asChild>
+        <button onClick={onClick} className="mb-1 flex h-8 w-full items-center gap-2.5 rounded-lg bg-tint/[0.04] px-2.5 text-left text-sm text-fg-2 transition-colors hover:bg-hover hover:text-fg">
+          <span className="flex size-[18px] shrink-0 items-center justify-center" aria-hidden="true">
+            {icon}
+          </span>
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content
+          side="right"
+          align="end"
+          sideOffset={10}
+          collisionPadding={8}
+          className="z-50 w-[280px] animate-pop-in rounded-[var(--radius-menu)] bg-menu p-3 text-sm text-fg shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_16px_40px_var(--drop-strong)]"
+        >
+          {card}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  )
+}
+
+/** Re-renders every second while shown, for uptimes. */
+function useNow(): number {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return now
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-fg-3">{label}</span>
+      <span className="min-w-0 truncate text-right tabular-nums text-fg-2">{children}</span>
+    </div>
+  )
+}
+
+function ServersCard({ servers, onOpen, hint = true }: { servers: ServerSummary[]; onOpen: (id: string) => void; hint?: boolean }) {
+  const now = useNow()
+  return (
+    <div className="flex flex-col gap-3">
+      {servers.map((s) => {
+        const online = s.players.online
+        return (
+          <div key={s.config.id} className="flex flex-col gap-1.5">
+            <button className="flex items-center gap-2.5 text-left" onClick={() => onOpen(s.config.id)}>
+              <ServerAvatar id={s.config.id} kind={s.config.kind} iconVersion={s.iconVersion} size={28} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-semibold">{s.config.name}</span>
+                <span className="block truncate text-fg-3">
+                  {KIND_TECH[s.config.kind]} {s.config.version} · <span className={STATUS[s.state.status].text}>{STATUS[s.state.status].label}</span>
+                </span>
+              </span>
+            </button>
+            <Fact label="Players">
+              {online.length} of {s.players.max}
+              {online.length > 0 && ` · ${online.slice(0, 3).join(', ')}${online.length > 3 ? ` +${online.length - 3}` : ''}`}
+            </Fact>
+            {s.state.startedAt && <Fact label="Up for">{formatUptime(s.state.startedAt, now)}</Fact>}
+            <Fact label="Address">localhost:{s.config.port}</Fact>
+            <Fact label="Memory">{formatMemory(s.config.memoryMb)}</Fact>
+          </div>
+        )
+      })}
+      {hint && <p className="text-xs text-fg-3">Click to open {servers.length === 1 ? 'it' : 'Servers'}.</p>}
+    </div>
+  )
+}
+
+function GameCard({ launcher }: { launcher: Launcher }) {
+  const now = useNow()
+  const { game } = launcher
+  // The launcher doesn't report a start time, so note when the game was first seen running.
+  const since = useRef<number | null>(null)
+  if (game.running && since.current === null) since.current = Date.now()
+  if (!game.running) since.current = null
+  const instance = launcher.selectedInstance
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="mb-1 flex items-center gap-2.5">
+        <AccountAvatar name={game.game?.username ?? launcher.activeProfile?.username ?? ''} size={28} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-semibold">{game.running ? `Minecraft ${game.game?.version}` : 'Opening Minecraft…'}</span>
+          <span className="block truncate text-fg-3">{game.game?.username ?? launcher.activeProfile?.username}</span>
+        </span>
+      </div>
+      {instance && <Fact label="Instance">{instance.name}</Fact>}
+      {game.running && since.current && <Fact label="Playing for">{formatUptime(since.current, now)}</Fact>}
+      {game.game?.pid && <Fact label="Process">{game.game.pid}</Fact>}
+      <p className="mt-1 text-xs text-fg-3">Click to open the game console.</p>
+    </div>
   )
 }
 
@@ -297,10 +401,7 @@ function AccountSwitcher({ launcher, onNew }: { launcher: Launcher; onNew: () =>
         <button className={switcherClass} aria-label="Switch account">
           {activeProfile ? (
             <>
-              <span className="relative">
-                <AccountAvatar name={activeProfile.username} size={34} />
-                <span className={cn('absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-canvas', game.running ? 'bg-success' : 'bg-fg-3')} aria-hidden="true" />
-              </span>
+              <AccountAvatar name={activeProfile.username} size={34} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-base font-semibold">{activeProfile.username}</span>
                 <span className="block truncate text-sm text-fg-3">{game.running ? `Playing ${game.game?.version}` : 'Offline account'}</span>
@@ -340,31 +441,49 @@ function AccountSwitcher({ launcher, onNew }: { launcher: Launcher; onNew: () =>
 
 /** Multisurf's server switcher. */
 function ServerSwitcher({ servers, current, onSelect, onNew }: { servers: ServerSummary[]; current: ServerSummary | null; onSelect: (id: string) => void; onNew: () => void }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const active = current && current.state.status !== 'stopped'
   return (
-    <Menu.Root>
-      <Menu.Trigger asChild>
-        <button className={switcherClass} aria-label="Switch server">
-          {current ? (
-            <>
-              <ServerAvatar id={current.config.id} kind={current.config.kind} iconVersion={current.iconVersion} size={34} status={current.state.status} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-semibold">{current.config.name}</span>
-                <span className="block truncate text-sm text-fg-3">
-                  {KIND_TECH[current.config.kind]} {current.config.version}
-                </span>
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="flex size-[34px] items-center justify-center rounded-lg bg-fill text-fg-2">
-                <Plus className="size-4" />
-              </span>
-              <span className="flex-1 text-base font-semibold">New server</span>
-            </>
-          )}
-          <ChevronsUpDown className="size-3.5 shrink-0 text-fg-3 group-hover:text-fg-2" aria-hidden="true" />
-        </button>
-      </Menu.Trigger>
+    <Menu.Root onOpenChange={setMenuOpen}>
+      <Tooltip.Root delayDuration={300} open={menuOpen || !active ? false : undefined}>
+        <Tooltip.Trigger asChild>
+          <Menu.Trigger asChild>
+            <button className={switcherClass} aria-label="Switch server">
+              {current ? (
+                <>
+                  <ServerAvatar id={current.config.id} kind={current.config.kind} iconVersion={current.iconVersion} size={34} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base font-semibold">{current.config.name}</span>
+                    <span className="block truncate text-sm text-fg-3">
+                      {KIND_TECH[current.config.kind]} {current.config.version}
+                      {current.state.status !== 'stopped' && <span className={STATUS[current.state.status].text}> · {STATUS[current.state.status].label}</span>}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="flex size-[34px] items-center justify-center rounded-lg bg-fill text-fg-2">
+                    <Plus className="size-4" />
+                  </span>
+                  <span className="flex-1 text-base font-semibold">New server</span>
+                </>
+              )}
+              <ChevronsUpDown className="size-3.5 shrink-0 text-fg-3 group-hover:text-fg-2" aria-hidden="true" />
+            </button>
+          </Menu.Trigger>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content
+            side="right"
+            align="start"
+            sideOffset={10}
+            collisionPadding={8}
+            className="z-50 w-[280px] animate-pop-in rounded-[var(--radius-menu)] bg-menu p-3 text-sm text-fg shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_16px_40px_var(--drop-strong)]"
+          >
+            {current && <ServersCard servers={[current]} onOpen={() => {}} hint={false} />}
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
       <Menu.Portal>
         <Menu.Content align="start" sideOffset={4} className={cn(menuClass, 'w-[320px]')}>
           <Menu.Label className="px-2 pb-1 pt-1.5 text-sm font-medium text-fg-3">Servers</Menu.Label>
@@ -374,7 +493,7 @@ function ServerSwitcher({ servers, current, onSelect, onNew }: { servers: Server
               s.state.status === 'running' ? `${online} of ${s.players.max} online` : s.state.status === 'stopped' ? 'Stopped' : STATUS[s.state.status].label
             return (
               <Menu.Item key={s.config.id} onSelect={() => onSelect(s.config.id)} className={itemClass}>
-                <ServerAvatar id={s.config.id} kind={s.config.kind} iconVersion={s.iconVersion} size={28} status={s.state.status} />
+                <ServerAvatar id={s.config.id} kind={s.config.kind} iconVersion={s.iconVersion} size={28} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-base font-medium">{s.config.name}</span>
                   <span className="block truncate text-sm text-fg-3">

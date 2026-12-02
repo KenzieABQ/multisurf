@@ -239,7 +239,7 @@ async fn is_valid(task: &DownloadTask) -> bool {
 
 async fn download(client: &reqwest::Client, task: &DownloadTask) -> Result<u64> {
     let tmp = part_path(&task.path);
-    let mut resp = client.get(&task.url).send().await?.error_for_status()?;
+    let mut resp = crate::mirrors::send(&task.url, |u| client.get(u)).await?;
 
     let file = tokio::fs::File::create(&tmp).await?;
     let mut writer = tokio::io::BufWriter::with_capacity(256 * 1024, file);

@@ -17,8 +17,10 @@ mod library;
 mod modrinth;
 mod launcher;
 mod manifest;
+mod mirrors;
 mod profiles;
 mod shell;
+mod skins;
 mod updater;
 
 #[cfg(test)]

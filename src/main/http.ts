@@ -1,31 +1,106 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, rename, rm } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
+import { mirrorsOf, worthRetrying } from './mirrors'
 
 const run = promisify(execFile)
 
 // Generic client name. Never put the user's details here.
 export const USER_AGENT = 'Multisurf/0.1 (desktop app)'
 
+// Every request here tries, in order:
+//   1. the official site, with Node's own networking;
+//   2. the same site through macOS's curl, which trusts what the Mac's keychain trusts
+//      (school and work networks that inspect HTTPS install their certificate there);
+//   3. a public mirror of the same files, when there is one (see mirrors.ts).
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST'
+  headers?: Record<string, string>
+  body?: string
+  timeoutMs?: number
+  /** Only the official site: for APIs where a mirror makes no sense. */
+  noMirrors?: boolean
+}
+
+/** One request with all the fallbacks. Resolves with the first useful answer. */
+export async function request(url: string, opts: RequestOptions = {}): Promise<Response> {
+  const candidates = [url, ...(opts.noMirrors ? [] : mirrorsOf(url))]
+  let firstError: unknown = null
+  let lastResponse: Response | null = null
+  for (const candidate of candidates) {
+    for (const via of [viaFetch, viaCurl]) {
+      try {
+        const res = await via(candidate, opts)
+        if (!worthRetrying(res.status, res.headers.get('content-type'))) return res
+        lastResponse = res
+        break // The site answered; curl would get the same answer. Try the next mirror.
+      } catch (err) {
+        firstError ??= err
+      }
+    }
+  }
+  if (lastResponse) return lastResponse
+  throw firstError instanceof Error ? firstError : new Error(`Couldn’t reach ${new URL(url).host}.`)
+}
+
+async function viaFetch(url: string, opts: RequestOptions): Promise<Response> {
+  return fetch(url, {
+    method: opts.method ?? 'GET',
+    headers: { 'User-Agent': USER_AGENT, ...opts.headers },
+    body: opts.body,
+    redirect: 'follow',
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000)
+  })
+}
+
+async function viaCurl(url: string, opts: RequestOptions): Promise<Response> {
+  const dir = await mkdtemp(join(tmpdir(), 'multisurf-curl-'))
+  try {
+    const out = join(dir, 'body')
+    const args = ['-sS', '-L', '--max-time', String(Math.ceil((opts.timeoutMs ?? 20_000) / 1000)), '-A', USER_AGENT, '-o', out, '-w', '%{http_code} %{content_type}', '-X', opts.method ?? 'GET']
+    for (const [k, v] of Object.entries(opts.headers ?? {})) args.push('-H', `${k}: ${v}`)
+    if (opts.body !== undefined) {
+      await writeFile(join(dir, 'request'), opts.body)
+      args.push('--data-binary', `@${join(dir, 'request')}`)
+    }
+    args.push('--', url)
+    const { stdout } = await run('/usr/bin/curl', args, { timeout: (opts.timeoutMs ?? 20_000) + 5000 })
+    const [code, ...type] = stdout.trim().split(' ')
+    const status = Number(code)
+    if (!status) throw new Error(`Couldn’t reach ${new URL(url).host}.`)
+    const body = await readFile(out).catch(() => Buffer.alloc(0))
+    // Response refuses a body for these.
+    const empty = status === 204 || status === 304
+    return new Response(empty ? null : new Uint8Array(body), { status, headers: type.length ? { 'content-type': type.join(' ') } : {} })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 /** Downloads a small file into memory. */
 export async function fetchBuffer(url: string, timeoutMs = 20_000): Promise<Buffer> {
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(timeoutMs) })
+  const res = await request(url, { timeoutMs })
   if (!res.ok) throw new Error(`Request to ${new URL(url).host} failed (${res.status})`)
   return Buffer.from(await res.arrayBuffer())
 }
 
 export async function fetchJson<T>(url: string, timeoutMs = 20_000): Promise<T> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-    signal: AbortSignal.timeout(timeoutMs)
-  })
+  const res = await request(url, { timeoutMs, headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`Request to ${new URL(url).host} failed (${res.status})`)
   return (await res.json()) as T
+}
+
+export async function fetchText(url: string, timeoutMs = 20_000): Promise<string> {
+  const res = await request(url, { timeoutMs })
+  if (!res.ok) throw new Error(`Request to ${new URL(url).host} failed (${res.status})`)
+  return res.text()
 }
 
 export interface DownloadOptions {
@@ -38,29 +113,51 @@ export interface DownloadOptions {
 }
 
 /**
- * Downloads to `dest`, checking the hash before the file appears.
- * A partial or corrupt download never takes the final name.
+ * Downloads to `dest`, checking the hash before the file appears. A partial or
+ * corrupt download never takes the final name. Falls back to curl and mirrors
+ * like request() does.
  */
 export async function downloadFile(url: string, dest: string, opts: DownloadOptions = {}): Promise<void> {
   await mkdir(dirname(dest), { recursive: true })
-  const part = `${dest}.part`
-  let res: Response
-  try {
-    res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: opts.signal })
-  } catch (err) {
-    // The connection itself failed, often because a school or work network inspects
-    // HTTPS. macOS's curl trusts everything the Mac's keychain does, so try it.
-    if (opts.signal?.aborted) throw err
-    return downloadWithCurl(url, dest, opts).catch(() => {
-      throw err
-    })
+  let firstError: unknown = null
+  let answered: unknown = null
+  for (const candidate of [url, ...mirrorsOf(url)]) {
+    for (const via of [streamWithFetch, downloadWithCurl]) {
+      try {
+        await via(candidate, dest, opts)
+        return
+      } catch (err) {
+        if (opts.signal?.aborted) throw err
+        firstError ??= err
+        // A site's own answer says more than a broken connection, and would be the same through curl.
+        if (err instanceof AnsweredError) {
+          answered ??= err
+          break
+        }
+      }
+    }
   }
-  if (!res.ok || !res.body) throw new Error(`Download from ${new URL(url).host} failed (${res.status})`)
+  throw answered ?? firstError
+}
 
-  const total = Number(res.headers.get('content-length') ?? 0)
+/** The site answered, just not with the file: an error status, a web page or a damaged file. */
+class AnsweredError extends Error {}
+
+function hasher(opts: DownloadOptions) {
   const algo = opts.sha512 ? 'sha512' : opts.sha256 ? 'sha256' : opts.sha1 ? 'sha1' : null
   const expected = (opts.sha512 ?? opts.sha256 ?? opts.sha1)?.toLowerCase()
-  const hash = algo ? createHash(algo) : null
+  return { hash: algo ? createHash(algo) : null, expected }
+}
+
+async function streamWithFetch(url: string, dest: string, opts: DownloadOptions): Promise<void> {
+  const part = `${dest}.part`
+  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: opts.signal })
+  if (!res.ok || !res.body || res.headers.get('content-type')?.startsWith('text/html')) {
+    throw new AnsweredError(`Download from ${new URL(url).host} failed (${res.status})`)
+  }
+
+  const total = Number(res.headers.get('content-length') ?? 0)
+  const { hash, expected } = hasher(opts)
   let received = 0
   let lastReport = 0
 
@@ -80,10 +177,7 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
   try {
     await pipeline(Readable.fromWeb(res.body as never), meter, createWriteStream(part), { signal: opts.signal })
     opts.onProgress?.(received, total || received)
-    if (hash && expected) {
-      const actual = hash.digest('hex')
-      if (actual !== expected) throw new Error('The download was damaged (checksum mismatch). Try again.')
-    }
+    if (hash && expected && hash.digest('hex') !== expected) throw new AnsweredError('The download was damaged (checksum mismatch). Try again.')
     await rename(part, dest)
   } catch (err) {
     await rm(part, { force: true })
@@ -93,14 +187,12 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
 
 async function downloadWithCurl(url: string, dest: string, opts: DownloadOptions): Promise<void> {
   const part = `${dest}.part`
-  const algo = opts.sha512 ? 'sha512' : opts.sha256 ? 'sha256' : opts.sha1 ? 'sha1' : null
-  const expected = (opts.sha512 ?? opts.sha256 ?? opts.sha1)?.toLowerCase()
   try {
-    await run('/usr/bin/curl', ['-fsSL', '--retry', '2', '--connect-timeout', '20', '-A', USER_AGENT, '-o', part, url], { signal: opts.signal })
-    if (algo && expected) {
-      const hash = createHash(algo)
+    await run('/usr/bin/curl', ['-fsSL', '--retry', '2', '--connect-timeout', '20', '-A', USER_AGENT, '-o', part, '--', url], { signal: opts.signal })
+    const { hash, expected } = hasher(opts)
+    if (hash && expected) {
       await pipeline(createReadStream(part), hash)
-      if (hash.digest('hex') !== expected) throw new Error('The download was damaged (checksum mismatch). Try again.')
+      if (hash.digest('hex') !== expected) throw new AnsweredError('The download was damaged (checksum mismatch). Try again.')
     }
     await rename(part, dest)
   } catch (err) {

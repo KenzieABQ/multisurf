@@ -5,6 +5,7 @@ import { api, type UuidPreview } from '@/lib/api'
 import type { Launcher } from '@/lib/useLauncher'
 import { CopyButton } from '@/components/bits'
 import { AccountAvatar } from '@/components/version-icons'
+import { SkinBody, useHasSkin } from '@/components/icons'
 import { Empty, Group, Page, Section } from '@/components/layout'
 import { confirmed } from '@/components/overlays'
 import { Button } from '@/components/ui/button'
@@ -60,10 +61,11 @@ export function AccountsPage({ launcher, actions }: { launcher: Launcher; action
   const hint = error ?? preview?.error
   return (
     <Page title="Accounts" actions={actions}>
+      {launcher.activeProfile && <ProfileCard name={launcher.activeProfile.username} uuid={launcher.activeProfile.uuid} />}
       <Section title="New offline account" description="Offline accounts work in single-player, on LAN, and on servers with online-mode turned off.">
         <Group>
           <form onSubmit={add} className="flex min-h-13 items-center gap-3 px-4 py-3">
-            {name.trim() ? <AccountAvatar name={name.trim()} size={30} /> : <span className="size-[30px] shrink-0 rounded-[5px] bg-fill" />}
+            {preview && !preview.error ? <AccountAvatar name={name.trim()} size={30} /> : <span className="size-[30px] shrink-0 rounded-[5px] bg-fill" />}
             <div className="min-w-0 flex-1">
               <Input
                 ref={input}
@@ -143,5 +145,29 @@ export function AccountsPage({ launcher, actions }: { launcher: Launcher; action
         )}
       </Section>
     </Page>
+  )
+}
+
+/** The account you play as, with the skin of the Minecraft player that has its name. */
+function ProfileCard({ name, uuid }: { name: string; uuid: string }) {
+  const hasSkin = useHasSkin(name)
+  return (
+    <div className="mb-8 flex items-center gap-6 rounded-[14px] bg-tint/[0.035] px-6 py-5">
+      <div className="flex h-[136px] w-[68px] shrink-0 items-end justify-center">
+        {hasSkin ? <SkinBody name={name} height={136} /> : <AccountAvatar name={name} size={64} />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm text-fg-3">Playing as</div>
+        <div className="selectable truncate text-2xl font-semibold tracking-[-0.01em]">{name}</div>
+        <div className="selectable mt-1 truncate font-mono text-sm text-fg-3">{uuid}</div>
+        <p className="mt-3 max-w-md text-sm text-fg-3">
+          {hasSkin === null
+            ? 'Looking for a Minecraft player with this name…'
+            : hasSkin
+              ? `This is the skin of the Minecraft player named ${name}. Offline accounts can’t change skins, so in game you look like Steve or Alex unless a server sets your skin.`
+              : `No Minecraft player with this name has a custom skin, so this shows its initial. In game you look like Steve or Alex.`}
+        </p>
+      </div>
+    </div>
   )
 }

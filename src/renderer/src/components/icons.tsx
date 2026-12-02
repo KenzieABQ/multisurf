@@ -264,3 +264,113 @@ export function PlayerAvatar({ name, uuid, size = 24 }: { name: string; uuid?: s
     </span>
   )
 }
+
+const bodies = new Map<string, Promise<{ url: string; slim: boolean } | null>>()
+
+/**
+ * The front of a player's skin, drawn flat like the game's inventory preview: head,
+ * body, arms and legs with their outer layer. Null while loading, or when the name
+ * isn't a Minecraft player with a custom skin.
+ */
+function useBody(src: string | null): { url: string; slim: boolean } | null {
+  const [body, setBody] = useState<{ url: string; slim: boolean } | null>(null)
+  useEffect(() => {
+    setBody(null)
+    if (!src) return
+    let alive = true
+    let job = bodies.get(src)
+    if (!job) {
+      job = new Promise((resolve) => {
+        const img = new Image()
+        img.crossOrigin = 'anonymous'
+        img.onerror = () => resolve(null)
+        img.onload = () => {
+          const modern = img.naturalHeight === 64
+          const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+          probe.canvas.width = 64
+          probe.canvas.height = img.naturalHeight
+          probe.drawImage(img, 0, 0)
+          // Slim ("Alex") arms are 3 pixels wide, leaving this column empty.
+          const slim = modern && probe.getImageData(54, 20, 1, 1).data[3] === 0
+          const arm = slim ? 3 : 4
+          const c = document.createElement('canvas')
+          c.width = 16
+          c.height = 32
+          const ctx = c.getContext('2d')!
+          ctx.imageSmoothingEnabled = false
+          const part = (sx: number, sy: number, w: number, h: number, dx: number, dy: number, mirror = false) => {
+            if (!mirror) return ctx.drawImage(img, sx, sy, w, h, dx, dy, w, h)
+            ctx.save()
+            ctx.translate(dx + w, dy)
+            ctx.scale(-1, 1)
+            ctx.drawImage(img, sx, sy, w, h, 0, 0, w, h)
+            ctx.restore()
+          }
+          // Inner layer.
+          part(8, 8, 8, 8, 4, 0)
+          part(20, 20, 8, 12, 4, 8)
+          part(44, 20, arm, 12, 4 - arm, 8)
+          if (modern) part(36, 52, arm, 12, 12, 8)
+          else part(44, 20, arm, 12, 12, 8, true)
+          part(4, 20, 4, 12, 4, 20)
+          if (modern) part(20, 52, 4, 12, 8, 20)
+          else part(4, 20, 4, 12, 8, 20, true)
+          // Outer layer. Old 64×32 skins often fill the hat with solid colour; the game ignores that.
+          const hat = probe.getImageData(40, 8, 8, 8).data.filter((_, i) => i % 4 === 3)
+          if (modern || !hat.every((a) => a === 255)) part(40, 8, 8, 8, 4, 0)
+          if (modern) {
+            part(20, 36, 8, 12, 4, 8)
+            part(44, 36, arm, 12, 4 - arm, 8)
+            part(52, 52, arm, 12, 12, 8)
+            part(4, 36, 4, 12, 4, 20)
+            part(4, 52, 4, 12, 8, 20)
+          }
+          resolve({ url: c.toDataURL(), slim })
+        }
+        img.src = src
+      })
+      bodies.set(src, job)
+    }
+    void job.then((b) => alive && setBody(b))
+    return () => {
+      alive = false
+    }
+  }, [src])
+  return body
+}
+
+/** A player's whole skin from the front, or nothing when they have none. */
+export function SkinBody({ name, height = 128, className }: { name: string; height?: number; className?: string }) {
+  const body = useBody(name ? (window.api.skinUrl?.(name) ?? null) : null)
+  if (!body) return null
+  return (
+    <img
+      src={body.url}
+      alt={`${name}’s skin`}
+      width={height / 2}
+      height={height}
+      draggable={false}
+      className={cn('shrink-0 drop-shadow-[0_6px_12px_rgb(0_0_0/0.35)]', className)}
+      style={{ imageRendering: 'pixelated' }}
+    />
+  )
+}
+
+/** Whether the name has a Minecraft skin, once known. */
+export function useHasSkin(name: string): boolean | null {
+  const src = name ? (window.api.skinUrl?.(name) ?? null) : null
+  const face = useFace(src)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+    if (!src) return
+    let alive = true
+    const img = new Image()
+    img.onerror = () => alive && setFailed(true)
+    img.src = src
+    return () => {
+      alive = false
+    }
+  }, [src])
+  return face ? true : failed ? false : null
+}

@@ -3,7 +3,7 @@ import { Check, Compass, Download, Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, LOADER_LABEL, type ContentKind, type ProjectType, type SearchHit, type SearchResult } from '@/lib/api'
 import type { Launcher } from '@/lib/useLauncher'
-import { errorMessage } from '@/lib/utils'
+import { errorMessage, modrinthImageFallback } from '@/lib/utils'
 import { useFind } from '@/components/chrome'
 import { ModrinthLogo } from '@/components/icons'
 import { Empty, Page } from '@/components/layout'
@@ -195,7 +195,7 @@ function Hit({
   return (
     <li className="flex items-center gap-3 rounded-[10px] px-2.5 py-2.5 hover:bg-hover">
       {hit.iconUrl ? (
-        <img src={hit.iconUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-[10px] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]" />
+        <img src={hit.iconUrl} onError={modrinthImageFallback} alt="" loading="lazy" className="size-12 shrink-0 rounded-[10px] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]" />
       ) : (
         <span className="flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-fill text-fg-3">
           <Compass className="size-5" />

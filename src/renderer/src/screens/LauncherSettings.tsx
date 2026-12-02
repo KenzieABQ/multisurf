@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/button'
 import { NumberField } from '@/components/ui/number-field'
 import { Select } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
+import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
+import { setPrefs, usePrefs } from '@/lib/prefs'
 import { cn, errorMessage, formatMemory, tildify } from '@/lib/utils'
 
 // Play's sections of the Settings window (screens/AppSettingsDialog.tsx).
@@ -107,11 +109,15 @@ export function GameSection() {
             <span className="text-fg-3">×</span>
             <NumberField aria-label="Height" value={settings.windowHeight ?? 0} min={0} max={4320} step={10} onChange={(v) => set({ windowHeight: v || null })} commitOnBlur />
           </Row>
+          <Row label="Fullscreen" description="Start Minecraft in fullscreen. F11 switches back in the game.">
+            <Switch checked={!!settings.fullscreen} onCheckedChange={(v) => set({ fullscreen: v })} aria-label="Fullscreen" />
+          </Row>
           <Row label="Snapshots on the Play page" description="Offer the latest snapshot next to the latest release.">
             <Switch checked={settings.showSnapshots} onCheckedChange={(v) => set({ showSnapshots: v })} aria-label="Snapshots on the Play page" />
           </Row>
         </Group>
       </Section>
+      <GameWindowPrefs />
       <Section className="mt-7" title="Downloads">
         <Group>
           <SliderRow
@@ -282,3 +288,37 @@ export function JavaSection() {
   )
 }
 
+
+/** What Multisurf's own window does while the game runs. Kept in this window, not the launcher. */
+function GameWindowPrefs() {
+  const prefs = usePrefs()
+  return (
+    <Section className="mt-7" title="While you play">
+      <Group>
+        <Row label="When the game opens" description="What the Multisurf window does once Minecraft is running.">
+          <Segmented
+            label="When the game opens"
+            value={prefs.onGameStart}
+            onValueChange={(v) => setPrefs({ onGameStart: v as typeof prefs.onGameStart })}
+            options={[
+              { value: 'stay', label: 'Stay open' },
+              { value: 'minimize', label: 'Minimize' },
+              { value: 'hide', label: 'Hide' }
+            ]}
+          />
+        </Row>
+        <Row label="Come back when the game closes" description="Shows the Multisurf window again after it was minimized or hidden.">
+          <Switch
+            checked={prefs.restoreOnGameExit}
+            disabled={prefs.onGameStart === 'stay'}
+            onCheckedChange={(v) => setPrefs({ restoreOnGameExit: v })}
+            aria-label="Come back when the game closes"
+          />
+        </Row>
+        <Row label="Show the console when the game opens" description="Switches to the game’s log, to follow along or spot problems.">
+          <Switch checked={prefs.consoleOnGameStart} onCheckedChange={(v) => setPrefs({ consoleOnGameStart: v })} aria-label="Show the console when the game opens" />
+        </Row>
+      </Group>
+    </Section>
+  )
+}

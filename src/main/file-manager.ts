@@ -6,9 +6,28 @@ import { exists, unzip, zipFolders } from './files'
 import type { ServerManager } from './server-manager'
 import { worldFolders } from './world'
 
-// The Files page: browse, edit and move files inside one server's folder. Every path
-// comes from the interface, so each is resolved and checked to stay inside that folder,
-// symlinks included.
+// The Files page: browse, edit and move files inside one folder: a server's, or the
+// game's own folder on the Play side. Every path comes from the interface, so each is
+// resolved and checked to stay inside that folder, symlinks included.
+
+/** Where a scope's files live, and what must not change while something runs there. */
+export interface FileRoots {
+  rootOf(scope: string): string | Promise<string>
+  guard?(scope: string, rels: string[]): Promise<void>
+}
+
+/** Server folders: the scope is a server id, and world files are locked while it runs. */
+export function serverRoots(m: ServerManager): FileRoots {
+  return {
+    rootOf: (id) => m.folderOf(id),
+    async guard(id, rels) {
+      if (m.statusOf(id) === 'stopped' || m.statusOf(id) === 'crashed') return
+      const worlds = await worldFolders(m, id)
+      const hit = rels.find((r) => worlds.some((w) => r === w || r.startsWith(`${w}/`)))
+      if (hit) throw new Error('Stop the server before changing world files. It writes to them while it runs.')
+    }
+  }
+}
 
 /** Text files the built-in editor opens. */
 const TEXT = new Set([
@@ -20,32 +39,35 @@ const MAX_TEXT = 4 * 1024 * 1024
 const MAX_IMAGE = 16 * 1024 * 1024
 
 export class FileService {
-  constructor(private readonly m: ServerManager) {}
+  constructor(private readonly roots: FileRoots) {}
+
+  private async root(id: string): Promise<string> {
+    const folder = await this.roots.rootOf(id)
+    await mkdir(folder, { recursive: true })
+    return realpath(folder)
+  }
 
   /** Resolves a path relative to the server folder, refusing anything that leads outside it. */
   private async resolve(id: string, rel: string, mustExist = true): Promise<string> {
     if (typeof rel !== 'string' || rel.includes('\0') || rel.length > 4096) throw new Error('Invalid path.')
-    const root = await realpath(this.m.folderOf(id))
+    const root = await this.root(id)
     const full = resolve(root, rel.replace(/^\/+/, ''))
-    if (full !== root && !full.startsWith(root + sep)) throw new Error('That file is outside the server folder.')
+    if (full !== root && !full.startsWith(root + sep)) throw new Error('That file is outside this folder.')
     // Follow symlinks for what exists, so a link can't point the app elsewhere.
     const real = await realpath(mustExist ? full : dirname(full)).catch(() => null)
     if (!real) throw new Error(mustExist ? 'That file no longer exists.' : 'That folder no longer exists.')
-    if (real !== root && !real.startsWith(root + sep)) throw new Error('That file is outside the server folder.')
+    if (real !== root && !real.startsWith(root + sep)) throw new Error('That file is outside this folder.')
     return full
   }
 
   /** The path relative to the server folder, measured from its real location so symlinked parents agree. */
   private async rel(id: string, full: string): Promise<string> {
-    return relative(await realpath(this.m.folderOf(id)), full).split(sep).join('/')
+    return relative(await this.root(id), full).split(sep).join('/')
   }
 
   /** Changing world files while the server writes them corrupts the world. */
   private async guardWorld(id: string, rels: string[]): Promise<void> {
-    if (this.m.statusOf(id) === 'stopped' || this.m.statusOf(id) === 'crashed') return
-    const worlds = await worldFolders(this.m, id)
-    const hit = rels.find((r) => worlds.some((w) => r === w || r.startsWith(`${w}/`)))
-    if (hit) throw new Error('Stop the server before changing world files. It writes to them while it runs.')
+    await this.roots.guard?.(id, rels)
   }
 
   async list(id: string, dir: string): Promise<FileEntry[]> {
@@ -136,7 +158,7 @@ export class FileService {
   /** Moves to the Trash, so a mistake can be undone from Finder. */
   async trash(id: string, paths: string[]): Promise<void> {
     const full = await Promise.all(paths.map((p) => this.resolve(id, p)))
-    if (full.includes(await realpath(this.m.folderOf(id)))) throw new Error('The server folder itself can’t be moved to the Trash here.')
+    if (full.includes(await this.root(id))) throw new Error('This folder itself can’t be moved to the Trash here.')
     await this.guardWorld(id, paths)
     for (const f of full) await shell.trashItem(f)
   }

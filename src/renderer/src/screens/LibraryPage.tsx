@@ -37,6 +37,8 @@ interface Props {
   instanceId: string | null
   onOpen: (id: string | null) => void
   onDiscover: (type: ProjectType, target: string | null) => void
+  /** Opens Files on this instance's folder. */
+  onFiles?: (scope: string) => void
 }
 
 export function LibraryPage(props: Props) {
@@ -311,7 +313,7 @@ const TABS: { value: ContentKind; label: string; icon: ReactNode; noun: string }
 const DISCOVER_TYPE: Partial<Record<ContentKind, ProjectType>> = { mods: 'mod', resourcepacks: 'resourcepack', shaderpacks: 'shader' }
 const EXTENSIONS: Partial<Record<ContentKind, string[]>> = { mods: ['jar'], resourcepacks: ['zip'], shaderpacks: ['zip'] }
 
-function InstanceView({ launcher, actions, instanceId, onOpen, onDiscover }: Props & { instanceId: string }) {
+function InstanceView({ launcher, actions, instanceId, onOpen, onDiscover, onFiles }: Props & { instanceId: string }) {
   const isDefault = instanceId === 'default'
   const instance = isDefault ? null : (launcher.instances?.find((i) => i.id === instanceId) ?? null)
   const target: Target = instanceId
@@ -393,6 +395,7 @@ function InstanceView({ launcher, actions, instanceId, onOpen, onDiscover }: Pro
             { label: 'Rename', run: () => setRenaming(true) }
           ]
         : []),
+      ...(onFiles ? [{ label: 'Browse files', icon: FolderOpen, run: () => onFiles(isDefault ? 'game:default' : `game:instance:${instanceId}`) }] : []),
       { label: 'Show in Finder', run: () => void api.openContentFolder(target) },
       ...(instance
         ? [

@@ -20,6 +20,7 @@ import {
   Globe2,
   Loader2,
   MoreHorizontal,
+  Palette,
   Plus,
   RotateCcw,
   ScrollText,
@@ -28,7 +29,7 @@ import {
   X
 } from 'lucide-react'
 import { toast } from 'sonner'
-import type { FileEntry, Section, ServerSummary, TextFile } from '@shared/types'
+import type { FileEntry, Section, ServerStatus, ServerSummary, TextFile } from '@shared/types'
 import { useFind } from '@/components/chrome'
 import { confirmed, contextMenu, type MenuEntry } from '@/components/overlays'
 import { DropOverlay, Empty, Page } from '@/components/layout'
@@ -44,9 +45,27 @@ const extOf = (name: string) => (name.includes('.') ? name.split('.').pop()!.toL
 /** Running these from a file browser would launch a program, so they're shown in Finder instead. */
 const RUNNABLE = new Set(['jar', 'app', 'command', 'sh', 'exe', 'bat', 'pkg', 'dmg'])
 
+/**
+ * The folder a Files page shows: a server's, or a game folder on the Play side
+ * ("game:default", or "game:instance:<id>" for a Library instance).
+ */
+export interface FileScope {
+  id: string
+  kind: 'server' | 'game'
+  /** "the server folder", "the game folder"… for messages. */
+  rootLabel: string
+  status?: ServerStatus
+}
+
 /** Browse, edit and move the files in a server's folder, without opening Finder. */
 export function FilesPage({ server, controls, onNavigate }: { server: ServerSummary; controls: ReactNode; onNavigate: (s: Section) => void }) {
-  const id = server.config.id
+  const scope: FileScope = { id: server.config.id, kind: 'server', rootLabel: 'the server folder', status: server.state.status }
+  return <FileManager scope={scope} controls={controls} onNavigate={onNavigate} />
+}
+
+/** The same file manager for any folder. */
+export function FileManager({ scope, controls, onNavigate }: { scope: FileScope; controls?: ReactNode; onNavigate?: (s: Section) => void }) {
+  const id = scope.id
   const remembered = `files-dir-${id}`
   const [dir, setDirState] = useState(() => sessionStorage.getItem(remembered) ?? '')
   const [editing, setEditing] = useState<string | null>(null)
@@ -58,8 +77,8 @@ export function FilesPage({ server, controls, onNavigate }: { server: ServerSumm
     [remembered]
   )
 
-  if (editing) return <FileEditor server={server} path={editing} onClose={() => setEditing(null)} onDir={setDir} onNavigate={onNavigate} />
-  return <FileBrowser server={server} controls={controls} dir={dir} setDir={setDir} onEdit={setEditing} />
+  if (editing) return <FileEditor scope={scope} path={editing} onClose={() => setEditing(null)} onDir={setDir} onNavigate={onNavigate} />
+  return <FileBrowser scope={scope} controls={controls} dir={dir} setDir={setDir} onEdit={setEditing} />
 }
 
 // ------------------------------------------------------------------ crumbs
@@ -99,7 +118,9 @@ function EntryIcon({ entry, dir }: { entry: FileEntry; dir: string }) {
   if (entry.kind === 'folder') {
     const top = dir === ''
     const name = entry.name.toLowerCase()
-    if (top && /^world(_nether|_the_end)?$/.test(name)) return <Globe2 className={cn(cls, 'text-success')} />
+    if (top && (/^world(_nether|_the_end)?$/.test(name) || name === 'saves')) return <Globe2 className={cn(cls, 'text-success')} />
+    if (top && (name === 'resourcepacks' || name === 'shaderpacks')) return <Palette className={cn(cls, 'text-info')} />
+    if (top && name === 'screenshots') return <FileImage className={cn(cls, 'text-info')} />
     if (top && (name === 'plugins' || name === 'mods')) return <Blocks className={cn(cls, 'text-accent')} />
     if (top && (name === 'logs' || name === 'crash-reports')) return <ScrollText className={cn(cls, 'text-fg-3')} />
     if (top && (name === 'config' || name === 'defaultconfigs')) return <Cog className={cn(cls, 'text-fg-3')} />
@@ -122,8 +143,9 @@ function EntryIcon({ entry, dir }: { entry: FileEntry; dir: string }) {
 type SortKey = 'name' | 'size' | 'modified'
 const HIDDEN = 'files-show-hidden'
 
-function FileBrowser({ server, controls, dir, setDir, onEdit }: { server: ServerSummary; controls: ReactNode; dir: string; setDir: (d: string) => void; onEdit: (p: string) => void }) {
-  const id = server.config.id
+function FileBrowser({ scope, controls, dir, setDir, onEdit }: { scope: FileScope; controls?: ReactNode; dir: string; setDir: (d: string) => void; onEdit: (p: string) => void }) {
+  const id = scope.id
+  const showRoot = () => void (scope.kind === 'server' ? window.api.showFolder(id) : window.api.openFile(id, '').catch(fail))
   const [entries, setEntries] = useState<FileEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showHidden, setShowHidden] = useState(() => localStorage.getItem(HIDDEN) === '1')
@@ -310,7 +332,7 @@ function FileBrowser({ server, controls, dir, setDir, onEdit }: { server: Server
       { label: 'Add files…', run: () => upload() },
       'separator',
       { label: showHidden ? 'Hide hidden files' : 'Show hidden files', run: toggleHidden },
-      { label: 'Show in Finder', run: () => void (dir ? window.api.revealFile(id, dir) : window.api.showFolder(id)) }
+      { label: 'Show in Finder', run: () => (dir ? void window.api.revealFile(id, dir) : showRoot()) }
     ])
   }
 
@@ -400,7 +422,7 @@ function FileBrowser({ server, controls, dir, setDir, onEdit }: { server: Server
               contextMenu({ clientX: r.left - 150, clientY: r.bottom + 4 }, [
                 { label: showHidden ? 'Hide hidden files' : 'Show hidden files', run: toggleHidden },
                 { label: 'Refresh', run: () => load() },
-                { label: 'Show in Finder', run: () => void (dir ? window.api.revealFile(id, dir) : window.api.showFolder(id)) }
+                { label: 'Show in Finder', run: () => (dir ? void window.api.revealFile(id, dir) : showRoot()) }
               ])
             }}
           >
@@ -410,8 +432,12 @@ function FileBrowser({ server, controls, dir, setDir, onEdit }: { server: Server
             {busy === 'upload' ? <Loader2 className="animate-spin" /> : <Upload />}
             Add files
           </Button>
-          <span className="mx-1 h-5 w-px bg-separator" aria-hidden="true" />
-          {controls}
+          {controls && (
+            <>
+              <span className="mx-1 h-5 w-px bg-separator" aria-hidden="true" />
+              {controls}
+            </>
+          )}
         </>
       }
     >
@@ -490,9 +516,9 @@ function FileBrowser({ server, controls, dir, setDir, onEdit }: { server: Server
           </span>
           <span className="truncate">Double-click to open · drop files from Finder to add them</span>
         </footer>
-        <DropOverlay show={drop.over} label={`Add to ${dir ? nameOf(dir) : 'the server folder'}`} />
+        <DropOverlay show={drop.over} label={`Add to ${dir ? nameOf(dir) : scope.rootLabel}`} />
       </div>
-      <ImagePreview server={server} path={preview} onClose={closePreview} />
+      <ImagePreview scope={scope} path={preview} onClose={closePreview} />
     </Page>
   )
 }
@@ -544,14 +570,14 @@ function formatDate(ms: number): string {
 
 // ----------------------------------------------------------------- preview
 
-function ImagePreview({ server, path, onClose }: { server: ServerSummary; path: string | null; onClose: () => void }) {
+function ImagePreview({ scope, path, onClose }: { scope: FileScope; path: string | null; onClose: () => void }) {
   const [src, setSrc] = useState<string | null>(null)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   useEffect(() => {
     setSrc(null)
     setSize(null)
-    if (path) window.api.readImageFile(server.config.id, path).then(setSrc).catch((err) => (fail(err), onClose()))
-  }, [path, server.config.id, onClose])
+    if (path) window.api.readImageFile(scope.id, path).then(setSrc).catch((err) => (fail(err), onClose()))
+  }, [path, scope.id, onClose])
   const small = size && size.w <= 128
 
   return (
@@ -566,7 +592,7 @@ function ImagePreview({ server, path, onClose }: { server: ServerSummary; path: 
             <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-base font-medium">{path && nameOf(path)}</DialogPrimitive.Title>
             {size && <span className="text-sm tabular-nums text-fg-3">{size.w} × {size.h}</span>}
             {path && (
-              <Button variant="ghost" size="icon-sm" tip="Open with default app" aria-label="Open with default app" onClick={() => window.api.openFile(server.config.id, path).catch(fail)}>
+              <Button variant="ghost" size="icon-sm" tip="Open with default app" aria-label="Open with default app" onClick={() => window.api.openFile(scope.id, path).catch(fail)}>
                 <ExternalLink />
               </Button>
             )}
@@ -598,8 +624,8 @@ function ImagePreview({ server, path, onClose }: { server: ServerSummary; path: 
 // ------------------------------------------------------------------ editor
 
 /** A text editor for config files, with line numbers, light colouring and ⌘S. */
-function FileEditor({ server, path, onClose, onDir, onNavigate }: { server: ServerSummary; path: string; onClose: () => void; onDir: (d: string) => void; onNavigate: (s: Section) => void }) {
-  const id = server.config.id
+function FileEditor({ scope, path, onClose, onDir, onNavigate }: { scope: FileScope; path: string; onClose: () => void; onDir: (d: string) => void; onNavigate?: (s: Section) => void }) {
+  const id = scope.id
   const name = nameOf(path)
   const [file, setFile] = useState<TextFile | null>(null)
   const [text, setText] = useState('')
@@ -679,8 +705,8 @@ function FileEditor({ server, path, onClose, onDir, onNavigate }: { server: Serv
 
   const lines = useMemo(() => text.split('\n').length, [text])
   const painted = useMemo(() => highlight(text, lang), [text, lang])
-  const running = server.state.status === 'running'
-  const managed = name === 'server.properties' || name === 'whitelist.json' || name === 'ops.json' || name === 'banned-players.json'
+  const running = scope.status === 'running'
+  const managed = !!onNavigate && scope.kind === 'server' && (name === 'server.properties' || name === 'whitelist.json' || name === 'ops.json' || name === 'banned-players.json')
 
   return (
     <Page
@@ -721,7 +747,7 @@ function FileEditor({ server, path, onClose, onDir, onNavigate }: { server: Serv
                 ? `Settings has a friendlier editor for this file.${running ? ' Edits made here apply at the next restart.' : ''}`
                 : `Players has a friendlier editor for this file.${running ? ' The server may overwrite edits made here while it runs.' : ''}`}
             </span>
-            <Button size="sm" onClick={() => void leave(() => onNavigate(name === 'server.properties' ? 'settings' : 'players'))}>
+            <Button size="sm" onClick={() => void leave(() => onNavigate?.(name === 'server.properties' ? 'settings' : 'players'))}>
               Open {name === 'server.properties' ? 'Settings' : 'Players'}
             </Button>
           </div>

@@ -106,17 +106,17 @@ async fn mojang_icon(http: &reqwest::Client, key: &str) -> Result<Vec<u8>> {
         hash: String,
     }
 
-    let manifest: Manifest = http.get(MANIFEST).send().await?.json().await?;
+    let manifest: Manifest = crate::mirrors::send(MANIFEST, |u| http.get(u)).await?.json().await?;
     let latest = manifest
         .versions
         .iter()
         .find(|v| v.id == manifest.latest.release)
         .ok_or_else(|| Error::msg("no latest release"))?;
-    let version: Version = http.get(&latest.url).send().await?.json().await?;
-    let index: Index = http.get(&version.asset_index.url).send().await?.json().await?;
+    let version: Version = crate::mirrors::send(&latest.url, |u| http.get(u)).await?.json().await?;
+    let index: Index = crate::mirrors::send(&version.asset_index.url, |u| http.get(u)).await?.json().await?;
     let hash = &index.objects.get(key).ok_or_else(|| Error::msg("icon not in the asset index"))?.hash;
     let url = format!("https://resources.download.minecraft.net/{}/{hash}", &hash[..2]);
-    let data = http.get(url).send().await?.error_for_status()?.bytes().await?.to_vec();
+    let data = crate::mirrors::send(&url, |u| http.get(u)).await?.bytes().await?.to_vec();
     if to_hex(&Sha1::digest(&data)[..]) != *hash {
         return Err(Error::msg("Minecraft icon was damaged"));
     }

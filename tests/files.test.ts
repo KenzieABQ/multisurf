@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-const { FileService } = await import('../src/main/file-manager')
+const { FileService, serverRoots } = await import('../src/main/file-manager')
 
 let root: string
 let outside: string
@@ -23,7 +23,7 @@ const manager = {
   statusOf: () => status,
   readProperties: async () => ({ get: (k: string) => (k === 'level-name' ? 'world' : undefined) })
 }
-const files = () => new FileService(manager as never)
+const files = () => new FileService(serverRoots(manager as never))
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'multisurf-files-'))
@@ -94,6 +94,6 @@ describe('FileService', () => {
   })
 
   it('never trashes the server folder itself', async () => {
-    await expect(files().trash('a', [''])).rejects.toThrow(/server folder itself/)
+    await expect(files().trash('a', [''])).rejects.toThrow(/folder itself/)
   })
 })

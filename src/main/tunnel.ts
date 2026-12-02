@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { TunnelStatus } from '@shared/types'
 import { exists } from './files'
-import { downloadFile, fetchJson, USER_AGENT } from './http'
+import { downloadFile, fetchJson, request } from './http'
 import { isActive, message, type ServerManager } from './server-manager'
 
 // playit.gg gives a server a public address without touching the router. The app
@@ -44,18 +44,17 @@ export class PlayitError extends Error {
 export async function playitApi<T>(path: string, body: unknown, secret?: string): Promise<T> {
   let res: Response
   try {
-    res = await fetch(API + path, {
+    // Through macOS's networking too when Node's is refused (see http.ts). There's
+    // no mirror of an account API, so a network that blocks playit.gg stays blocked.
+    res = await request(API + path, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': USER_AGENT,
-        ...(secret ? { Authorization: `Agent-Key ${secret}` } : {})
-      },
+      headers: { 'Content-Type': 'application/json', ...(secret ? { Authorization: `Agent-Key ${secret}` } : {}) },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000)
+      timeoutMs: 15_000,
+      noMirrors: true
     })
   } catch {
-    throw new Error('Couldn’t reach playit.gg. Check your internet connection.')
+    throw new Error('Couldn’t reach playit.gg. This network may block it: school and work networks often do. Try another network, such as a phone hotspot.')
   }
   if (res.status === 429) throw new PlayitError('TooManyRequests')
   const json = (await res.json().catch(() => null)) as { status?: string; data?: unknown } | null

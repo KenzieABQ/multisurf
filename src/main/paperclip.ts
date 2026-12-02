@@ -35,15 +35,6 @@ export async function sha256Of(path: string): Promise<string> {
   return hash.digest('hex')
 }
 
-/** Same file from a public mirror of Mojang's downloads. The hash check makes any source safe. */
-export function mirrorsOf(url: string): string[] {
-  const u = new URL(url)
-  if (u.hostname === 'piston-data.mojang.com' || u.hostname === 'launcher.mojang.com') {
-    return [`https://bmclapi2.bangbang93.com${u.pathname}`]
-  }
-  return []
-}
-
 export interface PrefetchOptions {
   /** Cache folders of other servers and saved server files that may already hold the file. */
   searchDirs: string[]
@@ -67,19 +58,13 @@ export async function prefetchPaperclip(folder: string, jar: string, opts: Prefe
     }
 
     opts.log(`Downloading ${dl.file}…`)
-    const errors: string[] = []
-    for (const url of [dl.url, ...mirrorsOf(dl.url)]) {
-      try {
-        await downloadFile(url, dest, { sha256: dl.sha256, onProgress: opts.onProgress })
-        if (url !== dl.url) opts.log(`Got ${dl.file} from a mirror of Mojang’s downloads (checked against Paper’s checksum).`)
-        break
-      } catch (err) {
-        errors.push(`${new URL(url).host}: ${err instanceof Error ? err.message : String(err)}`)
-      }
-    }
-    if (!(await exists(dest))) {
+    // downloadFile falls back to macOS's networking and to mirrors (see http.ts), and
+    // checks the file against Paper's own checksum whichever it came from.
+    try {
+      await downloadFile(dl.url, dest, { sha256: dl.sha256, onProgress: opts.onProgress })
+    } catch (err) {
       await rm(`${dest}.part`, { force: true })
-      throw new Error(`Couldn’t download ${dl.file}, which Paper needs. ${errors.join('; ')}`)
+      throw new Error(`Couldn’t download ${dl.file}, which Paper needs. ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 }

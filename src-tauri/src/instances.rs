@@ -167,7 +167,7 @@ pub async fn install_loader(paths: &Paths, http: &reqwest::Client, minecraft: &s
     let loader_version = match version {
         Some(v) => v.to_string(),
         None => {
-            let list: Vec<Value> = http.get(format!("{base}/{minecraft}")).send().await?.error_for_status()?.json().await?;
+            let list: Vec<Value> = crate::mirrors::send(&format!("{base}/{minecraft}"), |u| http.get(u)).await?.json().await?;
             // Stable first when the meta says so (Fabric does); otherwise the newest.
             let pick = list
                 .iter()
@@ -177,11 +177,8 @@ pub async fn install_loader(paths: &Paths, http: &reqwest::Client, minecraft: &s
             pick["loader"]["version"].as_str().unwrap_or_default().to_string()
         }
     };
-    let profile: Value = http
-        .get(format!("{base}/{minecraft}/{loader_version}/profile/json"))
-        .send()
+    let profile: Value = crate::mirrors::send(&format!("{base}/{minecraft}/{loader_version}/profile/json"), |u| http.get(u))
         .await?
-        .error_for_status()?
         .json()
         .await?;
     let id = profile["id"].as_str().ok_or_else(|| Error::msg("The loader profile has no id"))?.to_string();

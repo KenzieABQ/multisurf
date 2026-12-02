@@ -105,23 +105,19 @@ pub async fn search(
     let facets = serde_json::to_string(&facets)?;
     let index = if query.trim().is_empty() { "downloads" } else { "relevance" };
     let offset_s = offset.to_string();
-    let resp = http
-        .get(format!("{API}/search"))
-        .query(&[("query", query), ("facets", facets.as_str()), ("index", index), ("limit", "20"), ("offset", offset_s.as_str())])
-        .send()
-        .await?
-        .error_for_status()?;
+    let params = [("query", query), ("facets", facets.as_str()), ("index", index), ("limit", "20"), ("offset", offset_s.as_str())];
+    let resp = crate::mirrors::send(&format!("{API}/search"), |u| http.get(u).query(&params)).await?;
     Ok(resp.json().await?)
 }
 
 pub async fn project(http: &reqwest::Client, id: &str) -> Result<Project> {
     check_id(id)?;
-    Ok(http.get(format!("{API}/project/{id}")).send().await?.error_for_status()?.json().await?)
+    Ok(crate::mirrors::send(&format!("{API}/project/{id}"), |u| http.get(u)).await?.json().await?)
 }
 
 pub async fn version(http: &reqwest::Client, id: &str) -> Result<Version> {
     check_id(id)?;
-    Ok(http.get(format!("{API}/version/{id}")).send().await?.error_for_status()?.json().await?)
+    Ok(crate::mirrors::send(&format!("{API}/version/{id}"), |u| http.get(u)).await?.json().await?)
 }
 
 /// A project's versions, newest first, filtered by loader and game version when given.
@@ -134,14 +130,7 @@ pub async fn versions(http: &reqwest::Client, project_id: &str, loaders: &[&str]
     if let Some(v) = game_version {
         query.push(("game_versions", serde_json::to_string(&[v])?));
     }
-    Ok(http
-        .get(format!("{API}/project/{project_id}/version"))
-        .query(&query)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?)
+    Ok(crate::mirrors::send(&format!("{API}/project/{project_id}/version"), |u| http.get(u).query(&query)).await?.json().await?)
 }
 
 /// The Modrinth projects that files with these SHA-1s belong to (files Modrinth doesn't
@@ -154,14 +143,8 @@ pub async fn projects_by_sha1(http: &reqwest::Client, hashes: &[String]) -> Resu
     struct Hit {
         project_id: String,
     }
-    let found: HashMap<String, Hit> = http
-        .post(format!("{API}/version_files"))
-        .json(&serde_json::json!({ "hashes": hashes, "algorithm": "sha1" }))
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let body = serde_json::json!({ "hashes": hashes, "algorithm": "sha1" });
+    let found: HashMap<String, Hit> = crate::mirrors::send(&format!("{API}/version_files"), |u| http.post(u).json(&body)).await?.json().await?;
     Ok(found.into_values().map(|h| h.project_id).collect())
 }
 

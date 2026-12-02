@@ -19,7 +19,7 @@ import {
 } from "./api";
 import { errorMessage } from "./utils";
 
-export type View = "play" | "library" | "discover" | "versions" | "console" | "accounts";
+export type View = "play" | "library" | "discover" | "versions" | "files" | "console" | "accounts";
 export type LogLine = ConsoleLine & { id: number };
 
 const MAX_LINES = 5000;

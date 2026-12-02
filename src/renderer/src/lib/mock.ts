@@ -29,6 +29,7 @@ let settings = {
   patchLwjglArm64: true,
   windowWidth: null as number | null,
   windowHeight: null as number | null,
+  fullscreen: false,
 };
 
 let store = {

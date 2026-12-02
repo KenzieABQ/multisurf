@@ -14,7 +14,8 @@ import type {
 import { addAddons, addonsDir, listAddons, removeAddon, setAddonEnabled } from './addons'
 import type { AppSettingsService } from './app-settings'
 import type { BackupService } from './backups'
-import { FileService } from './file-manager'
+import { FileService, serverRoots } from './file-manager'
+import { gameRoots, isGameScope } from './game-files'
 import { getGameRules, setGameRule } from './gamerules'
 import { installModrinth, searchModrinth } from './modrinth'
 import type { NetworkService } from './network'
@@ -212,8 +213,12 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
     return shell.openPath(dir)
   })
 
-  // Files inside a server's folder. FileService keeps every path inside it.
-  const files = new FileService(manager)
+  // Files inside a server's folder, or a game folder on the Play side. FileService
+  // keeps every path inside its folder.
+  const serverFiles = new FileService(serverRoots(manager))
+  const gameFiles = new FileService(gameRoots(manager.opts.root))
+  const inScope = <T>(scope: unknown, fn: (files: FileService, at: string) => T): T =>
+    isGameScope(scope) ? fn(gameFiles, scope) : fn(serverFiles, id(scope))
   const paths = (v: unknown) => {
     if (!Array.isArray(v) || v.length > 5000) throw new Error('Invalid request.')
     return v.map(str)
@@ -222,21 +227,21 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
     if (typeof v !== 'string' || v.length > 8 * 1024 * 1024) throw new Error('That file is too big to save here.')
     return v
   }
-  handle('files:list', (_w, sid, dir) => files.list(id(sid), str(dir)))
-  handle('files:read', (_w, sid, path) => files.read(id(sid), str(path)))
-  handle('files:write', (_w, sid, path, body, expected) => files.write(id(sid), str(path), text(body), typeof expected === 'number' ? expected : undefined))
-  handle('files:image', (_w, sid, path) => files.readImage(id(sid), str(path)))
-  handle('files:create', (_w, sid, dir, name, kind) => files.create(id(sid), str(dir), str(name), kind === 'folder' ? 'folder' : 'file'))
-  handle('files:rename', (_w, sid, path, name) => files.rename(id(sid), str(path), str(name)))
-  handle('files:duplicate', (_w, sid, path) => files.duplicate(id(sid), str(path)))
-  handle('files:trash', (_w, sid, list) => files.trash(id(sid), paths(list)))
-  handle('files:upload', (win, sid, dir, sources) => files.upload(win, id(sid), str(dir), sources === undefined ? undefined : paths(sources)))
-  handle('files:export', (win, sid, list) => files.export(win, id(sid), paths(list)))
-  handle('files:compress', (_w, sid, list) => files.compress(id(sid), paths(list)))
-  handle('files:extract', (_w, sid, path) => files.extract(id(sid), str(path)))
-  handle('files:open', (_w, sid, path) => files.open(id(sid), str(path)))
-  handle('files:reveal', (_w, sid, path) => files.reveal(id(sid), str(path)))
-  handle('files:path', (_w, sid, path) => files.absolute(id(sid), str(path)))
+  handle('files:list', (_w, sid, dir) => inScope(sid, (f, at) => f.list(at, str(dir))))
+  handle('files:read', (_w, sid, path) => inScope(sid, (f, at) => f.read(at, str(path))))
+  handle('files:write', (_w, sid, path, body, expected) => inScope(sid, (f, at) => f.write(at, str(path), text(body), typeof expected === 'number' ? expected : undefined)))
+  handle('files:image', (_w, sid, path) => inScope(sid, (f, at) => f.readImage(at, str(path))))
+  handle('files:create', (_w, sid, dir, name, kind) => inScope(sid, (f, at) => f.create(at, str(dir), str(name), kind === 'folder' ? 'folder' : 'file')))
+  handle('files:rename', (_w, sid, path, name) => inScope(sid, (f, at) => f.rename(at, str(path), str(name))))
+  handle('files:duplicate', (_w, sid, path) => inScope(sid, (f, at) => f.duplicate(at, str(path))))
+  handle('files:trash', (_w, sid, list) => inScope(sid, (f, at) => f.trash(at, paths(list))))
+  handle('files:upload', (win, sid, dir, sources) => inScope(sid, (f, at) => f.upload(win, at, str(dir), sources === undefined ? undefined : paths(sources))))
+  handle('files:export', (win, sid, list) => inScope(sid, (f, at) => f.export(win, at, paths(list))))
+  handle('files:compress', (_w, sid, list) => inScope(sid, (f, at) => f.compress(at, paths(list))))
+  handle('files:extract', (_w, sid, path) => inScope(sid, (f, at) => f.extract(at, str(path))))
+  handle('files:open', (_w, sid, path) => inScope(sid, (f, at) => f.open(at, str(path))))
+  handle('files:reveal', (_w, sid, path) => inScope(sid, (f, at) => f.reveal(at, str(path))))
+  handle('files:path', (_w, sid, path) => inScope(sid, (f, at) => f.absolute(at, str(path))))
 
   // Native helpers
   handle('app:copy', (_w, text) => clipboard.writeText(str(text)))

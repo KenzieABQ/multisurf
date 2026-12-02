@@ -8,7 +8,7 @@ import { Empty } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isActive } from '@/lib/status'
-import { errorMessage } from '@/lib/utils'
+import { errorMessage, modrinthImageFallback } from '@/lib/utils'
 
 interface Props {
   server: ServerSummary
@@ -98,7 +98,7 @@ export function ModrinthBrowser({ server, noun }: Props) {
           {hits?.map((hit) => (
             <li key={hit.id} className="flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-hover">
               {hit.iconUrl ? (
-                <img src={hit.iconUrl} alt="" width={40} height={40} className="size-10 shrink-0 rounded-[9px] bg-fill object-cover" draggable={false} />
+                <img src={hit.iconUrl} onError={modrinthImageFallback} alt="" width={40} height={40} className="size-10 shrink-0 rounded-[9px] bg-fill object-cover" draggable={false} />
               ) : (
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-[9px] bg-fill text-fg-3">
                   <Package className="size-5" />

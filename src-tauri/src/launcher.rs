@@ -721,6 +721,9 @@ fn build_arguments(ctx: &ArgContext) -> Result<(Vec<String>, String, Vec<String>
     if ctx.resolution.is_some() && v.arguments.is_none() {
         game.extend(["--width".into(), width.to_string(), "--height".into(), height.to_string()]);
     }
+    if ctx.settings.fullscreen && !game.iter().any(|g| g == "--fullscreen") {
+        game.push("--fullscreen".into());
+    }
 
     let main = v
         .main_class

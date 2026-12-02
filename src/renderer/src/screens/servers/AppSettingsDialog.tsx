@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button'
 import { NumberField } from '@/components/ui/number-field'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
-import { setAppearance, useAppearance, type Appearance } from '@/lib/appearance'
+import { ACCENTS, DEFAULTS as APPEARANCE_DEFAULTS, setAppearance, useAppearance, type AccentId, type Appearance } from '@/lib/appearance'
+import { setPrefs, usePrefs } from '@/lib/prefs'
 import { useData } from '@/lib/hooks'
 import { useLauncherContext } from '@/lib/launcher-context'
 import { useUpdates } from '@/lib/updates'
@@ -30,10 +31,10 @@ interface SectionDef {
 }
 
 const SECTIONS: SectionDef[] = [
-  { id: 'general', label: 'General', icon: <SlidersHorizontal />, keywords: 'login startup menu bar tray sleep awake' },
-  { id: 'game', label: 'Game', icon: <Gamepad2 />, keywords: 'memory ram xmx xms game folder directory window size resolution downloads parallel play launcher' },
+  { id: 'general', label: 'General', icon: <SlidersHorizontal />, keywords: 'login startup menu bar tray sleep awake open start page confirm stop players' },
+  { id: 'game', label: 'Game', icon: <Gamepad2 />, keywords: 'memory ram xmx xms game folder directory window size resolution fullscreen minimize hide console downloads parallel play launcher' },
   { id: 'java', label: 'Java', icon: <Coffee />, keywords: 'java jdk jre runtime temurin download arguments jvm flags lwjgl arm64 rosetta' },
-  { id: 'appearance', label: 'Appearance', icon: <Palette />, keywords: 'theme dark light system color scheme text size zoom contrast motion animation sidebar art landscape console colors font' },
+  { id: 'appearance', label: 'Appearance', icon: <Palette />, keywords: 'theme dark light system color scheme accent colour text size zoom corners rounded square contrast motion animation sidebar art landscape console colors font typeface mono' },
   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard />, keywords: 'keys keybindings hotkeys' },
   { id: 'playit', label: 'playit.gg', icon: <Globe />, keywords: 'tunnel public address account link unlink' },
   { id: 'storage', label: 'Storage', icon: <HardDrive />, keywords: 'data folder finder disk location' },
@@ -167,6 +168,7 @@ function Heading({ title, description }: { title: string; description?: string }
 // ------------------------------------------------------------------ general
 
 function GeneralSection() {
+  const prefs = usePrefs()
   const { data, reload } = useData('app', null, () => window.api.getAppSettings())
   const set = (patch: Partial<AppSettings>) =>
     window.api
@@ -176,6 +178,21 @@ function GeneralSection() {
   if (!data) return null
   return (
     <>
+      <Heading title="Opening Multisurf" />
+      <Group>
+        <Row label="Open to" description="Which half of the app shows when Multisurf opens.">
+          <Segmented
+            label="Open to"
+            value={prefs.startIn}
+            onValueChange={(v) => setPrefs({ startIn: v as typeof prefs.startIn })}
+            options={[
+              { value: 'last', label: 'Where I left off' },
+              { value: 'play', label: 'Play' },
+              { value: 'servers', label: 'Servers' }
+            ]}
+          />
+        </Row>
+      </Group>
       <Heading title="When your Mac starts" />
       <Group>
         <Row label="Open at login" description="Servers set to start when the app opens then start with your Mac. Works in the installed app.">
@@ -190,6 +207,9 @@ function GeneralSection() {
         <Row label="Keep the Mac awake" description="Stops the Mac sleeping while a server runs, so friends don’t get disconnected. Closing the lid still sleeps it.">
           <Switch checked={data.preventSleep} onCheckedChange={(v) => set({ preventSleep: v })} aria-label="Keep the Mac awake" />
         </Row>
+        <Row label="Ask before stopping with players online" description="A last check before the Stop button disconnects people.">
+          <Switch checked={prefs.confirmStopWithPlayers} onCheckedChange={(v) => setPrefs({ confirmStopWithPlayers: v })} aria-label="Ask before stopping with players online" />
+        </Row>
       </Group>
       <p className="mt-4 px-0.5 text-sm text-fg-3">Closing the window keeps servers running. Quit with ⌘Q to stop them all.</p>
     </>
@@ -199,10 +219,12 @@ function GeneralSection() {
 // --------------------------------------------------------------- appearance
 
 const SIZES = [
-  { value: '0.9', label: 'Small' },
-  { value: '1', label: 'Default' },
-  { value: '1.1', label: 'Large' },
-  { value: '1.2', label: 'Larger' }
+  { value: '0.8', label: '80%' },
+  { value: '0.9', label: '90%' },
+  { value: '1', label: '100%' },
+  { value: '1.1', label: '110%' },
+  { value: '1.2', label: '120%' },
+  { value: '1.3', label: '130%' }
 ]
 
 function AppearanceSection() {
@@ -217,10 +239,52 @@ function AppearanceSection() {
         ))}
       </div>
 
+      <Heading title="Accent color" description="Buttons, switches, sliders and selection." />
+      <div className="flex flex-wrap gap-3 px-0.5" role="radiogroup" aria-label="Accent color">
+        {(Object.keys(ACCENTS) as AccentId[]).map((id) => (
+          <button
+            key={id}
+            role="radio"
+            aria-checked={a.accent === id}
+            aria-label={ACCENTS[id].label}
+            title={ACCENTS[id].label}
+            onClick={() => setAppearance({ accent: id })}
+            className={cn(
+              'size-7 rounded-full transition-shadow',
+              a.accent === id ? 'shadow-[0_0_0_2px_var(--color-canvas),0_0_0_4px_var(--color-fg-2)]' : 'hover:shadow-[0_0_0_2px_var(--color-canvas),0_0_0_4px_rgb(var(--tint-rgb)/0.2)]'
+            )}
+            style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${ACCENTS[id].dark} 80%, white), ${ACCENTS[id].dark})` }}
+          />
+        ))}
+      </div>
+
       <Heading title="Interface" />
       <Group>
         <Row label="Text size" description="Scales the whole window: text, controls and spacing.">
           <Segmented label="Text size" value={size} options={SIZES} onValueChange={(v) => setAppearance({ zoom: Number(v) })} />
+        </Row>
+        <Row label="Font" description="Inter, or the Mac’s own San Francisco.">
+          <Segmented
+            label="Font"
+            value={a.font}
+            onValueChange={(v) => setAppearance({ font: v as Appearance['font'] })}
+            options={[
+              { value: 'inter', label: 'Inter' },
+              { value: 'system', label: 'San Francisco' }
+            ]}
+          />
+        </Row>
+        <Row label="Corners" description="How round buttons, fields and menus are.">
+          <Segmented
+            label="Corners"
+            value={a.corners}
+            onValueChange={(v) => setAppearance({ corners: v as Appearance['corners'] })}
+            options={[
+              { value: 'square', label: 'Square' },
+              { value: 'default', label: 'Default' },
+              { value: 'round', label: 'Round' }
+            ]}
+          />
         </Row>
         <Row label="Increase contrast" description="Stronger dividers and brighter secondary text.">
           <Switch checked={a.contrast === 'high'} onCheckedChange={(v) => setAppearance({ contrast: v ? 'high' : 'normal' })} aria-label="Increase contrast" />
@@ -238,6 +302,18 @@ function AppearanceSection() {
         <Row label="Syntax colors" description="Colors names, numbers, links and errors. Warnings and errors stay colored either way.">
           <Switch checked={a.consoleColors} onCheckedChange={(v) => setAppearance({ consoleColors: v })} aria-label="Syntax colors" />
         </Row>
+        <Row label="Console font">
+          <Segmented
+            label="Console font"
+            value={a.consoleFont}
+            onValueChange={(v) => setAppearance({ consoleFont: v as Appearance['consoleFont'] })}
+            options={[
+              { value: 'jetbrains', label: 'JetBrains Mono' },
+              { value: 'sf-mono', label: 'SF Mono' },
+              { value: 'menlo', label: 'Menlo' }
+            ]}
+          />
+        </Row>
         <Row label="Console text size">
           <NumberField value={a.consoleSize} min={10} max={18} unit="px" onChange={(v) => setAppearance({ consoleSize: v })} aria-label="Console text size" />
         </Row>
@@ -248,7 +324,7 @@ function AppearanceSection() {
         <Button
           size="sm"
           variant="ghost"
-          onClick={() => setAppearance({ theme: 'dark', zoom: 1, contrast: 'normal', reduceMotion: false, sidebarArt: true, consoleColors: true, consoleSize: 13 })}
+          onClick={() => setAppearance(APPEARANCE_DEFAULTS)}
         >
           Restore defaults
         </Button>
@@ -350,7 +426,7 @@ const SHORTCUTS: { group: string; items: [string, string][] }[] = [
       ['Play', '⌘R'],
       ['Quit the game', '⌘.'],
       ['New offline account', '⌘N'],
-      ['Play, Library, Discover, Versions, Console, Accounts', '⌘1–6']
+      ['Play, Library, Discover, Versions, Files, Console, Accounts', '⌘1–7']
     ]
   },
   {
