@@ -17,6 +17,7 @@ import { KIND_TECH, STATUS as SERVER_STATUS } from '@/lib/status'
 import { Progress } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
 import { cn, formatBytes, formatMemory, tildify } from '@/lib/utils'
+import { useNewLook } from '@/lib/appearance'
 
 interface Props {
   launcher: Launcher
@@ -233,9 +234,12 @@ function NeedsAttention({ launcher, onNewAccount }: Pick<Props, 'launcher' | 'on
 // ----------------------------------------------------------------- console
 
 function ConsolePanel({ launcher, onNavigate }: { launcher: Launcher; onNavigate: (v: View) => void }) {
-  const tail = launcher.lines.slice(-9)
+  // The new look stretches the console down its column, so it shows more of the log.
+  const newLook = useNewLook()
+  const tail = launcher.lines.slice(newLook ? -40 : -9)
   return (
     <Panel
+      className="ms-console"
       title="Console"
       meta={launcher.game.running ? `pid ${launcher.game.game?.pid}` : undefined}
       action={
@@ -245,7 +249,7 @@ function ConsolePanel({ launcher, onNavigate }: { launcher: Launcher; onNavigate
       }
     >
       <div
-        className="selectable min-h-[150px] rounded-[10px] bg-tint/[0.025] px-1 py-2 font-mono"
+        className="ms-console-well selectable min-h-[150px] rounded-[10px] bg-tint/[0.025] px-1 py-2 font-mono"
         style={{ fontSize: 'calc(var(--console-size) - 1px)', lineHeight: '1.6' }}
       >
         {tail.length === 0 ? (

@@ -6,6 +6,7 @@ import { useLauncherContext } from '@/lib/launcher-context'
 import { cn, errorMessage } from '@/lib/utils'
 import { gameStatus } from './LaunchControls'
 import { Button } from './ui/button'
+import { useNewLook } from '@/lib/appearance'
 
 // Where the launcher and the servers meet: open the game straight into one of your
 // servers, starting the server first if it isn't running.
@@ -89,6 +90,9 @@ export function PlayOnServerButton({ server, className, size }: { server: Server
   const busy = joining === server.config.id
   const blocker = joinBlocker(server)
   const gameOpen = gameStatus(launcher) !== 'ready'
+  // In a list (small), the new look keeps it quiet so the page's own Play stays the one filled button.
+  const newLook = useNewLook()
+  const filled = running && !(newLook && size === 'sm')
   const tip =
     blocker ??
     (gameOpen
@@ -99,7 +103,7 @@ export function PlayOnServerButton({ server, className, size }: { server: Server
 
   return (
     <Button
-      variant={running ? 'primary' : 'secondary'}
+      variant={filled ? 'primary' : 'secondary'}
       size={size === 'sm' ? 'sm' : 'md'}
       className={cn(size !== 'sm' && 'h-9 px-4', className)}
       disabled={!!blocker || gameOpen || (joining !== null && !busy) || busy}

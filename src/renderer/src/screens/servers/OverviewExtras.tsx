@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useData, useLog, useSystemInfo } from '@/lib/hooks'
 import { ADDON_NOUN, KIND_TECH, joinAddress } from '@/lib/status'
 import { setSubTab } from '@/lib/subtabs'
+import { useNewLook } from '@/lib/appearance'
 import { cn, errorMessage, formatAgo, formatBytes, formatMemory } from '@/lib/utils'
 
 const DAY = 86_400_000
@@ -254,6 +255,8 @@ export function InviteButton({ server, small }: { server: ServerSummary; small?:
   const { config } = server
   const address = config.tunnel.enabled && config.tunnel.address ? config.tunnel.address : info?.lanAddress ? joinAddress(info.lanAddress, config.port) : null
   const [copied, setCopied] = useState(false)
+  // The new look keeps Play as the page's one filled button.
+  const newLook = useNewLook()
   if (!address) return null
   const mods = config.kind === 'fabric' || config.kind === 'forge' || config.kind === 'neoforge'
   const message = [
@@ -264,7 +267,7 @@ export function InviteButton({ server, small }: { server: ServerSummary; small?:
   ].join('\n')
   return (
     <Button
-      variant="primary"
+      variant={newLook ? 'secondary' : 'primary'}
       size={small ? 'sm' : 'md'}
       tip="A ready-to-send message with the address and version"
       onClick={async () => {

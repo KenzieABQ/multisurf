@@ -94,7 +94,7 @@ export function Sidebar(p: Props) {
   const running = servers.filter((s) => s.state.status === 'running' || s.state.status === 'starting')
 
   return (
-    <aside className="relative flex h-full w-full flex-col border-r border-tint/[0.11] bg-canvas">
+    <aside className="ms-sidebar relative flex h-full w-full flex-col border-r border-tint/[0.11] bg-canvas">
       <NightSky className="absolute inset-x-0 top-0 h-[150px]" />
       <div
         data-tauri-drag-region

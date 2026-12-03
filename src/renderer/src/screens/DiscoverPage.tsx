@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { useSubTab } from '@/lib/subtabs'
 import { Select } from '@/components/ui/select'
 import { ProjectSheet } from './ProjectSheet'
+import { useNewLook } from '@/lib/appearance'
 
 const KIND: Record<Exclude<ProjectType, 'modpack'>, ContentKind> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }
 const NOUN: Record<ProjectType, string> = { modpack: 'modpacks', mod: 'mods', resourcepack: 'resource packs', shader: 'shaders' }
@@ -240,6 +241,9 @@ function HitAction({
   onInstall: () => void
   onOpen: (instanceId: string) => void
 }) {
+  // The new look keeps one filled button a screen: a list row's Install is quiet, the project page's is filled.
+  const newLook = useNewLook()
+  const filled = type === 'modpack' && (!newLook || size === 'md')
   if (done && type === 'modpack')
     return (
       <Button size={size} onClick={() => onOpen(done)}>
@@ -255,7 +259,7 @@ function HitAction({
       </span>
     )
   return (
-    <Button size={size} variant={type === 'modpack' ? 'primary' : 'secondary'} disabled={busy || !!job} onClick={onInstall} tip={job}>
+    <Button size={size} variant={filled ? 'primary' : 'secondary'} disabled={busy || !!job} onClick={onInstall} tip={job}>
       {busy || job ? <Loader2 className="animate-spin" /> : <Download />}
       {job ? 'Installing' : type === 'modpack' ? 'Install' : 'Add'}
     </Button>

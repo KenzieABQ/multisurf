@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Coffee, Folder, Loader2, Gamepad2, Globe, HardDrive, Info, Keyboard, Monitor, Moon, Palette, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
+import { Coffee, FlaskConical, Folder, Loader2, Gamepad2, Globe, HardDrive, Info, Keyboard, Monitor, Moon, Palette, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AppSettings } from '@shared/types'
 import { AppIcon, Wordmark } from '@/components/chrome'
@@ -20,7 +20,7 @@ import { cn, errorMessage } from '@/lib/utils'
 import { JavaSection, GameSection } from '../LauncherSettings'
 import { PlayitLogo } from './TunnelSection'
 
-type SectionId = 'general' | 'game' | 'java' | 'appearance' | 'shortcuts' | 'playit' | 'storage' | 'about'
+type SectionId = 'general' | 'game' | 'java' | 'appearance' | 'shortcuts' | 'playit' | 'storage' | 'labs' | 'about'
 
 interface SectionDef {
   id: SectionId
@@ -38,6 +38,7 @@ const SECTIONS: SectionDef[] = [
   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard />, keywords: 'keys keybindings hotkeys' },
   { id: 'playit', label: 'playit.gg', icon: <Globe />, keywords: 'tunnel public address account link unlink' },
   { id: 'storage', label: 'Storage', icon: <HardDrive />, keywords: 'data folder finder disk location' },
+  { id: 'labs', label: 'Labs', icon: <FlaskConical />, keywords: 'experimental experiments beta preview new look spruce redesign green' },
   { id: 'about', label: 'About', icon: <Info />, keywords: 'version electron' }
 ]
 
@@ -147,6 +148,7 @@ export function AppSettingsDialog({ serverId }: { serverId: string | null }) {
               {current.id === 'shortcuts' && <ShortcutsSection />}
               {current.id === 'playit' && <PlayitSection serverId={serverId} />}
               {current.id === 'storage' && <StorageSection />}
+              {current.id === 'labs' && <LabsSection />}
               {current.id === 'about' && <AboutSection />}
             </div>
           </div>
@@ -239,8 +241,11 @@ function AppearanceSection() {
         ))}
       </div>
 
-      <Heading title="Accent color" description="Buttons, switches, sliders and selection." />
-      <div className="flex flex-wrap gap-3 px-0.5" role="radiogroup" aria-label="Accent color">
+      <Heading
+        title="Accent color"
+        description={a.newLook ? 'The new look uses the sapling’s green. Turn it off in Labs to pick a color.' : 'Buttons, switches, sliders and selection.'}
+      />
+      <div className={cn('flex flex-wrap gap-3 px-0.5', a.newLook && 'pointer-events-none opacity-35')} role="radiogroup" aria-label="Accent color" aria-disabled={a.newLook || undefined}>
         {(Object.keys(ACCENTS) as AccentId[]).map((id) => (
           <button
             key={id}
@@ -289,7 +294,7 @@ function AppearanceSection() {
         <Button
           size="sm"
           variant="ghost"
-          onClick={() => setAppearance(APPEARANCE_DEFAULTS)}
+          onClick={() => setAppearance({ ...APPEARANCE_DEFAULTS, newLook: a.newLook })}
         >
           Restore defaults
         </Button>
@@ -343,7 +348,7 @@ function Mini({ dark, className }: { dark: boolean; className?: string }) {
         <span className="block h-[9%] w-[45%] rounded-full" style={{ background: c.strong }} />
         <span className="block h-[30%] rounded-[4px]" style={{ background: c.line }} />
         <span className="flex gap-[6%]">
-          <span className="block h-[11px] w-[38%] rounded-[3px] bg-[#3b7cf6]" />
+          <span className="block h-[11px] w-[38%] rounded-[3px] bg-accent" />
           <span className="block h-[11px] w-[28%] rounded-[3px]" style={{ background: c.line }} />
         </span>
       </span>
@@ -372,6 +377,26 @@ function ConsolePreview({ a }: { a: Appearance }) {
       {line('14:03:52', 'INFO', 'var(--log-cyan)', <>{tint('var(--log-purple)', '<Steve>')} anyone up for the nether?</>)}
       {line('14:05:09', 'WARN', 'var(--log-yellow)', <span style={{ color: 'var(--log-yellow)' }}>Can't keep up! Is the server overloaded?</span>)}
     </div>
+  )
+}
+
+// --------------------------------------------------------------------- labs
+
+function LabsSection() {
+  const a = useAppearance()
+  return (
+    <>
+      <p className="mt-3 px-0.5 text-sm text-fg-3">Things still being worked on. They may change or go away, and each one can be turned off here.</p>
+      <Heading title="Experimental" />
+      <Group>
+        <Row
+          label="New look"
+          description="Spruce: the sapling’s green on black, Host Grotesk type, flat rounded buttons and outlined cards, to match the icon and the website. Replaces the accent color while it’s on."
+        >
+          <Switch checked={a.newLook} onCheckedChange={(v) => setAppearance({ newLook: v })} aria-label="New look" />
+        </Row>
+      </Group>
+    </>
   )
 }
 

@@ -15,6 +15,8 @@ export interface Appearance {
   consoleSize: number
   /** Color of buttons, switches and selection. */
   accent: AccentId
+  /** Labs: the experimental Spruce look, in the icon's and the website's colours. */
+  newLook: boolean
 }
 
 export type AccentId = 'blue' | 'purple' | 'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'graphite'
@@ -39,8 +41,12 @@ export const DEFAULTS: Appearance = {
   sidebarArt: true,
   consoleColors: true,
   consoleSize: 13,
-  accent: 'blue'
+  accent: 'blue',
+  newLook: false
 }
+
+/** The Spruce look's own accent: the sapling's green, as on the website. */
+export const SPRUCE_ACCENT = { dark: '#7fbf7a', light: '#3d7a3a' }
 const KEY = 'appearance'
 
 let current: Appearance = load()
@@ -64,16 +70,19 @@ function apply(): void {
   root.dataset.theme = resolvedTheme()
   root.dataset.contrast = current.contrast
   root.dataset.motion = current.reduceMotion ? 'reduce' : 'full'
+  root.dataset.look = current.newLook ? 'spruce' : 'classic'
   root.style.setProperty('--console-size', `${current.consoleSize}px`)
   // macOS draws the traffic lights at a fixed spot in the window, unaffected by the
   // interface size. Zoom scales every CSS pixel, so the title bar is sized in
   // un-zoomed pixels to keep the buttons centred in it and clear of the content.
   const zoom = Math.min(1.3, Math.max(0.8, current.zoom || 1))
   // Inline values beat the theme's stylesheet, so these follow light and dark too.
-  const accent = ACCENTS[current.accent] ?? ACCENTS.blue
+  const accent = current.newLook ? SPRUCE_ACCENT : (ACCENTS[current.accent] ?? ACCENTS.blue)
   const accentColor = root.dataset.theme === 'light' ? accent.light : accent.dark
   root.style.setProperty('--color-accent', accentColor)
   root.style.setProperty('--color-accent-strong', `color-mix(in srgb, ${accentColor} 86%, black)`)
+  // Text on a filled accent: dark on Spruce's light green, white on the classic accents.
+  root.style.setProperty('--color-on-accent', current.newLook && root.dataset.theme !== 'light' ? '#071007' : '#ffffff')
   root.style.setProperty('--titlebar-h', `${52 / zoom}px`)
   // The buttons end about 74pt in; leave a clear gap before the sidebar button.
   root.style.setProperty('--traffic-w', `${100 / zoom}px`)
@@ -85,6 +94,11 @@ export function setAppearance(patch: Partial<Appearance>): void {
   current = { ...current, ...patch }
   localStorage.setItem(KEY, JSON.stringify(current))
   apply()
+}
+
+/** True while the Labs look is on, for the few places where it changes layout, not only colour. */
+export function useNewLook(): boolean {
+  return useAppearance().newLook
 }
 
 export function useAppearance(): Appearance {

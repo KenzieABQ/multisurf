@@ -112,7 +112,7 @@ export function TitleBar({ title, actions, bordered }: { title: ReactNode; actio
             </span>
           </>
         )}
-        <h1 data-tauri-drag-region className="truncate font-semibold tracking-[-0.01em]">
+        <h1 data-tauri-drag-region className="ms-title truncate font-semibold tracking-[-0.01em]">
           {title}
         </h1>
       </nav>

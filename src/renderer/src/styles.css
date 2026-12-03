@@ -43,6 +43,8 @@
   /* The accent: blue, kept to filled buttons, switches, sliders and selection. */
   --color-accent: #3b7cf6;
   --color-accent-strong: #2f6de0;
+  /* Text and icons on a filled accent. */
+  --color-on-accent: #ffffff;
 
   --color-success: #30d158;
   --color-warning: #ffd60a;
@@ -167,7 +169,7 @@
     background: linear-gradient(to bottom, var(--btn-top-hover), var(--btn-bottom-hover));
   }
   .btn-primary {
-    color: #fff;
+    color: var(--color-on-accent);
     background: linear-gradient(to bottom, color-mix(in srgb, var(--color-accent) 82%, white), var(--color-accent));
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.22),
@@ -328,3 +330,260 @@
 .project-body th, .project-body td { border: 1px solid var(--color-separator); padding: 0.3em 0.6em; }
 .project-body center, .project-body [align='center'] { text-align: center; }
 .project-body iframe { display: none; }
+
+/* ------------------------------------------------------------------ Labs: Spruce
+ * The experimental look (Settings › Labs › New look), sets data-look="spruce" on <html>.
+ * Built from the app icon and the website: the sapling's green on black, Host Grotesk,
+ * flat pill buttons, cards with a hairline instead of a faint fill. Unlayered on purpose,
+ * so these win over the utility classes they restyle. Classic is untouched.
+ */
+:root[data-look='spruce'] {
+  --font-sans: 'Host Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Host Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #000000;
+  --color-raised: #0b0d0b;
+  --color-menu: #121512;
+  --color-fill: rgb(220 240 220 / 0.065);
+  --color-fill-strong: rgb(220 240 220 / 0.11);
+  --color-hover: rgb(200 235 200 / 0.05);
+  --color-selected: rgb(127 191 122 / 0.13);
+  --color-separator: rgb(220 240 220 / 0.075);
+
+  --color-fg: #f2f4f1;
+  --color-fg-2: #a4aaa3;
+  --color-fg-3: #6d746c;
+
+  /* Status colours kept apart from the sage accent: a brighter, bluer green for "running". */
+  --color-success: #3ddc84;
+  --color-warning: #f5c84c;
+  --color-danger: #ff5f57;
+  --color-info: #79c7e8;
+
+  --radius-control: 10px;
+  --radius-menu: 14px;
+
+  --sp-surface: #0a0c0a;
+  --sp-surface-2: #101310;
+  --sp-line: rgb(220 240 220 / 0.08);
+  --sp-line-strong: rgb(220 240 220 / 0.14);
+  --sp-sidebar: #050605;
+
+  --btn-top: rgb(220 240 220 / 0.075);
+  --btn-bottom: rgb(220 240 220 / 0.075);
+  --btn-top-hover: rgb(220 240 220 / 0.12);
+  --btn-bottom-hover: rgb(220 240 220 / 0.12);
+  --seg-on: rgb(220 240 220 / 0.14);
+  --scrim: rgb(0 0 0 / 0.7);
+}
+:root[data-look='spruce'][data-theme='light'] {
+  --color-canvas: #f5f6f3;
+  --color-raised: #ffffff;
+  --color-menu: #ffffff;
+  --color-fill: rgb(20 40 20 / 0.05);
+  --color-fill-strong: rgb(20 40 20 / 0.085);
+  --color-hover: rgb(20 40 20 / 0.04);
+  --color-selected: rgb(61 122 58 / 0.12);
+  --color-separator: rgb(20 40 20 / 0.08);
+  --color-fg: #0d110d;
+  --color-fg-2: #4d554c;
+  --color-fg-3: #7d857c;
+  --color-success: #1f9d55;
+  --color-warning: #a67c00;
+  --color-danger: #d92d20;
+  --color-info: #0a74da;
+  --sp-surface: #ffffff;
+  --sp-surface-2: #fbfcfa;
+  --sp-line: rgb(20 40 20 / 0.09);
+  --sp-line-strong: rgb(20 40 20 / 0.16);
+  --sp-sidebar: #eceee9;
+  --btn-top: #ffffff;
+  --btn-bottom: #ffffff;
+  --btn-top-hover: #f3f5f1;
+  --btn-bottom-hover: #f3f5f1;
+  --seg-on: #ffffff;
+  --scrim: rgb(10 20 10 / 0.25);
+}
+:root[data-look='spruce'][data-contrast='high'] {
+  --sp-line: rgb(var(--tint-rgb) / 0.2);
+  --sp-line-strong: rgb(var(--tint-rgb) / 0.3);
+}
+
+/* Type: Host Grotesk throughout, headings set tighter like the website's. */
+:root[data-look='spruce'] body {
+  font-feature-settings: 'ss01', 'tnum' 0;
+  letter-spacing: -0.003em;
+}
+:root[data-look='spruce'] :is(h1, h2, h3).text-2xl,
+:root[data-look='spruce'] :is(h1, h2, h3).text-3xl,
+:root[data-look='spruce'] .text-3xl {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+:root[data-look='spruce'] :is(h1, h2, h3).text-2xl {
+  font-size: 30px;
+  line-height: 36px;
+}
+:root[data-look='spruce'] .ms-heading,
+:root[data-look='spruce'] .ms-title {
+  font-weight: 560;
+  letter-spacing: -0.012em;
+}
+:root[data-look='spruce'] .ms-title {
+  color: var(--color-fg-2);
+  font-weight: 500;
+}
+:root[data-look='spruce'] .font-mono {
+  letter-spacing: 0;
+}
+
+/* Buttons: flat pills. Primary is the sapling's green with dark text, secondary a quiet tint. */
+:root[data-look='spruce'] :is(.btn-primary, .btn-secondary, .btn-danger) {
+  border-radius: 999px;
+  box-shadow: none;
+}
+:root[data-look='spruce'] .btn-primary {
+  background: var(--color-accent);
+  font-weight: 600;
+}
+:root[data-look='spruce'] .btn-primary:hover {
+  background: color-mix(in srgb, var(--color-accent) 86%, white);
+}
+:root[data-look='spruce'][data-theme='light'] .btn-primary:hover {
+  background: color-mix(in srgb, var(--color-accent) 88%, black);
+}
+:root[data-look='spruce'] .btn-secondary {
+  background: var(--btn-top);
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+}
+:root[data-look='spruce'] .btn-secondary:hover {
+  background: var(--btn-top-hover);
+}
+:root[data-look='spruce'] .btn-danger {
+  background: color-mix(in srgb, var(--color-danger) 13%, transparent);
+}
+:root[data-look='spruce'] :is(.btn-primary, .btn-secondary, .btn-danger):not(:disabled):hover {
+  transform: translateY(-1px);
+}
+:root[data-look='spruce'] :is(.btn-primary, .btn-secondary, .btn-danger):not(:disabled):active {
+  transform: translateY(0) scale(0.98);
+}
+:root[data-look='spruce'] .btn-primary:disabled {
+  background: var(--color-fill-strong);
+  color: var(--color-fg-3);
+  opacity: 1;
+}
+
+/* Cards: a solid surface and a hairline, so they read on pure black. */
+:root[data-look='spruce'] .ms-panel {
+  background: var(--sp-surface);
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+  border-radius: 18px;
+}
+:root[data-look='spruce'] .ms-panel > header {
+  min-height: 48px;
+  padding-top: 4px;
+}
+:root[data-look='spruce'] .ms-group {
+  background: var(--sp-surface);
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+  border-radius: 14px;
+}
+/* Insets inside a card (the console well, stat tiles) sit one step up. */
+:root[data-look='spruce'] .ms-panel :is(.bg-fill, [class*='bg-tint/']) {
+  background: var(--sp-surface-2);
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+}
+
+/* Play page: the console card runs down its column instead of leaving it half empty. */
+:root[data-look='spruce'] .ms-console {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+:root[data-look='spruce'] .ms-console > div:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+:root[data-look='spruce'] .ms-console-well {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  max-height: 560px;
+}
+
+/* Sidebar: a darker strip, the active page marked in green. */
+:root[data-look='spruce'] .ms-sidebar {
+  background: var(--sp-sidebar);
+  border-color: var(--sp-line);
+}
+:root[data-look='spruce'] .ms-sidebar [aria-current='page'] {
+  background: var(--color-selected);
+  color: var(--color-fg);
+}
+:root[data-look='spruce'] .ms-sidebar [aria-current='page'] svg {
+  color: var(--color-accent);
+}
+:root[data-look='spruce'] .ms-sidebar [role='radiogroup'] {
+  background: rgb(var(--tint-rgb) / 0.05);
+  border-radius: 999px;
+}
+:root[data-look='spruce'] .ms-sidebar [role='radiogroup'] > button {
+  border-radius: 999px;
+}
+
+/* Segmented controls and switches follow the pill shape. */
+:root[data-look='spruce'] [role='radiogroup'].inline-flex {
+  border-radius: 999px;
+}
+:root[data-look='spruce'] [role='radiogroup'].inline-flex > button {
+  border-radius: 999px;
+}
+:root[data-look='spruce'] [role='switch'][data-state='checked'] > span {
+  background: var(--color-on-accent);
+}
+
+/* Fields: a green ring on focus, drawn on the field's box (a search box is a label around a bare input). */
+:root[data-look='spruce'] label:has(> input:focus-visible) {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+:root[data-look='spruce'] label > input:focus-visible,
+:root[data-look='spruce'] .relative > input.pl-8:focus-visible {
+  outline: none;
+}
+:root[data-look='spruce'] .relative:has(> input.pl-8:focus-visible) > input {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+/* Menus, sheets and the settings window get the same hairline as cards. */
+:root[data-look='spruce'] [role='menu'],
+:root[data-look='spruce'] [role='listbox'],
+:root[data-look='spruce'] [role='dialog'] {
+  box-shadow:
+    0 0 0 1px var(--sp-line-strong),
+    0 30px 80px var(--drop-strong);
+}
+
+/* Small caps labels read as shouting next to the rest; sentence case instead. */
+:root[data-look='spruce'] .uppercase.tracking-wide {
+  text-transform: none;
+  letter-spacing: -0.005em;
+  font-size: var(--text-base);
+  color: var(--color-fg);
+}
+
+:root[data-look='spruce'] ::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+:root[data-look='spruce'] :focus-visible {
+  outline-color: color-mix(in srgb, var(--color-accent) 75%, transparent);
+}
+:root[data-look='spruce'] .ms-console-well:has(> p) {
+  justify-content: flex-start;
+}

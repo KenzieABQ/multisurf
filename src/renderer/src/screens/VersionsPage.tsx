@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSubTab } from '@/lib/subtabs'
 import { cn, formatDate } from '@/lib/utils'
+import { useNewLook } from '@/lib/appearance'
 
 type Filter = 'release' | 'snapshot' | 'old' | 'installed'
 
@@ -39,6 +40,8 @@ export function VersionsPage({
   onHostServer: (versionId: string) => void
 }) {
   const { versions, versionsLoading, selectedVersion } = launcher
+  // The title bar already has a filled Play; the new look keeps the row's quiet.
+  const newLook = useNewLook()
   const [filter] = useSubTab<Filter>('play:versions')
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query.trim().toLowerCase())
@@ -124,7 +127,7 @@ export function VersionsPage({
                     )}
                     <Button
                       size="sm"
-                      variant={selected ? 'primary' : 'secondary'}
+                      variant={selected && !newLook ? 'primary' : 'secondary'}
                       className={cn('transition-opacity', !selected && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
                       disabled={!canPlay}
                       onClick={(e) => {

@@ -143,7 +143,7 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                   <span
                     className={cn(
                       'flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
-                      done ? 'bg-accent text-white' : current ? 'bg-tint/20 text-fg' : 'bg-fill text-fg-3'
+                      done ? 'bg-accent text-on-accent' : current ? 'bg-tint/20 text-fg' : 'bg-fill text-fg-3'
                     )}
                   >
                     {done ? <Check className="size-3" strokeWidth={3.5} /> : i + 1}
@@ -397,7 +397,7 @@ function StyleCard({ icon, title, tech, text, selected, onSelect }: { icon: Reac
         </span>
         <span className="mt-0.5 block text-sm text-fg-2">{text}</span>
       </span>
-      <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', selected ? 'bg-accent text-white' : 'bg-fill-strong')}>
+      <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', selected ? 'bg-accent text-on-accent' : 'bg-fill-strong')}>
         {selected && <Check className="size-3" strokeWidth={3.5} />}
       </span>
     </button>

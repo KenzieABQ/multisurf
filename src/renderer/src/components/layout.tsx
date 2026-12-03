@@ -43,7 +43,7 @@ export function Section({ title, description, action, children, className }: Sec
       {(title || description || action) && (
         <div className="mb-2.5 flex items-end justify-between gap-4 px-0.5">
           <div className="min-w-0">
-            {title && <h2 className="text-base font-semibold">{title}</h2>}
+            {title && <h2 className="ms-heading text-base font-semibold">{title}</h2>}
             {description && <p className="mt-0.5 text-sm text-fg-3">{description}</p>}
           </div>
           {action && <div className="flex shrink-0 items-center gap-1.5">{action}</div>}
@@ -56,7 +56,7 @@ export function Section({ title, description, action, children, className }: Sec
 
 /** Grouped rows, like System Settings: a faint fill and hairlines between rows, no outline. */
 export function Group({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('divide-y divide-separator rounded-[10px] bg-tint/[0.035]', className)}>{children}</div>
+  return <div className={cn('ms-group divide-y divide-separator rounded-[10px] bg-tint/[0.035]', className)}>{children}</div>
 }
 
 interface PanelProps {
@@ -74,10 +74,10 @@ interface PanelProps {
 export function Panel({ title, meta, action, flush, children, className }: PanelProps) {
   const header = title || action
   return (
-    <section className={cn('rounded-[14px] bg-tint/[0.035]', className)}>
+    <section className={cn('ms-panel rounded-[14px] bg-tint/[0.035]', className)}>
       {header && (
         <header className="flex min-h-11 items-center justify-between gap-3 pl-4 pr-2.5 pt-0.5">
-          <h2 className="flex min-w-0 items-baseline gap-2 text-base font-semibold">
+          <h2 className="ms-heading flex min-w-0 items-baseline gap-2 text-base font-semibold">
             {title}
             {meta && <span className="truncate text-sm font-normal text-fg-3">{meta}</span>}
           </h2>

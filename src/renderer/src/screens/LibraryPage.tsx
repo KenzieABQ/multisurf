@@ -29,6 +29,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { InstanceAvatar, VersionAvatar } from '@/components/version-icons'
+import { useNewLook } from '@/lib/appearance'
 
 interface Props {
   launcher: Launcher
@@ -314,6 +315,7 @@ const DISCOVER_TYPE: Partial<Record<ContentKind, ProjectType>> = { mods: 'mod', 
 const EXTENSIONS: Partial<Record<ContentKind, string[]>> = { mods: ['jar'], resourcepacks: ['zip'], shaderpacks: ['zip'] }
 
 function InstanceView({ launcher, actions, instanceId, onOpen, onDiscover, onFiles }: Props & { instanceId: string }) {
+  const newLook = useNewLook()
   const isDefault = instanceId === 'default'
   const instance = isDefault ? null : (launcher.instances?.find((i) => i.id === instanceId) ?? null)
   const target: Target = instanceId
@@ -421,7 +423,8 @@ function InstanceView({ launcher, actions, instanceId, onOpen, onDiscover, onFil
     ])
 
   return (
-    <Page title={name} actions={actions} className="max-w-[1100px]">
+    // The header has its own Play; the new look leaves the title bar's copy out until the game runs.
+    <Page title={name} actions={newLook && gameStatus(launcher) === 'ready' ? undefined : actions} className="max-w-[1100px]">
       <div {...drop.handlers} className="relative">
         <DropOverlay show={drop.over} label={`Drop to add ${meta.noun}`} />
         <button onClick={() => onOpen(null)} className="mt-1 flex items-center gap-1.5 text-sm text-fg-3 transition-colors hover:text-fg">
