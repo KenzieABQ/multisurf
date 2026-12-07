@@ -54,6 +54,29 @@ export function mirrorsOf(url: string): string[] {
   }
 }
 
+/** Where downloads come from, chosen in the app's Settings › Launcher › Downloads:
+ *  'auto' (official, a mirror when that fails), 'official' (never a mirror) or 'mirror'
+ *  (mirrors first). The app passes it at start and sends `downloads:source` on a change. */
+export type DownloadSource = 'auto' | 'official' | 'mirror'
+
+let source: DownloadSource = parseSource(process.env.MULTISURF_DOWNLOAD_SOURCE)
+
+function parseSource(value: unknown): DownloadSource {
+  return value === 'official' || value === 'mirror' ? value : 'auto'
+}
+
+export function setDownloadSource(value: unknown): DownloadSource {
+  source = parseSource(value)
+  return source
+}
+
+/** Every place to get `url` from, in the order to try them. */
+export function candidatesOf(url: string, noMirrors = false): string[] {
+  if (noMirrors || source === 'official') return [url]
+  const mirrors = mirrorsOf(url)
+  return source === 'mirror' ? [...mirrors, url] : [url, ...mirrors]
+}
+
 /** A refusal, a server error, or a filter's own web page instead of the file. */
 export function worthRetrying(status: number, contentType: string | null): boolean {
   if ([403, 407, 429, 451].includes(status) || status >= 500) return true

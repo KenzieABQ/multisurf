@@ -17,6 +17,7 @@ import type { BackupService } from './backups'
 import { FileService, serverRoots } from './file-manager'
 import { gameRoots, isGameScope } from './game-files'
 import { getGameRules, setGameRule } from './gamerules'
+import { setDownloadSource } from './mirrors'
 import { installModrinth, searchModrinth } from './modrinth'
 import type { NetworkService } from './network'
 import type { TunnelService } from './tunnel'
@@ -147,6 +148,7 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
     await shell.openPath(app.getPath('userData'))
   })
   handle('app:settings:set', (_w, patch) => appSettings.set(obj(patch) as Partial<AppSettings>))
+  handle('downloads:source', (_w, value) => setDownloadSource(value))
   handle('icon:remove', (_w, sid) => removeServerIcon(manager, id(sid)))
 
   // Players

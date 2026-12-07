@@ -74,13 +74,35 @@ static AUTO_CHECK: AtomicBool = AtomicBool::new(true);
 /// The last version a notification was shown for, so each is announced once.
 static ANNOUNCED: Mutex<Option<String>> = Mutex::new(None);
 
+/// Checks again when the window comes to the front, at most every 10 minutes, so a
+/// new release shows up soon after it's published.
+pub fn check_on_focus(app: &AppHandle) {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    if cfg!(debug_assertions) || !AUTO_CHECK.load(Ordering::SeqCst) {
+        return;
+    }
+    {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(10 * 60)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Ok(Some(info)) = check_update(app.clone()).await {
+            announce(&app, info);
+        }
+    });
+}
+
 #[tauri::command]
 pub fn set_auto_update(enabled: bool) {
     AUTO_CHECK.store(enabled, Ordering::SeqCst);
 }
 
-/// Checks shortly after launch and then every six hours, tells the interface, and
-/// shows a notification when the window isn't in front. Development builds don't check.
+/// Checks shortly after launch and then every hour, tells the interface, and shows a
+/// notification when the window isn't in front. Development builds don't check.
 pub fn watch(app: AppHandle) {
     if cfg!(debug_assertions) {
         return;
@@ -95,7 +117,7 @@ pub fn watch(app: AppHandle) {
                     Err(e) => eprintln!("[updater] {e}"),
                 }
             }
-            tokio::time::sleep(Duration::from_secs(6 * 60 * 60)).await;
+            tokio::time::sleep(Duration::from_secs(60 * 60)).await;
         }
     });
 }

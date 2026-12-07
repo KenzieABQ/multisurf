@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
-import { mirrorsOf, worthRetrying } from './mirrors'
+import { candidatesOf, worthRetrying } from './mirrors'
 
 const run = promisify(execFile)
 
@@ -31,7 +31,7 @@ export interface RequestOptions {
 
 /** One request with all the fallbacks. Resolves with the first useful answer. */
 export async function request(url: string, opts: RequestOptions = {}): Promise<Response> {
-  const candidates = [url, ...(opts.noMirrors ? [] : mirrorsOf(url))]
+  const candidates = candidatesOf(url, opts.noMirrors)
   let firstError: unknown = null
   let lastResponse: Response | null = null
   for (const candidate of candidates) {
@@ -121,7 +121,7 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
   await mkdir(dirname(dest), { recursive: true })
   let firstError: unknown = null
   let answered: unknown = null
-  for (const candidate of [url, ...mirrorsOf(url)]) {
+  for (const candidate of candidatesOf(url)) {
     for (const via of [streamWithFetch, downloadWithCurl]) {
       try {
         await via(candidate, dest, opts)

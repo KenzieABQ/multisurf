@@ -110,6 +110,14 @@ impl EngineHost {
     }
 
     /// Ask the engine to save and stop everything, then close it. Waits up to `limit`.
+    /// Like `call`, but never starts the engine just for this.
+    pub async fn call_if_running(&self, app: &AppHandle, method: &str, args: Vec<Value>) -> Result<Option<Value>, String> {
+        if self.stdin.lock().await.is_none() {
+            return Ok(None);
+        }
+        self.call(app, method, args).await.map(Some)
+    }
+
     pub async fn shutdown(&self, app: &AppHandle, limit: Duration) {
         if self.stdin.lock().await.is_none() {
             return;
@@ -130,6 +138,7 @@ impl EngineHost {
             .env("MULTISURF_VERSION", LAUNCHER_VERSION)
             .env("MULTISURF_ENGINE_PACKAGED", if packaged { "1" } else { "0" })
             .env("MULTISURF_LOGIN_ITEM", if crate::shell::login_item_enabled(app) { "1" } else { "0" })
+            .env("MULTISURF_DOWNLOAD_SOURCE", crate::mirrors::source().name())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

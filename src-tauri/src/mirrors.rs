@@ -8,6 +8,7 @@
 //! The same table lives in the server engine's `src/main/mirrors.ts`.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -84,10 +85,57 @@ pub fn note_success(url: &str) {
     }
 }
 
-/// Every place to get `url` from, in the order to try them: the official site first,
-/// unless it failed in the last few minutes, then the mirrors.
+/// Where downloads come from, chosen in Settings › Launcher › Downloads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// The official sites, and a mirror only when they fail.
+    Auto,
+    /// Only Mojang's and the other projects' own sites, never a mirror.
+    Official,
+    /// Mirrors first, the official sites when a mirror fails.
+    Mirror,
+}
+
+impl Source {
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "official" => Self::Official,
+            "mirror" => Self::Mirror,
+            _ => Self::Auto,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Official => "official",
+            Self::Mirror => "mirror",
+        }
+    }
+}
+
+static SOURCE: AtomicU8 = AtomicU8::new(0);
+
+pub fn set_source(source: Source) {
+    SOURCE.store(source as u8, Ordering::Relaxed);
+}
+
+pub fn source() -> Source {
+    match SOURCE.load(Ordering::Relaxed) {
+        1 => Source::Official,
+        2 => Source::Mirror,
+        _ => Source::Auto,
+    }
+}
+
+/// Every place to get `url` from, in the order to try them. Automatic: the official
+/// site first, unless it failed in the last few minutes, then the mirrors.
 pub fn candidates(url: &str) -> Vec<String> {
     let mirrors = alternatives(url);
+    match source() {
+        Source::Official => return vec![url.to_string()],
+        Source::Mirror => return mirrors.into_iter().chain(std::iter::once(url.to_string())).collect(),
+        Source::Auto => {}
+    }
     let mut list: Vec<String> = Vec::with_capacity(mirrors.len() + 1);
     if recently_failed(&host_of(url)) {
         list.extend(mirrors.iter().filter(|m| !recently_failed(&host_of(m))).cloned());

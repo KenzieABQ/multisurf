@@ -26,6 +26,7 @@ let settings = {
   selectedInstance: null as string | null,
   showSnapshots: false,
   concurrency: 48,
+  downloadSource: "auto",
   patchLwjglArm64: true,
   windowWidth: null as number | null,
   windowHeight: null as number | null,

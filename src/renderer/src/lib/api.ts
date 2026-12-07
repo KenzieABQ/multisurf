@@ -27,6 +27,8 @@ export interface Settings {
   windowHeight: number | null;
   /** Start the game in fullscreen. */
   fullscreen: boolean;
+  /** Where every download comes from: the official sites, a mirror when they fail, or mirrors first. */
+  downloadSource: "auto" | "official" | "mirror";
 }
 
 export interface Profile {

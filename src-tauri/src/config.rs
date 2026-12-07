@@ -120,6 +120,9 @@ pub struct Settings {
     pub window_height: Option<u32>,
     /// Start the game in fullscreen.
     pub fullscreen: bool,
+    /// Where downloads come from: "auto", "official" or "mirror" (see mirrors.rs).
+    /// Applies to the game, Java, Modrinth and the servers.
+    pub download_source: String,
 }
 
 impl Default for Settings {
@@ -138,6 +141,7 @@ impl Default for Settings {
             window_width: None,
             window_height: None,
             fullscreen: false,
+            download_source: "auto".to_string(),
         }
     }
 }
@@ -152,6 +156,7 @@ impl Settings {
         self.game_dir = self.game_dir.filter(|p| !p.trim().is_empty());
         self.window_width = self.window_width.filter(|w| *w >= 320);
         self.window_height = self.window_height.filter(|h| *h >= 240);
+        self.download_source = crate::mirrors::Source::parse(&self.download_source).name().to_string();
         self
     }
 

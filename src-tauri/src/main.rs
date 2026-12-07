@@ -91,6 +91,9 @@ fn main() {
                     traffic_lights::place(&w);
                 }
             }
+            if let WindowEvent::Focused(true) = event {
+                updater::check_on_focus(window.app_handle());
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
                 if !QUITTING.load(Ordering::SeqCst) && app.state::<EngineHost>().servers_busy() {

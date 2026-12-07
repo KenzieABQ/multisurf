@@ -110,16 +110,17 @@ npm run dev
 
 ### Releasing and updates
 
-Multisurf updates itself from GitHub Releases (Tauri's updater). Unless it's switched off in Settings › About, each copy checks `releases/latest/download/latest.json` when it opens and every six hours, and shows a notice (and a notification, if the window isn't in front) when there's a newer version. The sidebar then offers **Update to x.y.z**. Updating downloads the new app, saves and stops running servers, and restarts. Copies from before 0.3.0 can't update themselves and need one manual install.
+Multisurf updates itself from GitHub Releases (Tauri's updater). Unless it's switched off in Settings › About, each copy checks `releases/latest/download/latest.json` when it opens, every hour, and when its window comes to the front, and shows a notice (and a notification, if the window isn't in front) when there's a newer version. The sidebar then offers **Update to x.y.z**. Updating downloads the new app, saves and stops running servers, and restarts. Copies from before 0.3.0 can't update themselves and need one manual install.
 
 Updates are signed. The private key is `~/.tauri/multisurf.key`, and the public key is in `src-tauri/tauri.conf.json`. **Keep a backup of the private key somewhere safe, and never commit it.** Without it, new versions can't update existing installs.
 
-To release:
+To release, write the notes to a file and run:
 
-1. Bump the version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (the `multisurf` entry) and `src-tauri/tauri.conf.json`, and commit.
-2. Write the release notes to a file, and run `RELEASE_NOTES=notes.md npm run dist` (the variable is the file's path). It signs with the key above and writes `dist/`: both disk images, both `.app.tar.gz` updates and `latest.json`.
-3. Run `cd src-tauri && cargo test release_signatures_verify -- --ignored` to check every signature the way the updater will.
-4. Push, tag `v<version>`, push the tag, and create the release with every file in `dist/`: `gh release create v<version> --verify-tag --title "Multisurf <version>" --notes-file notes.md dist/*`.
+```sh
+npm run release -- 0.3.11 notes.md
+```
+
+It bumps the version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`, builds and signs both Macs into `dist/` (`npm run dist`), checks every signature the way the updater will, then commits, tags `v<version>`, pushes and creates the GitHub release with every file in `dist/`. Copies of Multisurf find the update within the hour, or as soon as their window comes to the front (at most every 10 minutes).
 
 ### How it's built
 

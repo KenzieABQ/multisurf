@@ -120,6 +120,28 @@ export function GameSection() {
       <GameWindowPrefs />
       <Section className="mt-7" title="Downloads">
         <Group>
+          <Row
+            label="Download source"
+            description={
+              {
+                auto: "Mojang, Modrinth and the loaders’ own sites. If one is blocked or fails, a mirror takes over.",
+                official: "Only the official sites, never a mirror.",
+                mirror: "Mirrors first, for networks that block Minecraft. Every file is still checked against the official SHA-1."
+              }[settings.downloadSource ?? "auto"]
+            }
+          >
+            <Select
+              aria-label="Download source"
+              options={[
+                { value: "auto", label: "Automatic" },
+                { value: "official", label: "Official sites only" },
+                { value: "mirror", label: "Mirrors first" }
+              ]}
+              value={settings.downloadSource ?? "auto"}
+              onValueChange={(v) => set({ downloadSource: v as "auto" | "official" | "mirror" })}
+              className="w-[200px]"
+            />
+          </Row>
           <SliderRow
             label="Parallel downloads"
             description="Files fetched at once. Each is checked by SHA-1, so ones you have are skipped."

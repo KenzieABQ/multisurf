@@ -46,6 +46,7 @@ pub struct GameState {
 impl AppState {
     pub fn new(paths: Paths) -> Self {
         let settings: Settings = config::load_json::<Settings>(&paths.settings_file).sanitized();
+        crate::mirrors::set_source(crate::mirrors::Source::parse(&settings.download_source));
         let profiles: ProfileStore = config::load_json(&paths.profiles_file);
         Self {
             http: Downloader::http_client(),
@@ -84,9 +85,19 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 }
 
 #[tauri::command]
-pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<Settings> {
+pub fn save_settings(app: tauri::AppHandle, state: State<'_, AppState>, settings: Settings) -> Result<Settings> {
     let settings = settings.sanitized();
     config::save_json(&state.paths.settings_file, &settings)?;
+    let source = crate::mirrors::Source::parse(&settings.download_source);
+    if source != crate::mirrors::source() {
+        crate::mirrors::set_source(source);
+        // The servers' downloads follow it too; a stopped engine reads it when it starts.
+        tauri::async_runtime::spawn(async move {
+            use tauri::Manager;
+            let host = app.state::<crate::engine::EngineHost>();
+            let _ = host.call_if_running(&app, "downloads:source", vec![serde_json::json!(source.name())]).await;
+        });
+    }
     *lock(&state.settings) = settings.clone();
     Ok(settings)
 }
