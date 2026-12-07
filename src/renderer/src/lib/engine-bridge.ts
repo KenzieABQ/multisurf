@@ -21,7 +21,12 @@ const LOCAL = new Set(['app:settings', 'app:settings:set', 'app:info', 'app:show
 const isGameScope = (v: unknown) => typeof v === 'string' && v.startsWith('game:')
 
 const targetFor = (channel: string, args: unknown[]) => (LOCAL.has(channel) || isGameScope(args[0]) ? null : getTarget())
-const call = <T>(channel: string, ...args: unknown[]): Promise<T> => invoke<T>('engine_call', { method: channel, args, target: targetFor(channel, args) })
+const call = <T>(channel: string, ...args: unknown[]): Promise<T> => {
+  // A missing argument would arrive as null (JSON has no undefined), which the engine
+  // reads as a value it then refuses with "Invalid request.". Leave it out instead.
+  while (args.length && args[args.length - 1] === undefined) args.pop()
+  return invoke<T>('engine_call', { method: channel, args, target: targetFor(channel, args) })
+}
 
 const HOST_ONLY = 'That only works on the host Mac.'
 /** Runs `remoteFn` when another Mac's server is showing (and the scope isn't a game folder). */

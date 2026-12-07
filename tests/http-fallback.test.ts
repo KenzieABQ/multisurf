@@ -7,24 +7,35 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { downloadFile, fetchJson, request } from '../src/main/http'
 import { mirrorsOf, worthRetrying } from '../src/main/mirrors'
 
+const relayed = (url: string) => {
+  const u = new URL(url)
+  return `https://multisurf-relay.multisurf.workers.dev/h/${u.hostname}${u.pathname}${u.search}`
+}
+
 describe('mirrorsOf', () => {
-  it('maps official hosts to their mirrors', () => {
-    expect(mirrorsOf('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')).toEqual(['https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json'])
-    expect(mirrorsOf('https://piston-data.mojang.com/v1/objects/abc/server.jar')).toEqual(['https://bmclapi2.bangbang93.com/v1/objects/abc/server.jar'])
-    expect(mirrorsOf('https://meta.fabricmc.net/v2/versions/loader')).toEqual(['https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader'])
+  it('maps official hosts to their mirrors, with the relay last', () => {
+    expect(mirrorsOf('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')).toEqual(['https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json', relayed('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')])
+    expect(mirrorsOf('https://piston-data.mojang.com/v1/objects/abc/server.jar')).toEqual(['https://bmclapi2.bangbang93.com/v1/objects/abc/server.jar', relayed('https://piston-data.mojang.com/v1/objects/abc/server.jar')])
+    expect(mirrorsOf('https://meta.fabricmc.net/v2/versions/loader')).toEqual(['https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader', relayed('https://meta.fabricmc.net/v2/versions/loader')])
     expect(mirrorsOf('https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json')).toEqual([
-      'https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/promotions_slim.json'
+      'https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/promotions_slim.json',
+      relayed('https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json')
     ])
     expect(mirrorsOf('https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml')).toEqual([
-      'https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml'
+      'https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml',
+      relayed('https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml')
     ])
-    expect(mirrorsOf('https://api.modrinth.com/v2/search?query=x')).toEqual(['https://mod.mcimirror.top/modrinth/v2/search?query=x'])
-    expect(mirrorsOf('https://cdn.modrinth.com/data/AANobbMI/icon.png')).toEqual(['https://mod.mcimirror.top/data/AANobbMI/icon.png'])
+    // Paper has no public mirror, only the relay.
+    const paper = 'https://fill-data.papermc.io/v1/objects/5ee4/paper-1.21.4-232.jar'
+    expect(mirrorsOf(paper)).toEqual([relayed(paper)])
+    expect(mirrorsOf('https://api.modrinth.com/v2/search?query=x')).toEqual(['https://multisurf-relay.multisurf.workers.dev/v2/search?query=x', 'https://mod.mcimirror.top/modrinth/v2/search?query=x'])
+    expect(mirrorsOf('https://cdn.modrinth.com/data/AANobbMI/icon.png')).toEqual(['https://multisurf-relay.multisurf.workers.dev/data/AANobbMI/icon.png', 'https://mod.mcimirror.top/data/AANobbMI/icon.png'])
   })
 
   it('leaves everything else alone', () => {
     expect(mirrorsOf('https://api.playit.gg/agents/rundata')).toEqual([])
-    expect(mirrorsOf('https://maven.neoforged.net/api/maven/versions/releases/x')).toEqual([])
+    // No BMCLAPI path for NeoForge's own API, but the relay serves the whole host.
+    expect(mirrorsOf('https://maven.neoforged.net/api/maven/versions/releases/x')).toEqual([relayed('https://maven.neoforged.net/api/maven/versions/releases/x')])
     expect(mirrorsOf('http://piston-meta.mojang.com/x')).toEqual([])
     expect(mirrorsOf('not a url')).toEqual([])
   })

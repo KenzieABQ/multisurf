@@ -16,6 +16,11 @@ use crate::error::{Error, Result};
 
 const BMCLAPI: &str = "https://bmclapi2.bangbang93.com";
 const MCIM: &str = "https://mod.mcimirror.top";
+/// Multisurf's own relay (relay/worker.js) for Modrinth, Mojang and the mod loaders.
+/// MCIM's file mirror only redirects back to cdn.modrinth.com and BMCLAPI sometimes
+/// sends requests back to Mojang, so on a network that blocks games this relay is
+/// what gets files through. Same value in src/main/mirrors.ts.
+pub const RELAY: &str = "https://multisurf-relay.multisurf.workers.dev";
 
 /// Mirror URLs for the same file, best first. Empty when there's no mirror.
 pub fn alternatives(url: &str) -> Vec<String> {
@@ -26,33 +31,64 @@ pub fn alternatives(url: &str) -> Vec<String> {
     let path = u.path();
     let query = u.query().map(|q| format!("?{q}")).unwrap_or_default();
     let rest = format!("{path}{query}");
-    let mirror = match u.host_str().unwrap_or_default() {
-        "piston-meta.mojang.com" | "piston-data.mojang.com" | "launcher.mojang.com" | "launchermeta.mojang.com" => format!("{BMCLAPI}{rest}"),
-        "resources.download.minecraft.net" => format!("{BMCLAPI}/assets{rest}"),
-        "libraries.minecraft.net" | "maven.fabricmc.net" | "maven.minecraftforge.net" => format!("{BMCLAPI}/maven{rest}"),
-        "maven.neoforged.net" => match path.strip_prefix("/releases") {
-            Some(p) => format!("{BMCLAPI}/maven{p}{query}"),
-            None => return Vec::new(),
-        },
-        "maven.quiltmc.org" => match path.strip_prefix("/repository/release") {
-            Some(p) => format!("{BMCLAPI}/maven{p}{query}"),
-            None => return Vec::new(),
-        },
-        "files.minecraftforge.net" => match path.strip_prefix("/maven/") {
+    let host = u.host_str().unwrap_or_default();
+    let mirror = match host {
+        "piston-meta.mojang.com" | "piston-data.mojang.com" | "launcher.mojang.com" | "launchermeta.mojang.com" => Some(format!("{BMCLAPI}{rest}")),
+        "resources.download.minecraft.net" => Some(format!("{BMCLAPI}/assets{rest}")),
+        "libraries.minecraft.net" | "maven.fabricmc.net" | "maven.minecraftforge.net" => Some(format!("{BMCLAPI}/maven{rest}")),
+        "maven.neoforged.net" => path.strip_prefix("/releases").map(|p| format!("{BMCLAPI}/maven{p}{query}")),
+        "maven.quiltmc.org" => path.strip_prefix("/repository/release").map(|p| format!("{BMCLAPI}/maven{p}{query}")),
+        "files.minecraftforge.net" => Some(match path.strip_prefix("/maven/") {
             Some(p) => format!("{BMCLAPI}/maven/{p}{query}"),
             None => format!("{BMCLAPI}/maven{rest}"),
-        },
-        "meta.fabricmc.net" => format!("{BMCLAPI}/fabric-meta{rest}"),
-        "meta.quiltmc.org" => format!("{BMCLAPI}/quilt-meta{rest}"),
-        "api.modrinth.com" => format!("{MCIM}/modrinth{rest}"),
-        "cdn.modrinth.com" => format!("{MCIM}{rest}"),
-        "repo1.maven.org" | "repo.maven.apache.org" => match path.strip_prefix("/maven2") {
-            Some(p) => format!("https://maven.aliyun.com/repository/central{p}{query}"),
-            None => return Vec::new(),
-        },
+        }),
+        "meta.fabricmc.net" => Some(format!("{BMCLAPI}/fabric-meta{rest}")),
+        "meta.quiltmc.org" => Some(format!("{BMCLAPI}/quilt-meta{rest}")),
+        "fill.papermc.io" | "fill-data.papermc.io" => None,
+        "api.modrinth.com" => return modrinth(format!("{MCIM}/modrinth{rest}"), &rest),
+        "cdn.modrinth.com" => return modrinth(format!("{MCIM}{rest}"), &rest),
+        "repo1.maven.org" | "repo.maven.apache.org" => {
+            return path.strip_prefix("/maven2").map(|p| format!("https://maven.aliyun.com/repository/central{p}{query}")).into_iter().collect()
+        }
         _ => return Vec::new(),
     };
-    vec![mirror]
+    // The relay last: BMCLAPI is free to use, the relay has a daily request allowance.
+    // Filters that block "games" usually block BMCLAPI too, and a host that fails moves
+    // to the back for a while (candidates), so on such a network the relay soon goes first.
+    let mut list: Vec<String> = mirror.into_iter().collect();
+    if !RELAY.is_empty() && RELAYED_GAME_HOSTS.contains(&host) {
+        list.push(format!("{}/h/{host}{rest}", RELAY.trim_end_matches('/')));
+    }
+    list
+}
+
+/// The game hosts the relay serves under /h/<host>/ (relay/worker.js GAME_HOSTS).
+const RELAYED_GAME_HOSTS: &[&str] = &[
+    "piston-meta.mojang.com",
+    "piston-data.mojang.com",
+    "launcher.mojang.com",
+    "launchermeta.mojang.com",
+    "resources.download.minecraft.net",
+    "libraries.minecraft.net",
+    "meta.fabricmc.net",
+    "maven.fabricmc.net",
+    "meta.quiltmc.org",
+    "maven.quiltmc.org",
+    "maven.minecraftforge.net",
+    "files.minecraftforge.net",
+    "maven.neoforged.net",
+    "fill.papermc.io",
+    "fill-data.papermc.io",
+];
+
+/// Modrinth's mirrors: the relay first (it serves the files itself), then MCIM.
+fn modrinth(mcim: String, rest: &str) -> Vec<String> {
+    let mut list = Vec::with_capacity(2);
+    if !RELAY.is_empty() {
+        list.push(format!("{}{rest}", RELAY.trim_end_matches('/')));
+    }
+    list.push(mcim);
+    list
 }
 
 /// Hosts that failed recently, so the next file goes to a mirror first instead of
@@ -61,7 +97,7 @@ pub fn alternatives(url: &str) -> Vec<String> {
 static FAILED: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
 const FORGET_AFTER: Duration = Duration::from_secs(10 * 60);
 
-fn recently_failed(host: &str) -> bool {
+pub fn recently_failed(host: &str) -> bool {
     let guard = FAILED.lock().unwrap_or_else(|e| e.into_inner());
     guard.as_ref().and_then(|m| m.get(host)).is_some_and(|at| at.elapsed() < FORGET_AFTER)
 }
@@ -171,7 +207,14 @@ where
     F: Fn(&str) -> reqwest::RequestBuilder,
 {
     let mut errors: Vec<String> = Vec::new();
-    for candidate in candidates(url) {
+    // A second round when nothing got through: the hosts that failed are now looked up
+    // past the network's DNS (doh.rs), which is what a name-blocking filter needs.
+    let first = candidates(url);
+    let again: Vec<String> = first.iter().filter(|c| crate::doh::would_bypass(&host_of(c))).cloned().collect();
+    for (round, candidate) in first.into_iter().map(|c| (0, c)).chain(again.into_iter().map(|c| (1, c))) {
+        if round == 1 && errors.iter().all(|e| !e.contains("couldn't connect") && !e.contains("timed out")) {
+            break;
+        }
         match build(&candidate).send().await {
             Ok(res) if res.status().is_success() && !worth_retrying(&res) => {
                 note_success(&candidate);
@@ -216,18 +259,18 @@ mod tests {
     fn maps_official_hosts_to_mirrors() {
         assert_eq!(
             alternatives("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"),
-            ["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"]
+            ["https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json", "https://multisurf-relay.multisurf.workers.dev/h/piston-meta.mojang.com/mc/game/version_manifest_v2.json"]
         );
-        assert_eq!(alternatives("https://resources.download.minecraft.net/ab/abcd"), ["https://bmclapi2.bangbang93.com/assets/ab/abcd"]);
+        assert_eq!(alternatives("https://resources.download.minecraft.net/ab/abcd"), ["https://bmclapi2.bangbang93.com/assets/ab/abcd", "https://multisurf-relay.multisurf.workers.dev/h/resources.download.minecraft.net/ab/abcd"]);
         assert_eq!(
             alternatives("https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.77/x.jar"),
-            ["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/21.1.77/x.jar"]
+            ["https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/21.1.77/x.jar", "https://multisurf-relay.multisurf.workers.dev/h/maven.neoforged.net/releases/net/neoforged/neoforge/21.1.77/x.jar"]
         );
         assert_eq!(
             alternatives("https://api.modrinth.com/v2/search?query=sodium&limit=1"),
-            ["https://mod.mcimirror.top/modrinth/v2/search?query=sodium&limit=1"]
+            ["https://multisurf-relay.multisurf.workers.dev/v2/search?query=sodium&limit=1", "https://mod.mcimirror.top/modrinth/v2/search?query=sodium&limit=1"]
         );
-        assert_eq!(alternatives("https://meta.fabricmc.net/v2/versions/loader/1.21.1"), ["https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.21.1"]);
+        assert_eq!(alternatives("https://meta.fabricmc.net/v2/versions/loader/1.21.1"), ["https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.21.1", "https://multisurf-relay.multisurf.workers.dev/h/meta.fabricmc.net/v2/versions/loader/1.21.1"]);
         assert!(alternatives("https://example.com/x").is_empty());
         assert!(alternatives("http://piston-meta.mojang.com/x").is_empty());
     }
@@ -237,7 +280,12 @@ mod tests {
         let url = "https://piston-data.mojang.com/v1/objects/abc/client.jar";
         assert_eq!(super::candidates(url)[0], url);
         super::note_failure(url);
-        assert_eq!(super::candidates(url), ["https://bmclapi2.bangbang93.com/v1/objects/abc/client.jar", url]);
+        let relay = "https://multisurf-relay.multisurf.workers.dev/h/piston-data.mojang.com/v1/objects/abc/client.jar";
+        assert_eq!(super::candidates(url), ["https://bmclapi2.bangbang93.com/v1/objects/abc/client.jar", relay, url]);
+        // On a network that blocks games, BMCLAPI fails too and the relay goes first.
+        super::note_failure("https://bmclapi2.bangbang93.com/");
+        assert_eq!(super::candidates(url)[0], relay);
+        super::note_success("https://bmclapi2.bangbang93.com/");
         super::note_success(url);
         assert_eq!(super::candidates(url)[0], url);
     }

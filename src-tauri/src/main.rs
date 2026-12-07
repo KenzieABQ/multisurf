@@ -4,6 +4,7 @@
 
 mod commands;
 mod config;
+mod doh;
 mod downloader;
 mod engine;
 mod error;

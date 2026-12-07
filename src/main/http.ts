@@ -7,9 +7,12 @@ import { dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
-import { candidatesOf, worthRetrying } from './mirrors'
+import { candidatesOf, noteFailure, noteSuccess, worthRetrying } from './mirrors'
 
 const run = promisify(execFile)
+
+/** A public DNS-over-HTTPS resolver, by address so finding it needs no lookup. */
+const DOH = ['--doh-url', 'https://1.1.1.1/dns-query']
 
 // Generic client name. Never put the user's details here.
 export const USER_AGENT = 'Multisurf/0.1 (desktop app)'
@@ -18,7 +21,9 @@ export const USER_AGENT = 'Multisurf/0.1 (desktop app)'
 //   1. the official site, with Node's own networking;
 //   2. the same site through macOS's curl, which trusts what the Mac's keychain trusts
 //      (school and work networks that inspect HTTPS install their certificate there);
-//   3. a public mirror of the same files, when there is one (see mirrors.ts).
+//   3. curl again, looking the site up with public DNS-over-HTTPS (reached by its IP
+//      address), for networks that block sites by their names;
+//   4. a public mirror of the same files, when there is one (see mirrors.ts).
 
 export interface RequestOptions {
   method?: 'GET' | 'POST'
@@ -35,16 +40,20 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<R
   let firstError: unknown = null
   let lastResponse: Response | null = null
   for (const candidate of candidates) {
-    for (const via of [viaFetch, viaCurl]) {
+    for (const via of [viaFetch, viaCurl, viaCurlDoh]) {
       try {
         const res = await via(candidate, opts)
-        if (!worthRetrying(res.status, res.headers.get('content-type'))) return res
+        if (!worthRetrying(res.status, res.headers.get('content-type'))) {
+          noteSuccess(candidate)
+          return res
+        }
         lastResponse = res
         break // The site answered; curl would get the same answer. Try the next mirror.
       } catch (err) {
         firstError ??= err
       }
     }
+    noteFailure(candidate)
   }
   if (lastResponse) return lastResponse
   throw firstError instanceof Error ? firstError : new Error(`Couldn’t reach ${new URL(url).host}.`)
@@ -60,11 +69,13 @@ async function viaFetch(url: string, opts: RequestOptions): Promise<Response> {
   })
 }
 
-async function viaCurl(url: string, opts: RequestOptions): Promise<Response> {
+const viaCurlDoh = (url: string, opts: RequestOptions) => viaCurl(url, opts, DOH)
+
+async function viaCurl(url: string, opts: RequestOptions, extra: string[] = []): Promise<Response> {
   const dir = await mkdtemp(join(tmpdir(), 'multisurf-curl-'))
   try {
     const out = join(dir, 'body')
-    const args = ['-sS', '-L', '--max-time', String(Math.ceil((opts.timeoutMs ?? 20_000) / 1000)), '-A', USER_AGENT, '-o', out, '-w', '%{http_code} %{content_type}', '-X', opts.method ?? 'GET']
+    const args = ['-sS', '-L', '--max-time', String(Math.ceil((opts.timeoutMs ?? 20_000) / 1000)), '-A', USER_AGENT, '-o', out, '-w', '%{http_code} %{content_type}', '-X', opts.method ?? 'GET', ...extra]
     for (const [k, v] of Object.entries(opts.headers ?? {})) args.push('-H', `${k}: ${v}`)
     if (opts.body !== undefined) {
       await writeFile(join(dir, 'request'), opts.body)
@@ -122,9 +133,10 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
   let firstError: unknown = null
   let answered: unknown = null
   for (const candidate of candidatesOf(url)) {
-    for (const via of [streamWithFetch, downloadWithCurl]) {
+    for (const via of [streamWithFetch, downloadWithCurl, downloadWithCurlDoh]) {
       try {
         await via(candidate, dest, opts)
+        noteSuccess(candidate)
         return
       } catch (err) {
         if (opts.signal?.aborted) throw err
@@ -136,6 +148,7 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
         }
       }
     }
+    noteFailure(candidate)
   }
   throw answered ?? firstError
 }
@@ -185,10 +198,12 @@ async function streamWithFetch(url: string, dest: string, opts: DownloadOptions)
   }
 }
 
-async function downloadWithCurl(url: string, dest: string, opts: DownloadOptions): Promise<void> {
+const downloadWithCurlDoh = (url: string, dest: string, opts: DownloadOptions) => downloadWithCurl(url, dest, opts, DOH)
+
+async function downloadWithCurl(url: string, dest: string, opts: DownloadOptions, extra: string[] = []): Promise<void> {
   const part = `${dest}.part`
   try {
-    await run('/usr/bin/curl', ['-fsSL', '--retry', '2', '--connect-timeout', '20', '-A', USER_AGENT, '-o', part, '--', url], { signal: opts.signal })
+    await run('/usr/bin/curl', ['-fsSL', '--retry', '2', '--connect-timeout', '20', '-A', USER_AGENT, ...extra, '-o', part, '--', url], { signal: opts.signal })
     const { hash, expected } = hasher(opts)
     if (hash && expected) {
       await pipeline(createReadStream(part), hash)

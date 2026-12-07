@@ -18,6 +18,7 @@ interface SearchResponse {
 interface Version {
   id: string
   version_number: string
+  date_published: string
   files: { url: string; filename: string; primary: boolean; hashes: { sha512: string } }[]
   dependencies: { project_id: string | null; dependency_type: 'required' | 'optional' | 'incompatible' | 'embedded' }[]
 }
@@ -102,7 +103,8 @@ async function install(m: ServerManager, id: string, projectId: string, added: s
     fetchJson<{ title: string }>(`${API}/project/${projectId}`),
     fetchJson<Version[]>(`${API}/project/${projectId}/version?${query}`)
   ])
-  const version = versions[0]
+  // Modrinth lists them newest first; a mirror (MCIM) may not.
+  const version = [...versions].sort((a, b) => (b.date_published ?? '').localeCompare(a.date_published ?? ''))[0]
   if (!version) throw new Error(`${project.title} has no release for Minecraft ${config.version} yet.`)
   const file = version.files.find((f) => f.primary) ?? version.files[0]
   if (!file || !file.filename.endsWith('.jar')) throw new Error(`${project.title} doesn’t have a file the server can use.`)

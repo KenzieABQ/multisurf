@@ -170,7 +170,7 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
   })
   handle('world:import', async (win, sid, path) => {
     const source =
-      path === undefined
+      path == null
         ? await pickFile(win, {
             title: 'Choose a world folder or .zip file',
             properties: ['openFile', 'openDirectory'],
@@ -238,7 +238,7 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
   handle('files:rename', (_w, sid, path, name) => inScope(sid, (f, at) => f.rename(at, str(path), str(name))))
   handle('files:duplicate', (_w, sid, path) => inScope(sid, (f, at) => f.duplicate(at, str(path))))
   handle('files:trash', (_w, sid, list) => inScope(sid, (f, at) => f.trash(at, paths(list))))
-  handle('files:upload', (win, sid, dir, sources) => inScope(sid, (f, at) => f.upload(win, at, str(dir), sources === undefined ? undefined : paths(sources))))
+  handle('files:upload', (win, sid, dir, sources) => inScope(sid, (f, at) => f.upload(win, at, str(dir), sources == null ? undefined : paths(sources))))
   handle('files:export', (win, sid, list) => inScope(sid, (f, at) => f.export(win, at, paths(list))))
   handle('files:compress', (_w, sid, list) => inScope(sid, (f, at) => f.compress(at, paths(list))))
   handle('files:extract', (_w, sid, path) => inScope(sid, (f, at) => f.extract(at, str(path))))

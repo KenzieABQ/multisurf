@@ -68,6 +68,8 @@ impl Downloader {
             .pool_max_idle_per_host(64)
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(30))
+            // Gets past networks that block sites by their names (doh.rs).
+            .dns_resolver(std::sync::Arc::new(crate::doh::Resolver))
             .build()
             .expect("failed to build HTTP client")
     }

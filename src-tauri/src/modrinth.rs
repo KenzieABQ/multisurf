@@ -51,6 +51,8 @@ pub struct Version {
     pub files: Vec<VersionFile>,
     #[serde(default)]
     pub dependencies: Vec<Dependency>,
+    #[serde(default)]
+    pub date_published: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -177,6 +179,8 @@ pub async fn project_details(http: &reqwest::Client, id: &str) -> Result<Project
     let mut details: ProjectDetails = project?.json().await?;
     if let Ok(resp) = versions {
         let mut list: Vec<VersionSummary> = resp.json().await.unwrap_or_default();
+        // Newest first: a mirror can list them in another order.
+        list.sort_by(|a, b| b.date_published.cmp(&a.date_published));
         list.truncate(8);
         details.recent_versions = list;
     }
@@ -234,7 +238,10 @@ pub async fn versions(http: &reqwest::Client, project_id: &str, loaders: &[&str]
     if let Some(v) = game_version {
         query.push(("game_versions", serde_json::to_string(&[v])?));
     }
-    Ok(crate::mirrors::send(&format!("{API}/project/{project_id}/version"), |u| http.get(u).query(&query)).await?.json().await?)
+    let mut list: Vec<Version> = crate::mirrors::send(&format!("{API}/project/{project_id}/version"), |u| http.get(u).query(&query)).await?.json().await?;
+    // Modrinth sends them newest first; a mirror (MCIM) may not. The dates are RFC 3339 in UTC, so they sort as text.
+    list.sort_by(|a, b| b.date_published.cmp(&a.date_published));
+    Ok(list)
 }
 
 /// The Modrinth projects that files with these SHA-1s belong to (files Modrinth doesn't
