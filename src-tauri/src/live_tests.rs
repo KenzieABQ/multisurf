@@ -262,3 +262,26 @@ async fn export_then_import_launches_offline() {
     assert_eq!(std::fs::read(&link).unwrap(), b"lib");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A blocked official site: the logging config still arrives, from the mirror, with its
+/// SHA-1 checked. `cargo test -- --ignored falls_back_to_the_mirror`
+#[tokio::test]
+#[ignore = "needs network"]
+async fn falls_back_to_the_mirror() {
+    let http = Downloader::http_client();
+    let paths = temp_paths("mirror");
+    let (m, _) = manifest::load_manifest(&http, &paths, true).await.unwrap();
+    let dl = Downloader::new(http.clone(), 8);
+    let v = manifest::load_version(&dl, &paths, Some(&m), &m.latest.release).await.unwrap();
+    let lc = v.logging.as_ref().and_then(|l| l.client.as_ref()).expect("a logging config");
+    // Pretend the school network blocks Mojang: the mirror goes first.
+    crate::mirrors::note_failure(&lc.file.url);
+    let task = crate::downloader::DownloadTask {
+        url: lc.file.url.clone(),
+        path: paths.assets.join("log_configs").join(&lc.file.id),
+        sha1: Some(lc.file.sha1.clone()),
+        size: Some(lc.file.size),
+    };
+    assert!(dl.fetch_one(&task).await.unwrap().is_some());
+    assert_eq!(crate::downloader::sha1_file(&task.path).unwrap(), lc.file.sha1);
+}

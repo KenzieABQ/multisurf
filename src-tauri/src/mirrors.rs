@@ -3,8 +3,13 @@
 //! that fails does it try a public mirror of the same files: BMCLAPI for Mojang,
 //! Fabric, Quilt, Forge and NeoForge, MCIM for Modrinth, and Aliyun for Maven Central.
 //! Game files are still checked against the SHA-1s in Mojang's and the loaders' own
-//! metadata, so a mirror can't swap them.
+//! metadata, so a mirror can't swap them. A host that fails is tried last for the next
+//! few minutes, so a blocked network doesn't wait out the same block for every file.
 //! The same table lives in the server engine's `src/main/mirrors.ts`.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
 
@@ -49,9 +54,55 @@ pub fn alternatives(url: &str) -> Vec<String> {
     vec![mirror]
 }
 
+/// Hosts that failed recently, so the next file goes to a mirror first instead of
+/// waiting out the same block again. Forgotten after `FORGET_AFTER`, or as soon as
+/// the host answers properly.
+static FAILED: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+const FORGET_AFTER: Duration = Duration::from_secs(10 * 60);
+
+fn recently_failed(host: &str) -> bool {
+    let guard = FAILED.lock().unwrap_or_else(|e| e.into_inner());
+    guard.as_ref().and_then(|m| m.get(host)).is_some_and(|at| at.elapsed() < FORGET_AFTER)
+}
+
+/// Remember that `url`'s host failed (blocked, timed out or sent the wrong file).
+pub fn note_failure(url: &str) {
+    let host = host_of(url);
+    if host.is_empty() {
+        return;
+    }
+    let mut guard = FAILED.lock().unwrap_or_else(|e| e.into_inner());
+    guard.get_or_insert_with(HashMap::new).insert(host, Instant::now());
+}
+
+/// Forget an earlier failure once the host works again.
+pub fn note_success(url: &str) {
+    let host = host_of(url);
+    let mut guard = FAILED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(m) = guard.as_mut() {
+        m.remove(&host);
+    }
+}
+
+/// Every place to get `url` from, in the order to try them: the official site first,
+/// unless it failed in the last few minutes, then the mirrors.
+pub fn candidates(url: &str) -> Vec<String> {
+    let mirrors = alternatives(url);
+    let mut list: Vec<String> = Vec::with_capacity(mirrors.len() + 1);
+    if recently_failed(&host_of(url)) {
+        list.extend(mirrors.iter().filter(|m| !recently_failed(&host_of(m))).cloned());
+        list.push(url.to_string());
+        list.extend(mirrors.iter().filter(|m| recently_failed(&host_of(m))).cloned());
+    } else {
+        list.push(url.to_string());
+        list.extend(mirrors);
+    }
+    list
+}
+
 /// Whether a failed answer is worth retrying elsewhere: a block page, a refusal or a
 /// server error. A real "not found" from the official site isn't.
-fn worth_retrying(res: &reqwest::Response) -> bool {
+pub fn worth_retrying(res: &reqwest::Response) -> bool {
     let status = res.status().as_u16();
     if matches!(status, 403 | 407 | 429 | 451) || status >= 500 {
         return true;
@@ -71,24 +122,41 @@ pub async fn send<F>(url: &str, build: F) -> Result<reqwest::Response>
 where
     F: Fn(&str) -> reqwest::RequestBuilder,
 {
-    let mut first_error: Option<Error> = None;
-    for candidate in std::iter::once(url.to_string()).chain(alternatives(url)) {
+    let mut errors: Vec<String> = Vec::new();
+    for candidate in candidates(url) {
         match build(&candidate).send().await {
-            Ok(res) if res.status().is_success() && !worth_retrying(&res) => return Ok(res),
+            Ok(res) if res.status().is_success() && !worth_retrying(&res) => {
+                note_success(&candidate);
+                return Ok(res);
+            }
             Ok(res) if !worth_retrying(&res) => return Ok(res.error_for_status()?),
             Ok(res) => {
-                let status = res.status();
-                first_error.get_or_insert_with(|| Error::msg(format!("{} answered {status}", host_of(&candidate))));
+                note_failure(&candidate);
+                errors.push(format!("{} answered {}", host_of(&candidate), res.status()));
             }
             Err(e) => {
-                first_error.get_or_insert_with(|| e.into());
+                note_failure(&candidate);
+                errors.push(format!("{}: {}", host_of(&candidate), describe(&e)));
             }
         }
     }
-    Err(first_error.unwrap_or_else(|| Error::msg("download failed")))
+    Err(Error::msg(if errors.is_empty() { "download failed".to_string() } else { errors.join("; ") }))
 }
 
-fn host_of(url: &str) -> String {
+/// A short reason for a network error, without reqwest's long chain of causes.
+pub fn describe(e: &reqwest::Error) -> String {
+    if e.is_timeout() {
+        "timed out".into()
+    } else if e.is_connect() {
+        "couldn't connect (blocked or offline)".into()
+    } else if e.is_body() || e.is_decode() {
+        "the download was cut off".into()
+    } else {
+        e.to_string()
+    }
+}
+
+pub fn host_of(url: &str) -> String {
     reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default()
 }
 
@@ -114,5 +182,15 @@ mod tests {
         assert_eq!(alternatives("https://meta.fabricmc.net/v2/versions/loader/1.21.1"), ["https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.21.1"]);
         assert!(alternatives("https://example.com/x").is_empty());
         assert!(alternatives("http://piston-meta.mojang.com/x").is_empty());
+    }
+
+    #[test]
+    fn a_failed_host_goes_last() {
+        let url = "https://piston-data.mojang.com/v1/objects/abc/client.jar";
+        assert_eq!(super::candidates(url)[0], url);
+        super::note_failure(url);
+        assert_eq!(super::candidates(url), ["https://bmclapi2.bangbang93.com/v1/objects/abc/client.jar", url]);
+        super::note_success(url);
+        assert_eq!(super::candidates(url)[0], url);
     }
 }

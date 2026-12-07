@@ -237,17 +237,44 @@ async fn is_valid(task: &DownloadTask) -> bool {
     .unwrap_or(false)
 }
 
+/// Download `task` from the official site, or from a mirror when that fails in any
+/// way: no connection, a block page, a download cut off, or a file that doesn't match
+/// its SHA-1 or size (some filters answer "200 OK" with their own page).
 async fn download(client: &reqwest::Client, task: &DownloadTask) -> Result<u64> {
-    let tmp = part_path(&task.path);
-    let mut resp = crate::mirrors::send(&task.url, |u| client.get(u)).await?;
+    let mut errors = Vec::new();
+    for url in crate::mirrors::candidates(&task.url) {
+        match download_from(client, task, &url).await {
+            Ok(n) => {
+                crate::mirrors::note_success(&url);
+                return Ok(n);
+            }
+            Err(e) => {
+                crate::mirrors::note_failure(&url);
+                errors.push(format!("{}: {e}", crate::mirrors::host_of(&url)));
+            }
+        }
+    }
+    Err(Error::msg(errors.join("; ")))
+}
 
+async fn download_from(client: &reqwest::Client, task: &DownloadTask, url: &str) -> Result<u64> {
+    let mut resp = client.get(url).send().await.map_err(|e| Error::msg(crate::mirrors::describe(&e)))?;
+    if crate::mirrors::worth_retrying(&resp) || !resp.status().is_success() {
+        let blocked = resp.status().is_success();
+        return Err(Error::msg(if blocked { "answered with a web page instead of the file".to_string() } else { format!("answered {}", resp.status()) }));
+    }
+
+    let tmp = part_path(&task.path);
     let file = tokio::fs::File::create(&tmp).await?;
     let mut writer = tokio::io::BufWriter::with_capacity(256 * 1024, file);
     let mut hasher = Sha1::new();
     let mut written = 0u64;
 
     let result: Result<()> = async {
-        while let Some(chunk) = resp.chunk().await? {
+        while let Some(chunk) = resp.chunk().await.map_err(|e| Error::msg(crate::mirrors::describe(&e)))? {
+            if written == 0 && looks_like_web_page(&chunk) && !expects_markup(&task.path) {
+                return Err(Error::msg("answered with a web page instead of the file"));
+            }
             hasher.update(&chunk);
             writer.write_all(&chunk).await?;
             written += chunk.len() as u64;
@@ -258,6 +285,7 @@ async fn download(client: &reqwest::Client, task: &DownloadTask) -> Result<u64> 
     .await;
 
     if let Err(e) = result {
+        drop(writer);
         let _ = tokio::fs::remove_file(&tmp).await;
         return Err(e);
     }
@@ -266,17 +294,27 @@ async fn download(client: &reqwest::Client, task: &DownloadTask) -> Result<u64> 
         let got = to_hex(&hasher.finalize()[..]);
         if !got.eq_ignore_ascii_case(expected) {
             let _ = tokio::fs::remove_file(&tmp).await;
-            return Err(Error::msg(format!("SHA-1 mismatch (expected {expected}, got {got})")));
+            return Err(Error::msg("sent a different file (SHA-1 mismatch)"));
         }
     }
     if let Some(size) = task.size {
         if written != size {
             let _ = tokio::fs::remove_file(&tmp).await;
-            return Err(Error::msg(format!("size mismatch (expected {size}, got {written})")));
+            return Err(Error::msg(format!("sent {written} bytes, expected {size}")));
         }
     }
     tokio::fs::rename(&tmp, &task.path).await?;
     Ok(written)
+}
+
+/// A block page served as the file: an HTML document where a jar or an asset belongs.
+fn looks_like_web_page(first: &[u8]) -> bool {
+    let start: Vec<u8> = first.iter().skip_while(|b| b.is_ascii_whitespace()).take(15).map(|b| b.to_ascii_lowercase()).collect();
+    start.starts_with(b"<!doctype html") || start.starts_with(b"<html")
+}
+
+fn expects_markup(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| matches!(e, "html" | "htm"))
 }
 
 fn part_path(path: &Path) -> PathBuf {
@@ -312,5 +350,13 @@ mod tests {
         std::fs::write(&f, b"abc").unwrap();
         assert_eq!(sha1_file(&f).unwrap(), "a9993e364706816aba3e25717850c26c9cd0d89d");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn spots_a_block_page() {
+        assert!(looks_like_web_page(b"  <!DOCTYPE html><html><body>Blocked by policy"));
+        assert!(looks_like_web_page(b"<HTML><head>"));
+        assert!(!looks_like_web_page(b"PK\x03\x04"));
+        assert!(!looks_like_web_page(b"<?xml version=\"1.0\"?><Configuration>"));
     }
 }

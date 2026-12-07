@@ -164,16 +164,22 @@ pub async fn prepare_and_spawn(
         None => None,
     };
 
-    let log_config = version.logging.as_ref().and_then(|l| l.client.as_ref()).map(|lc| {
-        let path = paths.assets.join("log_configs").join(&lc.file.id);
-        tasks.push(DownloadTask {
-            url: lc.file.url.clone(),
-            path: path.clone(),
-            sha1: Some(lc.file.sha1.clone()),
-            size: Some(lc.file.size),
-        });
-        lc.argument.replace("${path}", &path.to_string_lossy())
-    });
+    // The logging config only shapes the game's log output, so a network that blocks it
+    // shouldn't stop the game: without it Minecraft logs with its built-in settings.
+    let log_config = match version.logging.as_ref().and_then(|l| l.client.as_ref()) {
+        Some(lc) => {
+            let path = paths.assets.join("log_configs").join(&lc.file.id);
+            let task = DownloadTask { url: lc.file.url.clone(), path: path.clone(), sha1: Some(lc.file.sha1.clone()), size: Some(lc.file.size) };
+            match downloader.fetch_one(&task).await {
+                Ok(_) => Some(lc.argument.replace("${path}", &path.to_string_lossy())),
+                Err(e) => {
+                    log(app, format!("Couldn't get the logging config, so the game uses its own ({e})"));
+                    None
+                }
+            }
+        }
+        None => None,
+    };
 
     status(app, "downloading", format!("Verifying {} files", tasks.len()));
     let emitter = app.clone();
