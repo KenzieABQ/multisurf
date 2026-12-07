@@ -9,10 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useData } from '@/lib/hooks'
 import { cn, errorMessage } from '@/lib/utils'
+import { useAccess } from '@/lib/remote'
 
 /** The easiest way to let friends join from anywhere: a playit.gg address, no router changes. */
+
 export function TunnelSection({ server }: { server: ServerSummary }) {
   const id = server.config.id
+  const admin = useAccess().can('admin')
   const { data: t } = useData(id, 'network', () => window.api.getTunnel(id), [server.state.status, server.config.tunnel.address])
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState<ReachabilityResult | null>(null)
@@ -68,7 +71,7 @@ export function TunnelSection({ server }: { server: ServerSummary }) {
               {t.busy}
             </span>
           )}
-          <Switch checked={t?.enabled ?? false} onCheckedChange={(v) => window.api.setTunnelEnabled(id, v).catch(fail)} aria-label="Use a playit.gg address" />
+          <Switch checked={t?.enabled ?? false} disabled={!admin} onCheckedChange={(v) => window.api.setTunnelEnabled(id, v).catch(fail)} aria-label="Use a playit.gg address" />
         </Row>
 
         {t?.linkUrl && (
@@ -125,7 +128,7 @@ export function TunnelSection({ server }: { server: ServerSummary }) {
             <XCircle className="mt-px size-4 shrink-0" />
             <div className="flex-1">{t.error}</div>
             {t.enabled && (
-              <Button size="sm" onClick={() => window.api.setTunnelEnabled(id, true).catch(fail)}>
+              <Button size="sm" disabled={!admin} onClick={() => window.api.setTunnelEnabled(id, true).catch(fail)}>
                 Try again
               </Button>
             )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Coffee, FlaskConical, Folder, Loader2, Gamepad2, Globe, HardDrive, Info, Keyboard, Monitor, Moon, Palette, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
+import { Coffee, FlaskConical, Folder, Loader2, Gamepad2, Globe, HardDrive, Info, Keyboard, Laptop, Monitor, Moon, Palette, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AppSettings } from '@shared/types'
 import { AppIcon, Wordmark } from '@/components/chrome'
@@ -18,9 +18,10 @@ import { syncAutoUpdate, useUpdates } from '@/lib/updates'
 import { isTauri } from '@/lib/api'
 import { cn, errorMessage } from '@/lib/utils'
 import { JavaSection, GameSection } from '../LauncherSettings'
+import { RemoteSection } from './RemoteSection'
 import { PlayitLogo } from './TunnelSection'
 
-type SectionId = 'general' | 'game' | 'java' | 'appearance' | 'shortcuts' | 'playit' | 'storage' | 'labs' | 'about'
+type SectionId = 'general' | 'game' | 'java' | 'appearance' | 'shortcuts' | 'playit' | 'remote' | 'storage' | 'labs' | 'about'
 
 interface SectionDef {
   id: SectionId
@@ -37,6 +38,7 @@ const SECTIONS: SectionDef[] = [
   { id: 'appearance', label: 'Appearance', icon: <Palette />, keywords: 'theme dark light system color scheme accent colour text size zoom contrast motion animation sidebar art landscape console colors' },
   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard />, keywords: 'keys keybindings hotkeys' },
   { id: 'playit', label: 'playit.gg', icon: <Globe />, keywords: 'tunnel public address account link unlink' },
+  { id: 'remote', label: 'Remote access', icon: <Laptop />, keywords: 'other mac laptop control invite pair connect device role admin moderator viewer share remote' },
   { id: 'storage', label: 'Storage', icon: <HardDrive />, keywords: 'data folder finder disk location' },
   { id: 'labs', label: 'Labs', icon: <FlaskConical />, keywords: 'experimental experiments beta preview new look spruce redesign green' },
   { id: 'about', label: 'About', icon: <Info />, keywords: 'version electron' }
@@ -147,6 +149,7 @@ export function AppSettingsDialog({ serverId }: { serverId: string | null }) {
               {current.id === 'appearance' && <AppearanceSection />}
               {current.id === 'shortcuts' && <ShortcutsSection />}
               {current.id === 'playit' && <PlayitSection serverId={serverId} />}
+              {current.id === 'remote' && <RemoteSection />}
               {current.id === 'storage' && <StorageSection />}
               {current.id === 'labs' && <LabsSection />}
               {current.id === 'about' && <AboutSection />}

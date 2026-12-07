@@ -3,6 +3,10 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Multisurf checks whether friends on your network can reach your servers, and can open router ports for you.</string>
+  <string>Multisurf checks whether friends on your network can reach your servers, opens router ports for you, and lets your other Macs control your servers.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_multisurf._tcp</string>
+  </array>
 </dict>
 </plist>

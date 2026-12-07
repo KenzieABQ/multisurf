@@ -129,6 +129,8 @@ export interface LogLine {
   time: number
   text: string
   level: LogLevel
+  /** The paired Mac this came from, for what someone did remotely ("Sam’s MacBook stopped the server"). */
+  by?: string
 }
 
 export interface VersionOption {

@@ -68,6 +68,7 @@ The sidebar switches between **Play** and **Servers** (⌥⌘1, ⌥⌘2). Pages 
 - **Backups:** back up now (players keep playing), automatic backups while running, restore.
 - **Settings:** every `server.properties` key in plain language (only the ones the server's version has), all game rules, startup options (start with the app, restart after a crash, daily restart, Java arguments) and version changes with an automatic backup.
 - **Menu bar icon:** every server's status, with start, stop and copy address. The app also keeps the Mac awake while servers run.
+- **Control from another Mac:** one Mac runs the servers, and others use the same pages from their own copy of Multisurf (see [Remote access](#remote-access)).
 
 ### The app
 
@@ -136,6 +137,22 @@ Minecraft 1.21.9 and later include an official management API (JSON-RPC over a W
 
 A running server keeps `server.properties` in memory and rewrites it, so settings the API can't change live are saved in `.server-maker/pending.json` and written to the file just before the next start. Game rules changed while stopped wait there too.
 
+## Remote access
+
+The Mac that runs the servers is the **host**. In Settings › Remote access, switch on **Let other Macs control this one**, then **Invite a Mac**, pick a role and, if you like, which servers, and send the code. On the other Mac, open Settings › Remote access › **Connect to a Mac** and paste it. Its sidebar then has a switcher above the server list for **This Mac** and each Mac it controls.
+
+| Role | Can |
+|---|---|
+| Viewer | See servers, consoles, players, graphs and activity |
+| Moderator | Also start and stop servers, run commands, manage players and make backups |
+| Admin | Also change settings, files, mods, plugins, worlds and versions, upload and download files, and (with every server) create servers |
+
+The host owner can change a Mac's role or servers at any time, or remove it. What other Macs do shows in each server's activity feed with their name. A few things only work on the host itself: Finder, deleting a server, app settings and linking playit.gg.
+
+Macs find each other on the same Wi-Fi with Bonjour. Elsewhere, give the connecting Mac an address by hand: the host's [Tailscale](https://tailscale.com) address is the easiest, or forward the remote access port (47615 by default) on the host's router. The connection is TLS 1.3 with each Mac's own certificate, checked against the code. Only Macs that redeemed an invite get in. Details are in [engine/REMOTE.md](engine/REMOTE.md).
+
+The host has to stay awake with Multisurf open. Closing its window keeps it running while remote access is on.
+
 ## playit.gg tunnels
 
 Turning on "Use a playit.gg address" downloads playit's official agent (`playitd`, open source under BSD-2) from its latest GitHub release, checked against the SHA-256 GitHub publishes, into `playit/bin/`. The app then opens playit.gg's own approval page, where you sign in and approve this Mac; the key playit.gg returns is saved in `playit/secret` (owner-only permissions), the same as playit's own apps do. Each server gets one `minecraft-java` tunnel named `servermaker-<id>` pointing at its port. The agent runs as a child of the app only while a server with a tunnel is running, and stops with it. Unlinking deletes the key; tunnels stay in your playit.gg account until you delete them there.
@@ -152,6 +169,7 @@ App data is in `~/Library/Application Support/Multisurf` (moved there automatica
 - `java/<version>/`: Java runtimes the app downloaded
 - `brand/`: the official icons, cached
 - `app-settings.json`: app preferences
+- `remote/`: this Mac's remote access certificate, the Macs allowed to control it, and the Macs it controls
 - `launcher/`: the launcher's own files: settings, offline accounts, Minecraft versions, libraries, assets, the default game folder `launcher/minecraft/`, and `launcher/instances/<id>/` (each instance's settings and game folder)
 
 ## Code map
@@ -172,9 +190,11 @@ App data is in `~/Library/Application Support/Multisurf` (moved there automatica
 | `src/main/java.ts` | Downloads Eclipse Temurin Java per major version |
 | `src/main/versions.ts` | Mojang, Paper and Fabric version lists and downloads |
 | `src/main/files.ts`, `http.ts` | Zip, sizes, downloads with checksums |
+| `src/main/transfers.ts` | Uploads and downloads in pieces for other Macs |
 | `src/main/ipc.ts` | Every method the interface can call; inputs are validated |
 | `engine/` | Runs `src/main` as the app's background engine: protocol, Electron stand-in, packaging |
 | `src-tauri/src/engine.rs` | Starts the engine, forwards calls and events, answers its file dialogs, serves icons and skins |
+| `src-tauri/src/remote/` | Remote access: identity and TLS, invites, Bonjour, the role checks (`gate.rs`), hosting and connecting to other Macs |
 | `src-tauri/src/shell.rs` | Menu bar icon, notifications, open at login |
 | `src-tauri/src/updater.rs` | Checking for, announcing and installing updates |
 | `src-tauri/src/launcher.rs`, `manifest.rs`, `downloader.rs`, `java_detector.rs` | The game launcher |

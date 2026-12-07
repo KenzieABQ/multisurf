@@ -28,12 +28,17 @@ pub const LAUNCHER_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The app's data folder: `~/Library/Application Support/Multisurf`, or `$MULTISURF_DATA`
 /// during development, so a test copy can run beside the real one (as in Multisurf 0.1).
 pub fn app_data_dir() -> PathBuf {
-    if cfg!(debug_assertions) {
-        if let Some(dir) = std::env::var_os("MULTISURF_DATA").filter(|v| !v.is_empty()) {
+    if test_data() {
+        if let Some(dir) = std::env::var_os("MULTISURF_DATA") {
             return PathBuf::from(dir);
         }
     }
     dirs::data_dir().unwrap_or_else(std::env::temp_dir).join(LAUNCHER_NAME)
+}
+
+/// Whether this is a development copy using its own data folder (`$MULTISURF_DATA`).
+pub fn test_data() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("MULTISURF_DATA").is_some_and(|v| !v.is_empty())
 }
 
 /// Mojang launcher's default G1 tuning; a sensible starting point users can edit.

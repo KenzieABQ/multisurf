@@ -3,6 +3,7 @@ import { Gamepad2, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ServerSummary } from '@shared/types'
 import { useLauncherContext } from '@/lib/launcher-context'
+import { joinHost } from '@/lib/remote'
 import { cn, errorMessage } from '@/lib/utils'
 import { gameStatus } from './LaunchControls'
 import { Button } from './ui/button'
@@ -71,7 +72,8 @@ export function useJoinServer() {
         toast(`Starting ${name}. Minecraft opens when it’s ready.`)
         await ready
       }
-      await launcher.launch(version, `localhost:${port}`)
+      // Another Mac's server is reached at that Mac's address.
+      await launcher.launch(version, `${joinHost()}:${port}`)
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {

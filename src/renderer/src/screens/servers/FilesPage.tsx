@@ -36,6 +36,7 @@ import { DropOverlay, Empty, Page } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { highlight, langOf } from '@/lib/highlight'
 import { useFileDrop } from '@/lib/hooks'
+import { getTarget } from '@/lib/remote'
 import { cn, errorMessage, formatBytes } from '@/lib/utils'
 
 const fail = (err: unknown) => toast.error(errorMessage(err))
@@ -141,6 +142,9 @@ function EntryIcon({ entry, dir }: { entry: FileEntry; dir: string }) {
 // ----------------------------------------------------------------- browser
 
 type SortKey = 'name' | 'size' | 'modified'
+
+/** Whether the files are on this Mac, so Finder and other apps can open them. Another Mac's are downloaded instead. */
+const onThisMac = (scope: FileScope) => scope.kind !== 'server' || getTarget() === null
 const HIDDEN = 'files-show-hidden'
 
 function FileBrowser({ scope, controls, dir, setDir, onEdit }: { scope: FileScope; controls?: ReactNode; dir: string; setDir: (d: string) => void; onEdit: (p: string) => void }) {
@@ -228,6 +232,7 @@ function FileBrowser({ scope, controls, dir, setDir, onEdit }: { scope: FileScop
     if (e.image) return setPreview(e.path)
     const ext = extOf(e.name)
     if (ext === 'zip') return void extract(e)
+    if (!onThisMac(scope)) return void window.api.exportFiles(id, [e.path]).catch(fail)
     if (RUNNABLE.has(ext)) {
       toast(`${e.name} is a program, so it isn’t opened from here.`, { action: { label: 'Show in Finder', onClick: () => void window.api.revealFile(id, e.path) } })
       return
@@ -308,8 +313,8 @@ function FileBrowser({ scope, controls, dir, setDir, onEdit }: { scope: FileScop
     return [
       ...(one ? [{ label: one.kind === 'folder' ? 'Open' : one.text ? 'Edit' : 'Open', run: () => open(one) }] : []),
       ...(one && one.kind === 'file' && !one.text && !runnable ? [{ label: 'Open as text', run: () => onEdit(one.path) }] : []),
-      ...(one && one.kind === 'file' && !runnable ? [{ label: 'Open with default app', run: () => void window.api.openFile(id, one.path).catch(fail) }] : []),
-      ...(one ? [{ label: 'Show in Finder', run: () => void window.api.revealFile(id, one.path) }] : []),
+      ...(one && one.kind === 'file' && !runnable && onThisMac(scope) ? [{ label: 'Open with default app', run: () => void window.api.openFile(id, one.path).catch(fail) }] : []),
+      ...(one && onThisMac(scope) ? [{ label: 'Show in Finder', run: () => void window.api.revealFile(id, one.path) }] : []),
       'separator' as const,
       ...(one ? [{ label: 'Rename', run: () => setRenaming(one.path) }, { label: 'Duplicate', run: () => run('dup', async () => load([await window.api.duplicateFile(id, one.path)])) }] : []),
       {
@@ -317,8 +322,11 @@ function FileBrowser({ scope, controls, dir, setDir, onEdit }: { scope: FileScop
         run: () => run('zip', async () => load([await window.api.compressFiles(id, items.map((i) => i.path))]), 'Compressed')
       },
       ...(one && extOf(one.name) === 'zip' ? [{ label: 'Extract here', run: () => void extract(one) }] : []),
-      { label: 'Save a copy…', run: () => run('export', async () => void (await window.api.exportFiles(id, items.map((i) => i.path)))) },
-      ...(one ? [{ label: 'Copy path', run: () => void window.api.filePath(id, one.path).then((p) => window.api.copyText(p)) }] : []),
+      {
+        label: onThisMac(scope) ? 'Save a copy…' : 'Download…',
+        run: () => run('export', async () => void (await window.api.exportFiles(id, items.map((i) => i.path))))
+      },
+      ...(one && onThisMac(scope) ? [{ label: 'Copy path', run: () => void window.api.filePath(id, one.path).then((p) => window.api.copyText(p)) }] : []),
       'separator' as const,
       { label: 'Move to Trash', danger: true, shortcut: '⌘⌫', run: () => void trash(items) }
     ]
@@ -332,7 +340,7 @@ function FileBrowser({ scope, controls, dir, setDir, onEdit }: { scope: FileScop
       { label: 'Add files…', run: () => upload() },
       'separator',
       { label: showHidden ? 'Hide hidden files' : 'Show hidden files', run: toggleHidden },
-      { label: 'Show in Finder', run: () => (dir ? void window.api.revealFile(id, dir) : showRoot()) }
+      ...(onThisMac(scope) ? [{ label: 'Show in Finder', run: () => (dir ? void window.api.revealFile(id, dir) : showRoot()) }] : [])
     ])
   }
 
@@ -422,7 +430,7 @@ function FileBrowser({ scope, controls, dir, setDir, onEdit }: { scope: FileScop
               contextMenu({ clientX: r.left - 150, clientY: r.bottom + 4 }, [
                 { label: showHidden ? 'Hide hidden files' : 'Show hidden files', run: toggleHidden },
                 { label: 'Refresh', run: () => load() },
-                { label: 'Show in Finder', run: () => (dir ? void window.api.revealFile(id, dir) : showRoot()) }
+                ...(onThisMac(scope) ? [{ label: 'Show in Finder', run: () => (dir ? void window.api.revealFile(id, dir) : showRoot()) }] : [])
               ])
             }}
           >
@@ -591,7 +599,7 @@ function ImagePreview({ scope, path, onClose }: { scope: FileScope; path: string
           <header className="flex h-12 shrink-0 items-center gap-3 pl-5 pr-2.5">
             <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-base font-medium">{path && nameOf(path)}</DialogPrimitive.Title>
             {size && <span className="text-sm tabular-nums text-fg-3">{size.w} × {size.h}</span>}
-            {path && (
+            {path && onThisMac(scope) && (
               <Button variant="ghost" size="icon-sm" tip="Open with default app" aria-label="Open with default app" onClick={() => window.api.openFile(scope.id, path).catch(fail)}>
                 <ExternalLink />
               </Button>
@@ -725,9 +733,11 @@ function FileEditor({ scope, path, onClose, onDir, onNavigate }: { scope: FileSc
       fill
       actions={
         <>
-          <Button variant="ghost" size="icon" tip="Open with default app" aria-label="Open with default app" onClick={() => window.api.openFile(id, path).catch(fail)}>
-            <ExternalLink />
-          </Button>
+          {onThisMac(scope) && (
+            <Button variant="ghost" size="icon" tip="Open with default app" aria-label="Open with default app" onClick={() => window.api.openFile(id, path).catch(fail)}>
+              <ExternalLink />
+            </Button>
+          )}
           <Button variant="ghost" size="icon" disabled={!dirty} tip="Revert to the saved file" aria-label="Revert" onClick={() => file && setText(file.text)}>
             <RotateCcw />
           </Button>

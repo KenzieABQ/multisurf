@@ -190,6 +190,15 @@ export class FileService {
     return true
   }
 
+  /** Zips files from one folder into `out`, outside the folder (to send to another Mac). */
+  async archive(id: string, paths: string[], out: string): Promise<void> {
+    if (!paths.length) throw new Error('Choose something to download.')
+    const full = await Promise.all(paths.map((p) => this.resolve(id, p)))
+    const parent = dirname(full[0])
+    if (full.some((f) => dirname(f) !== parent)) throw new Error('Choose files from one folder.')
+    await zipFolders(parent, full.map((f) => basename(f)), out)
+  }
+
   async compress(id: string, paths: string[]): Promise<string> {
     if (!paths.length) throw new Error('Choose something to compress.')
     const full = await Promise.all(paths.map((p) => this.resolve(id, p)))

@@ -2,7 +2,7 @@ import type { LogLine } from './types'
 
 // Turns console lines into the events people care about on the Overview page.
 
-export type ActivityKind = 'join' | 'leave' | 'chat' | 'death' | 'advancement' | 'server' | 'problem'
+export type ActivityKind = 'join' | 'leave' | 'chat' | 'death' | 'advancement' | 'server' | 'problem' | 'remote'
 
 export interface Activity {
   n: number
@@ -61,6 +61,7 @@ const DEATH = new RegExp(`^${NAME} (${DEATH_VERBS.map((v) => v.replace(/[.*+?^${
 export function activityOf(line: LogLine): Activity | null {
   const base = { n: line.n, time: line.time }
   if (line.level === 'app') {
+    if (line.by) return { ...base, kind: 'remote', text: line.text }
     if (/^(Starting|Server stopped|Server is ready|Daily restart|Announced|World saved)/.test(line.text)) {
       return { ...base, kind: 'server', text: line.text.replace(/…$/, '') }
     }

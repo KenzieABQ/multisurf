@@ -11,6 +11,8 @@ import { Select } from '@/components/ui/select'
 import { useAction, useData, useFileDrop } from '@/lib/hooks'
 import { isActive } from '@/lib/status'
 import { formatAgo, formatBytes } from '@/lib/utils'
+import { Locked } from '@/components/Locked'
+import { useAccess } from '@/lib/remote'
 
 const LEVEL_TYPES = [
   { value: 'minecraft:normal', label: 'Normal' },
@@ -27,6 +29,8 @@ export function WorldPage({ server, controls }: { server: ServerSummary; control
   const [levelType, setLevelType] = useState('minecraft:normal')
   const stopped = !isActive(server.state.status) && server.state.status !== 'installing'
   const stopFirst = stopped ? undefined : 'Stop the server first'
+  const access = useAccess()
+  const admin = access.can('admin')
 
 
   async function importFrom(path?: string) {
@@ -46,7 +50,7 @@ export function WorldPage({ server, controls }: { server: ServerSummary; control
     if (done) toast('World imported. The old one is in Backups.')
   }
 
-  const drop = useFileDrop((paths) => void importFrom(paths[0]))
+  const drop = useFileDrop((paths) => void importFrom(paths[0]), admin)
 
   async function generate() {
     if (!stopped) return toast('Stop the server before making a new world.')
@@ -75,28 +79,34 @@ export function WorldPage({ server, controls }: { server: ServerSummary; control
 
         <Section title="Copy" className="mt-10">
           <Group>
-            <Row label="Export world" description="Save a copy as a .zip file to keep or share. Works while the server runs.">
-              <Button onClick={() => run('export', () => window.api.exportWorld(id))} disabled={!world?.exists || busy !== null}>
+            <Row
+              label="Export world"
+              description={access.remote ? 'Download a copy to this Mac as a .zip file. Works while the server runs.' : 'Save a copy as a .zip file to keep or share. Works while the server runs.'}
+            >
+              <Button onClick={() => run('export', () => window.api.exportWorld(id))} disabled={!world?.exists || busy !== null || !admin}>
                 {busy === 'export' ? <Loader2 className="animate-spin" /> : <Download />}
                 Export…
               </Button>
             </Row>
             <Row label="Import a world" description="Replace this world with one from a folder or .zip file. You can also drop it on this page.">
-              <Button onClick={() => importFrom()} disabled={busy !== null} tip={stopFirst}>
+              <Button onClick={() => importFrom()} disabled={busy !== null || !admin} tip={stopFirst}>
                 {busy === 'import' ? <Loader2 className="animate-spin" /> : <Upload />}
                 Import…
               </Button>
             </Row>
-            <Row label="World folder" description="Open the world’s files in Finder.">
-              <Button onClick={() => window.api.showFolder(id)}>
-                <FolderOpen />
-                Show in Finder
-              </Button>
-            </Row>
+            {!access.remote && (
+              <Row label="World folder" description="Open the world’s files in Finder.">
+                <Button onClick={() => window.api.showFolder(id)}>
+                  <FolderOpen />
+                  Show in Finder
+                </Button>
+              </Row>
+            )}
           </Group>
         </Section>
 
         <Section title="New world" description="Start over with a fresh world. Your current world is backed up first.">
+          <Locked need="admin">
           <Group>
             <Row label="Seed" description="The same seed always makes the same world. Leave empty for a random one.">
               <Input value={seed} onChange={(e) => setSeed(e.target.value)} placeholder="Random" maxLength={64} className="w-56 font-mono" aria-label="Seed" />
@@ -111,6 +121,7 @@ export function WorldPage({ server, controls }: { server: ServerSummary; control
               </Button>
             </Row>
           </Group>
+          </Locked>
         </Section>
       </div>
     </Page>

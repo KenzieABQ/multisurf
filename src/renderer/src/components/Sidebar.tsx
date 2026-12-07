@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Gamepad2,
   Globe2,
+  Laptop,
   LayoutGrid,
   Layers,
   Network,
@@ -30,6 +31,8 @@ import type { Section, ServerSummary } from '@shared/types'
 import { ADDON_NOUN, KIND_TECH, STATUS } from '@/lib/status'
 import type { Launcher, View } from '@/lib/useLauncher'
 import { useUpdates } from '@/lib/updates'
+import { roleLabel, setTarget, useAccess, useRemoteMacs, useTarget, type RemoteMac } from '@/lib/remote'
+import { openAppSettings } from '@/screens/servers/AppSettingsDialog'
 import { cn, formatMemory, formatUptime } from '@/lib/utils'
 import { confirmed } from './overlays'
 import { HistoryButtons, SidebarToggle, Wordmark } from './chrome'
@@ -125,7 +128,10 @@ export function Sidebar(p: Props) {
         {mode === 'play' ? (
           <AccountSwitcher launcher={launcher} onNew={p.onNewAccount} />
         ) : (
-          <ServerSwitcher servers={servers} current={p.creatingServer ? null : p.currentServer} onSelect={p.onSelectServer} onNew={p.onNewServer} />
+          <>
+            <MacSwitcher />
+            <ServerSwitcher servers={servers} current={p.creatingServer ? null : p.currentServer} onSelect={p.onSelectServer} onNew={p.onNewServer} />
+          </>
         )}
       </div>
 
@@ -366,6 +372,8 @@ function ServerNav(p: Props & { server: ServerSummary }) {
   const { server } = p
   const addons = ADDON_NOUN[server.config.kind]
   const sections = useSections()
+  // Files and settings hold everything about a server, so they need Admin on another Mac.
+  const admin = useAccess().can('admin')
   const items: NavItem<Section>[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutGrid />, shortcut: '⌘1' },
     {
@@ -397,14 +405,18 @@ function ServerNav(p: Props & { server: ServerSummary }) {
       : []),
     { id: 'backups', label: 'Backups', icon: <Archive />, shortcut: '⌘6' },
     { id: 'network', label: 'Network', icon: <Network />, shortcut: '⌘7' },
-    { id: 'files', label: 'Files', icon: <FolderOpen />, shortcut: '⌘8' },
-    {
-      id: 'settings',
-      label: 'Server settings',
-      icon: <Settings2 />,
-      shortcut: '⌘,',
-      ...sections('server:settings')
-    }
+    ...(admin
+      ? [
+          { id: 'files' as const, label: 'Files', icon: <FolderOpen />, shortcut: '⌘8' },
+          {
+            id: 'settings' as const,
+            label: 'Server settings',
+            icon: <Settings2 />,
+            shortcut: '⌘,',
+            ...sections('server:settings')
+          }
+        ]
+      : [])
   ]
   return <NavList label="Server sections" items={items} selected={p.settingsOpen ? null : p.section} onSelect={p.onSection} />
 }
@@ -620,6 +632,7 @@ function ServerSwitcher({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const active = current && current.state.status !== 'stopped'
+  const { canCreate } = useAccess()
   return (
     <Menu.Root onOpenChange={setMenuOpen}>
       <Tooltip.Root delayDuration={300} open={menuOpen || !active ? false : undefined}>
@@ -681,8 +694,70 @@ function ServerSwitcher({
               </Menu.Item>
             )
           })}
-          {servers.length > 0 && <Menu.Separator className="mx-2 my-1 h-px bg-separator" />}
-          <NewItem label="New server…" shortcut="⌘N" onSelect={onNew} />
+          {servers.length > 0 && canCreate && <Menu.Separator className="mx-2 my-1 h-px bg-separator" />}
+          {canCreate && <NewItem label="New server…" shortcut="⌘N" onSelect={onNew} />}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+const MAC_DOT: Record<RemoteMac['state'], string> = { online: 'bg-success', connecting: 'bg-warning animate-pulse', offline: 'bg-fg-3' }
+
+/** Which Mac's servers show. Hidden until this Mac is paired with another. */
+function MacSwitcher() {
+  const macs = useRemoteMacs()
+  const target = useTarget()
+  if (!macs.length) return null
+  const current = macs.find((m) => m.id === target) ?? null
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <button
+          className="mb-2 flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-fg-2 outline-none transition-colors hover:bg-hover hover:text-fg data-[state=open]:bg-selected"
+          aria-label="Switch Mac"
+        >
+          <Laptop className="size-3.5 shrink-0 text-fg-3" />
+          <span className="min-w-0 flex-1 truncate">
+            {current ? current.name : 'This Mac'}
+            {current && <span className="text-fg-3"> · {roleLabel(current.role)}</span>}
+          </span>
+          {current && <span className={cn('size-1.5 shrink-0 rounded-full', MAC_DOT[current.state])} aria-label={current.state} />}
+          <ChevronsUpDown className="size-3.5 shrink-0 text-fg-3" aria-hidden="true" />
+        </button>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="start" sideOffset={4} className={cn(menuClass, 'w-[300px]')}>
+          <Menu.Label className="px-2 pb-1 pt-1.5 text-sm font-medium text-fg-3">Servers on</Menu.Label>
+          <Menu.Item onSelect={() => setTarget(null)} className={itemClass}>
+            <span className="flex size-7 items-center justify-center rounded-md bg-fill text-fg-2">
+              <Laptop className="size-4" />
+            </span>
+            <span className="flex-1 text-base font-medium">This Mac</span>
+            {!target && <Check className="size-4 shrink-0 text-fg-2" aria-hidden="true" />}
+          </Menu.Item>
+          {macs.map((m) => (
+            <Menu.Item key={m.id} onSelect={() => setTarget(m.id)} className={itemClass}>
+              <span className="relative flex size-7 items-center justify-center rounded-md bg-fill text-fg-2">
+                <Laptop className="size-4" />
+                <span className={cn('absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-menu', MAC_DOT[m.state])} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium">{m.name}</span>
+                <span className="block truncate text-sm text-fg-3">
+                  {m.state === 'online' ? roleLabel(m.role) : m.state === 'connecting' ? 'Connecting…' : 'Can’t reach it'}
+                </span>
+              </span>
+              {target === m.id && <Check className="size-4 shrink-0 text-fg-2" aria-hidden="true" />}
+            </Menu.Item>
+          ))}
+          <Menu.Separator className="mx-2 my-1 h-px bg-separator" />
+          <Menu.Item onSelect={() => openAppSettings('remote')} className={cn(itemClass, 'text-base')}>
+            <span className="flex size-7 items-center justify-center text-fg-2">
+              <Plus className="size-4" />
+            </span>
+            Remote access…
+          </Menu.Item>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>

@@ -21,6 +21,7 @@ import { setDownloadSource } from './mirrors'
 import { installModrinth, searchModrinth } from './modrinth'
 import type { NetworkService } from './network'
 import type { TunnelService } from './tunnel'
+import { Transfers } from './transfers'
 import { getPlayers, playerAction } from './players'
 import type { ServerManager } from './server-manager'
 import { getSettings, removeServerIcon, saveSettings, setServerIcon } from './settings'
@@ -244,6 +245,17 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
   handle('files:open', (_w, sid, path) => inScope(sid, (f, at) => f.open(at, str(path))))
   handle('files:reveal', (_w, sid, path) => inScope(sid, (f, at) => f.reveal(at, str(path))))
   handle('files:path', (_w, sid, path) => inScope(sid, (f, at) => f.absolute(at, str(path))))
+
+  // Another Mac controlling this one (src-tauri/src/remote): files in pieces, and a
+  // note in the activity feed for what it did. The app checks the device's role first.
+  const transfers = new Transfers(manager, backups, serverFiles)
+  handle('transfer:upload', (_w, sid, options) => transfers.beginUpload(id(sid), options))
+  handle('transfer:chunk', (_w, token, offset, data) => transfers.chunk(str(token), offset, data))
+  handle('transfer:finish', (_w, token) => transfers.finish(str(token)))
+  handle('transfer:download', (_w, sid, options) => transfers.beginDownload(id(sid), options))
+  handle('transfer:read', (_w, token, offset, length) => transfers.read(str(token), offset, length))
+  handle('transfer:close', (_w, token) => transfers.close(str(token)))
+  handle('servers:note', (_w, sid, text, by) => manager.note(id(sid), str(text), str(by)))
 
   // Native helpers
   handle('app:copy', (_w, text) => clipboard.writeText(str(text)))

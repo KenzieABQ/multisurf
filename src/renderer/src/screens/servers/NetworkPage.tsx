@@ -9,10 +9,12 @@ import { Switch } from '@/components/ui/switch'
 import { useData } from '@/lib/hooks'
 import { joinAddress } from '@/lib/status'
 import { cn, errorMessage } from '@/lib/utils'
+import { useAccess } from '@/lib/remote'
 import { TunnelSection } from './TunnelSection'
 
 export function NetworkPage({ server, controls }: { server: ServerSummary; controls: ReactNode }) {
   const id = server.config.id
+  const access = useAccess()
   const { data: net } = useData(id, 'network', () => window.api.getNetwork(id), [server.state.status])
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState<ReachabilityResult | null>(null)
@@ -82,13 +84,13 @@ export function NetworkPage({ server, controls }: { server: ServerSummary; contr
             }
           >
             {net?.upnpMapped && <span className="text-sm text-success">Forwarding</span>}
-            <Switch checked={net?.upnpEnabled ?? false} onCheckedChange={(v) => window.api.setUpnp(id, v).catch((err) => toast.error(errorMessage(err)))} aria-label="Set up my router automatically" />
+            <Switch checked={net?.upnpEnabled ?? false} disabled={!access.can('admin')} onCheckedChange={(v) => window.api.setUpnp(id, v).catch((err) => toast.error(errorMessage(err)))} aria-label="Set up my router automatically" />
           </Row>
           {net?.upnpError && net.upnpEnabled && (
             <div className="px-3.5 py-2.5 text-sm text-danger">{net.upnpError}</div>
           )}
           <Row label="Check from the internet" description="Asks mcsrvstat.us to connect to your public address, the way a friend would. Your address is sent to that service.">
-            <Button onClick={check} disabled={checking} tip={running ? undefined : 'Start the server first'}>
+            <Button onClick={check} disabled={checking || !access.can('moderator')} tip={running ? undefined : 'Start the server first'}>
               {checking && <Loader2 className="animate-spin" />}
               Check
             </Button>
@@ -111,12 +113,15 @@ export function NetworkPage({ server, controls }: { server: ServerSummary; contr
             <span>
               Its address is usually <span className="selectable font-mono text-fg-2">{net?.gateway ?? '192.168.1.1'}</span>. The login is often printed on the router.
             </span>
-            <div className="mt-2">
-              <Button size="sm" onClick={() => window.api.openRouterPage(id).catch((err) => toast.error(errorMessage(err)))}>
-                <Router />
-                Open router page
-              </Button>
-            </div>
+            {/* The router is the host Mac's, so only it can open the page. */}
+            {!access.remote && (
+              <div className="mt-2">
+                <Button size="sm" onClick={() => window.api.openRouterPage(id).catch((err) => toast.error(errorMessage(err)))}>
+                  <Router />
+                  Open router page
+                </Button>
+              </div>
+            )}
           </Step>
           <Step n={2} title="Find port forwarding">
             Often under Advanced, NAT, Firewall or Virtual servers.

@@ -3,6 +3,8 @@ import { Archive, ArchiveRestore, Loader2, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import type { BackupInfo, BackupReason, BackupSchedule, ServerSummary } from '@shared/types'
 import { contextMenu, confirmed } from '@/components/overlays'
+import { Locked } from '@/components/Locked'
+import { useAccess } from '@/lib/remote'
 import { Empty, Group, Page, Row, Section } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
@@ -36,6 +38,8 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
   const { busy, run } = useAction()
   const schedule = server.config.backup
   const stopped = !isActive(server.state.status) && server.state.status !== 'installing'
+  const access = useAccess()
+  const admin = access.can('admin')
 
   const setSchedule = (patch: Partial<BackupSchedule>) =>
     window.api.setBackupSchedule(id, { ...schedule, ...patch }).catch((err) => toast.error(errorMessage(err)))
@@ -62,10 +66,13 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
 
   const menu = (e: React.MouseEvent, b: BackupInfo) =>
     contextMenu(e, [
-      { label: 'Restore…', run: () => void restore(b) },
-      { label: 'Show in Finder', run: () => void window.api.showBackup(id, b.file) },
+      { label: 'Restore…', disabled: !admin, run: () => void restore(b) },
+      // On another Mac, the backup is downloaded here instead.
+      access.remote
+        ? { label: 'Download…', disabled: !admin, run: () => void window.api.showBackup(id, b.file).catch((err) => toast.error(errorMessage(err))) }
+        : { label: 'Show in Finder', run: () => void window.api.showBackup(id, b.file) },
       'separator',
-      { label: 'Move to Trash…', danger: true, run: () => void remove(b) }
+      { label: 'Move to Trash…', danger: true, disabled: !admin, run: () => void remove(b) }
     ])
 
   return (
@@ -73,7 +80,7 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
       title="Backups"
       actions={
         <>
-          <Button onClick={() => run('create', () => window.api.createBackup(id), 'Backup saved')} disabled={busy !== null} tip="Copy the world now. Players can keep playing.">
+          <Button onClick={() => run('create', () => window.api.createBackup(id), 'Backup saved')} disabled={busy !== null || !access.can('moderator')} tip="Copy the world now. Players can keep playing.">
             {busy === 'create' ? <Loader2 className="animate-spin" /> : <Archive />}
             Back up now
           </Button>
@@ -82,6 +89,7 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
       }
     >
       <Section className="mt-3">
+        <Locked need="admin">
         <Group>
           <Row label="Automatic backups" description="Runs while the server is on. Players keep playing during a backup.">
             <Select
@@ -101,6 +109,7 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
             />
           </Row>
         </Group>
+        </Locked>
       </Section>
 
       <Section title="Saved backups" description={backups?.length ? `${backups.length} ${backups.length === 1 ? 'backup' : 'backups'}, newest first. Right-click one for more.` : undefined}>
@@ -115,7 +124,7 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
                 key={b.file}
                 className="group flex h-11 items-center gap-3 rounded-md px-2 hover:bg-hover"
                 onContextMenu={(e) => menu(e, b)}
-                onDoubleClick={() => void restore(b)}
+                onDoubleClick={() => admin && void restore(b)}
               >
                 <ArchiveRestore className="size-4 shrink-0 text-fg-3" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -124,7 +133,7 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
                 </div>
                 <span className="text-sm tabular-nums text-fg-3">{formatBytes(b.sizeBytes)}</span>
                 <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                  <Button size="sm" onClick={() => restore(b)} disabled={busy !== null}>
+                  <Button size="sm" onClick={() => restore(b)} disabled={busy !== null || !admin}>
                     {busy === `restore-${b.file}` && <Loader2 className="animate-spin" />}
                     Restore…
                   </Button>

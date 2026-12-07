@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Blocks, FolderOpen, Plus, Puzzle, X } from 'lucide-react'
 import { ModrinthBrowser } from './ModrinthBrowser'
+import { Locked } from '@/components/Locked'
+import { useAccess } from '@/lib/remote'
 import { contextMenu, confirmed } from '@/components/overlays'
 import { toast } from 'sonner'
 import type { AddonInfo, ServerSummary } from '@shared/types'
@@ -20,6 +22,8 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
   const Icon = server.config.kind === 'paper' ? Puzzle : Blocks
   const running = isActive(server.state.status)
   const [tab, setTab] = useSubTab<'installed' | 'browse'>('server:addons')
+  const access = useAccess()
+  const admin = access.can('admin')
 
   const add = (paths?: string[]) =>
     run('add', async () => {
@@ -27,7 +31,7 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
       if (count) toast(`Added ${count} ${count === 1 ? noun.one : noun.many}${running ? '. Restart to load them.' : ''}`)
     })
 
-  const drop = useFileDrop((paths) => void add(paths))
+  const drop = useFileDrop((paths) => void add(paths), admin)
 
   const toggle = (a: AddonInfo, enabled: boolean) =>
     window.api.setAddonEnabled(id, a.file, enabled).catch((err) => toast.error(errorMessage(err)))
@@ -60,10 +64,12 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
       title={noun.title}
       actions={
         <>
-          <Button variant="ghost" size="icon" onClick={() => window.api.showAddonsFolder(id)} tip={`Show ${noun.many} folder`} aria-label={`Show ${noun.many} folder`}>
-            <FolderOpen />
-          </Button>
-          <Button onClick={() => add()} tip={`Choose .jar files, or drop them on this page`}>
+          {!access.remote && (
+            <Button variant="ghost" size="icon" onClick={() => window.api.showAddonsFolder(id)} tip={`Show ${noun.many} folder`} aria-label={`Show ${noun.many} folder`}>
+              <FolderOpen />
+            </Button>
+          )}
+          <Button onClick={() => add()} disabled={!admin} tip={`Choose .jar files, or drop them on this page`}>
             <Plus />
             Add {noun.many}…
           </Button>
@@ -72,7 +78,9 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
       }
     >
       {tab === 'browse' ? (
-        <ModrinthBrowser server={server} noun={noun} />
+        <Locked need="admin">
+          <ModrinthBrowser server={server} noun={noun} />
+        </Locked>
       ) : (
       <div className="relative min-h-[60vh]" {...drop.handlers}>
         <DropOverlay show={drop.over} label={`Drop to add ${noun.many}`} />
@@ -103,10 +111,10 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
                   onContextMenu={(e) => {
                     e.preventDefault()
                     contextMenu(e, [
-                      { label: a.enabled ? 'Turn off' : 'Turn on', run: () => void toggle(a, !a.enabled) },
-                      { label: 'Show in Finder', run: () => void window.api.showAddonsFolder(id) },
+                      { label: a.enabled ? 'Turn off' : 'Turn on', disabled: !admin, run: () => void toggle(a, !a.enabled) },
+                      ...(access.remote ? [] : [{ label: 'Show in Finder', run: () => void window.api.showAddonsFolder(id) }]),
                       'separator',
-                      { label: 'Move to Trash…', danger: true, run: () => void remove(a) }
+                      { label: 'Move to Trash…', danger: true, disabled: !admin, run: () => void remove(a) }
                     ])
                   }}
                 >
@@ -127,11 +135,12 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
                     tip="Move to Trash"
                     aria-label={`Remove ${a.name}`}
                     className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                    disabled={!admin}
                     onClick={() => void remove(a)}
                   >
                     <X />
                   </Button>
-                  <Switch checked={a.enabled} onCheckedChange={(v) => void toggle(a, v)} aria-label={`${a.name} on`} />
+                  <Switch checked={a.enabled} disabled={!admin} onCheckedChange={(v) => void toggle(a, v)} aria-label={`${a.name} on`} />
                 </li>
               ))}
             </ul>

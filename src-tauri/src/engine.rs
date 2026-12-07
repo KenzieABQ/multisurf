@@ -42,6 +42,8 @@ pub struct EngineHost {
 pub struct EngineEvent {
     pub channel: String,
     pub args: Value,
+    /// The paired Mac it came from (remote/), or null for this Mac's engine.
+    pub target: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -198,7 +200,8 @@ impl EngineHost {
                         });
                     }
                     crate::shell::on_engine_event(&handle, channel, args, before.as_deref());
-                    let _ = handle.emit(EVENT, EngineEvent { channel: channel.to_string(), args: args.clone() });
+                    crate::remote::publish(&handle, channel, args);
+                    let _ = handle.emit(EVENT, EngineEvent { channel: channel.to_string(), args: args.clone(), target: None });
                 } else if let Some(req) = msg.get("req").and_then(Value::as_u64) {
                     let (app, out) = (handle.clone(), reply_to.clone());
                     let method = msg["method"].as_str().unwrap_or_default().to_string();
@@ -326,9 +329,13 @@ fn host_request(app: &AppHandle, method: &str, options: &Value) -> Result<Value,
 
 // ───────────────────────────── commands ─────────────────────────────
 
+/// Calls this Mac's engine, or with `target`, a paired Mac's (see remote/).
 #[tauri::command]
-pub async fn engine_call(app: AppHandle, method: String, args: Vec<Value>) -> Result<Value, String> {
-    app.state::<EngineHost>().call(&app, &method, args).await
+pub async fn engine_call(app: AppHandle, method: String, args: Vec<Value>, target: Option<String>) -> Result<Value, String> {
+    match target {
+        Some(target) => app.state::<crate::remote::RemoteClient>().call(&target, &method, args).await,
+        None => app.state::<EngineHost>().call(&app, &method, args).await,
+    }
 }
 
 #[tauri::command]
@@ -396,7 +403,15 @@ pub fn serve_asset(app: AppHandle, request: tauri::http::Request<Vec<u8>>, respo
             };
             return responder.respond(response);
         }
-        let result = app.state::<EngineHost>().call(&app, "asset:get", vec![json!(kind), json!(name)]).await;
+        // A paired Mac's server icon: remote/<host fingerprint>/icon/<server id>.
+        let result = if kind == "remote" {
+            match name.splitn(3, '/').collect::<Vec<_>>()[..] {
+                [host, kind, name] => app.state::<crate::remote::RemoteClient>().call(host, "asset:get", vec![json!(kind), json!(name)]).await,
+                _ => Err("Invalid request.".into()),
+            }
+        } else {
+            app.state::<EngineHost>().call(&app, "asset:get", vec![json!(kind), json!(name)]).await
+        };
         let response = match result {
             Ok(Value::Object(o)) => {
                 let bytes = o.get("base64").and_then(Value::as_str).and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok());

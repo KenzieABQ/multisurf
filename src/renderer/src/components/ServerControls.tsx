@@ -3,6 +3,8 @@ import type { ServerSummary } from '@shared/types'
 import { confirmed } from '@/components/overlays'
 import { Button } from '@/components/ui/button'
 import { getPrefs } from '@/lib/prefs'
+import { useAccess } from '@/lib/remote'
+import { ViewOnly } from './Locked'
 import { useAction } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 
@@ -25,7 +27,9 @@ export function ServerControls({ server }: { server: ServerSummary }) {
     run('stop', () => window.api.stopServer(config.id))
   }
   const restart = () => run('restart', () => window.api.restartServer(config.id))
+  const moderator = useAccess().can('moderator')
 
+  if (!moderator) return <ViewOnly />
   if (state.task) {
     return (
       <span className="flex items-center gap-2 px-2 text-sm text-fg-2">
@@ -90,7 +94,9 @@ export function ServerControls({ server }: { server: ServerSummary }) {
 export function PowerControls({ server }: { server: ServerSummary }) {
   const { config, state } = server
   const { busy, run } = useAction()
+  const moderator = useAccess().can('moderator')
   const status = state.status
+  if (!moderator) return <ViewOnly />
   if (status === 'installing') {
     return (
       <Button className="h-9 px-4" onClick={() => run('cancel', () => window.api.cancelInstall(config.id))} disabled={busy === 'cancel'} tip="Stop downloading and installing">

@@ -19,6 +19,7 @@ mod launcher;
 mod manifest;
 mod mirrors;
 mod profiles;
+mod remote;
 mod shell;
 mod skins;
 mod traffic_lights;
@@ -44,9 +45,13 @@ fn main() {
     let engine = EngineHost::new(config::app_data_dir());
     let state = AppState::new(paths);
 
-    let app = tauri::Builder::default()
-        // A second copy would fight the first over the same servers: show this one instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| shell::show_main(app)))
+    let mut builder = tauri::Builder::default();
+    // A second copy would fight the first over the same servers: show this one instead.
+    // A test copy with its own data folder (config::app_data_dir) has servers of its own.
+    if !config::test_data() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| shell::show_main(app)));
+    }
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -59,11 +64,14 @@ fn main() {
         )
         .manage(state)
         .manage(engine)
+        .manage(remote::RemoteHost::new())
+        .manage(remote::RemoteClient::new())
         .register_asynchronous_uri_scheme_protocol("multisurf", |ctx, request, responder| {
             engine::serve_asset(ctx.app_handle().clone(), request, responder)
         })
         .setup(|app| {
             updater::watch(app.handle().clone());
+            remote::start(app.handle());
             if let Some(w) = app.get_webview_window("main") {
                 traffic_lights::place(&w);
             }
@@ -96,7 +104,8 @@ fn main() {
             }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
-                if !QUITTING.load(Ordering::SeqCst) && app.state::<EngineHost>().servers_busy() {
+                // Other Macs can only reach this one while the app runs.
+                if !QUITTING.load(Ordering::SeqCst) && (app.state::<EngineHost>().servers_busy() || remote::hosting(app)) {
                     api.prevent_close();
                     let _ = window.hide();
                 }
@@ -139,6 +148,20 @@ fn main() {
             engine::engine_call,
             engine::engine_status,
             engine::quit_app,
+            remote::commands::remote_host_status,
+            remote::commands::remote_host_enable,
+            remote::commands::remote_host_port,
+            remote::commands::remote_invite,
+            remote::commands::remote_invite_cancel,
+            remote::commands::remote_device_update,
+            remote::commands::remote_device_revoke,
+            remote::commands::remote_hosts,
+            remote::commands::remote_pair,
+            remote::commands::remote_forget,
+            remote::commands::remote_set_address,
+            remote::commands::remote_reconnect,
+            remote::commands::remote_upload,
+            remote::commands::remote_download,
             updater::check_update,
             updater::install_update,
             updater::set_auto_update,

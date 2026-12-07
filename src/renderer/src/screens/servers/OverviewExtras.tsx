@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import { activityOf } from '@shared/activity'
 import type { Section as SectionId, ServerSummary } from '@shared/types'
 import { CommandBar } from '@/components/CommandBar'
+import { NoCommands } from '@/components/Locked'
+import { useAccess } from '@/lib/remote'
 import { Panel } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { useData, useLog, useSystemInfo } from '@/lib/hooks'
@@ -333,7 +335,9 @@ export function Details({ server, facts }: { server: ServerSummary; facts: Facts
 
 /** Type a command or chat message without leaving the Overview. */
 export function CommandBox({ server, facts }: { server: ServerSummary; facts: Facts }) {
+  const canCommand = useAccess().can('moderator')
   if (server.state.status !== 'running') return null
+  if (!canCommand) return <NoCommands />
   const known = [...new Set([...(facts.players?.whitelist ?? []), ...(facts.players?.ops ?? [])].map((p) => p.name))]
   return <CommandBar server={server} knownPlayers={known} />
 }

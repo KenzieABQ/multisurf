@@ -10,7 +10,7 @@ A Mac app for creating and running Minecraft Java servers. A beginner goes from 
 
 **Success test:** a first-time user gets a friend into their server in under 5 minutes, excluding download time.
 
-**Out of scope:** game launcher, remote or rented servers, user accounts and permissions, billing, Bedrock, Windows and Linux.
+**Out of scope:** game launcher, rented or cloud servers, online user accounts, billing, Bedrock, Windows and Linux. Other Macs can control the host with a role each (README › Remote access), but the servers still run on the host.
 
 ## 2. Principles
 

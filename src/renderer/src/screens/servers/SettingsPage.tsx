@@ -22,6 +22,7 @@ import { MotdField } from '@/components/MotdEditor'
 import { confirmDialog } from '@/components/overlays'
 import { NumberField } from '@/components/ui/number-field'
 import { TimeField } from '@/components/ui/time-field'
+import { useAccess } from '@/lib/remote'
 
 type Tab = 'server' | 'rules' | 'startup' | 'software'
 
@@ -343,6 +344,7 @@ function StartupForm({ startup, onChange }: { startup: StartupOptions; onChange:
 }
 
 function SoftwarePanel({ server }: { server: ServerSummary }) {
+  const remoteView = useAccess().remote
   const { config, state } = server
   const { data: versions } = useData(config.id, null, () => window.api.listVersions(config.kind), [config.kind])
   const [target, setTarget] = useState(config.version)
@@ -411,7 +413,8 @@ function SoftwarePanel({ server }: { server: ServerSummary }) {
         </Group>
       </Section>
       <p className="mt-4 text-sm text-fg-3">The server’s world is backed up before any change, so you can restore it from Backups.</p>
-      <DeleteSection server={server} />
+      {/* Only the host Mac deletes its servers. */}
+      {!remoteView && <DeleteSection server={server} />}
     </>
   )
 }

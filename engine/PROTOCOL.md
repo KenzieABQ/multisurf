@@ -65,6 +65,8 @@ the method names below are what each `Api` function sends (`src/renderer/src/lib
 | `engine:has-running` | `boolean` |
 | `engine:shutdown` | Saves and stops all servers, releases router ports and the tunnel |
 | `asset:get(kind, name)` | `{type, base64}` or `null`. `kind` is `brand` (server type logos), `skin` (player skins) or `icon` (a server's icon) |
+| `servers:note(id, text, by)` | `null`. Adds a line to the server's log with `LogLine.by` set, shown in its activity feed. Used for what other Macs do |
+| `transfer:upload\|chunk\|finish\|download\|read\|close` | Moves files to and from another Mac in pieces, without it naming paths on this one. See [REMOTE.md](REMOTE.md#files) |
 
 ## Events
 
@@ -72,8 +74,10 @@ the method names below are what each `Api` function sends (`src/renderer/src/lib
 `servers:log [id, LogLine[]]`, `servers:data [id, DataTopic]`, `servers:stats [id, ResourceSample]`.
 
 The app forwards these to the webview as the Tauri event `engine-event`
-(`{channel, args}`), and reads `servers:update` itself to know whether quitting
-needs to stop servers first.
+(`{channel, args, target}`), and reads `servers:update` itself to know whether quitting
+needs to stop servers first. `target` is null for this Mac's engine, or the id of the
+paired Mac the event came from ([REMOTE.md](REMOTE.md)). With remote access on, the app
+also sends each event to the connected Macs allowed to see it.
 
 ## Requests the engine makes
 

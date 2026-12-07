@@ -3,6 +3,8 @@ import { ArrowDown, Search } from 'lucide-react'
 import type { ServerSummary } from '@shared/types'
 import { LogRow } from '@/components/bits'
 import { CommandBar } from '@/components/CommandBar'
+import { NoCommands } from '@/components/Locked'
+import { useAccess } from '@/lib/remote'
 import { useFind } from '@/components/chrome'
 import { Page } from '@/components/layout'
 import { Button } from '@/components/ui/button'
@@ -13,6 +15,7 @@ import { useSubTab } from '@/lib/subtabs'
 export function ConsolePage({ server, controls }: { server: ServerSummary; controls: ReactNode }) {
   const { config } = server
   const lines = useLog(config.id)
+  const canCommand = useAccess().can('moderator')
   const [query, setQuery] = useState('')
   const [filter] = useSubTab<'all' | 'problems'>('server:console')
   const [atBottom, setAtBottom] = useState(true)
@@ -88,7 +91,7 @@ export function ConsolePage({ server, controls }: { server: ServerSummary; contr
           )}
         </div>
 
-        <CommandBar server={server} knownPlayers={knownPlayers} gamerules={gamerules} autoFocus className="mt-3" />
+        {canCommand ? <CommandBar server={server} knownPlayers={knownPlayers} gamerules={gamerules} autoFocus className="mt-3" /> : <NoCommands className="mt-3" />}
       </div>
     </Page>
   )

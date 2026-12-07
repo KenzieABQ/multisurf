@@ -3,6 +3,7 @@ import { Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { PlayerAction, PlayerEntry, PlayersData, ServerSummary } from '@shared/types'
 import { contextMenu } from '@/components/overlays'
+import { Locked } from '@/components/Locked'
 import { PlayerAvatar } from '@/components/icons'
 import { Page, Section } from '@/components/layout'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,11 @@ export function PlayersPage({ server, controls }: { server: ServerSummary; contr
   return (
     <Page title="Players" actions={controls}>
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-      {data && <PlayerLists data={data} server={server} act={act} />}
+      {data && (
+        <Locked need="moderator" dim={false}>
+          <PlayerLists data={data} server={server} act={act} />
+        </Locked>
+      )}
     </Page>
   )
 }

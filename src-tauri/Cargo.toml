@@ -20,7 +20,7 @@ tauri-plugin-updater = "2.14.1"
 
 # Async runtime + HTTP. reqwest uses macOS Security.framework (native-tls) instead of
 # bundling rustls/aws-lc, which keeps the binary small and the build fast.
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "fs", "io-util", "process", "time"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "fs", "io-util", "process", "time", "net"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "http2", "charset", "system-proxy", "json", "query"] }
 
 # Serialization
@@ -41,6 +41,15 @@ thiserror = "2.0.21"
 dirs = "7.0.0"
 shlex = "2.0.1"
 base64 = "0.22.1"
+
+# Remote control (remote/): TLS 1.3 between Macs with pinned self-signed certificates.
+# rustls and ring are already in the build through the updater, so this adds little.
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+rcgen = { version = "0.14.11", default-features = false, features = ["crypto", "ring"] }
+# Finding paired Macs on the same network (Bonjour).
+mdns-sd = { version = "0.22.1", default-features = false }
+if-addrs = "0.15.0"
 
 # Placing the window buttons (traffic_lights.rs). Same versions Tauri already uses.
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "objc2-core-foundation"] }

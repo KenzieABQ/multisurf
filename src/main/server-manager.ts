@@ -1139,8 +1139,13 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     this.emit('update', this.summary(entry))
   }
 
-  private pushLog(entry: Entry, text: string, level?: LogLevel): void {
-    const line: LogLine = { n: ++entry.logCounter, time: Date.now(), text, level: level ?? levelOf(text) }
+  /** Adds what someone did from another Mac to the console and the activity feed. */
+  note(id: string, text: string, by: string): void {
+    this.pushLog(this.get(id), text.slice(0, 300), 'app', by.slice(0, 64))
+  }
+
+  private pushLog(entry: Entry, text: string, level?: LogLevel, by?: string): void {
+    const line: LogLine = { n: ++entry.logCounter, time: Date.now(), text, level: level ?? levelOf(text), ...(by ? { by } : {}) }
     entry.log.push(line)
     if (entry.log.length > LOG_LIMIT * 1.2) entry.log.splice(0, entry.log.length - LOG_LIMIT)
     entry.pendingLog.push(line)

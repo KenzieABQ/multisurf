@@ -16,6 +16,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { isTauri } from '@/lib/api'
 import { resolvedTheme, useAppearance } from '@/lib/appearance'
 import { useEngineStatus } from '@/lib/engine-status'
+import { setTarget, useAccess, useTarget } from '@/lib/remote'
 import { LauncherContext } from '@/lib/launcher-context'
 import { ServersProvider, useServersContext } from '@/lib/servers-context'
 import { ADDON_NOUN } from '@/lib/status'
@@ -39,6 +40,7 @@ import { OverviewPage } from '@/screens/servers/OverviewPage'
 import { PlayersPage } from '@/screens/servers/PlayersPage'
 import { SettingsPage } from '@/screens/servers/SettingsPage'
 import { WorldPage } from '@/screens/servers/WorldPage'
+import { NothingShared, RemoteOffline } from '@/screens/servers/RemotePages'
 import { VersionsPage } from '@/screens/VersionsPage'
 
 const KEYS = {
@@ -77,8 +79,10 @@ export default function App() {
     return localStorage.getItem(KEYS.mode) === 'servers' ? 'servers' : 'play'
   })
   const [visitedServers, setVisitedServers] = useState(mode === 'servers')
+  const target = useTarget()
   // The engine starts only when servers are wanted: the Servers side was opened, or some exist.
-  const serversActive = visitedServers || !!engine?.hasServers || !!engine?.running
+  // Another Mac's servers need no engine here.
+  const serversActive = visitedServers || !!engine?.hasServers || !!engine?.running || target !== null
 
   const changeMode = useCallback((m: Mode) => {
     localStorage.setItem(KEYS.mode, m)
@@ -102,6 +106,7 @@ interface Creating {
 function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onMode: (m: Mode) => void }) {
   const appearance = useAppearance()
   const { servers, loaded, upsert } = useServersContext()
+  const access = useAccess()
   const [playView, setPlayView] = useState<View>('play')
   const [filesScope, setFilesScope] = useState('game:default')
   useGameWindowPrefs(launcher, () => {
@@ -155,7 +160,10 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   }, [serverId])
 
   const current = servers.find((s) => s.config.id === serverId) ?? null
-  const visibleSection: Section = section === 'addons' && current && !ADDON_NOUN[current.config.kind] ? 'overview' : section
+  const visibleSection: Section =
+    (section === 'addons' && current && !ADDON_NOUN[current.config.kind]) || ((section === 'files' || section === 'settings') && !access.can('admin'))
+      ? 'overview'
+      : section
 
   const toggleSidebar = useCallback(() => {
     setCollapsed((c) => {
@@ -205,6 +213,8 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   useEffect(() => {
     if (!isTauri) return
     const un = listen<{ id: string; play: boolean }>('show-server', (e) => {
+      // The menu bar lists this Mac's servers.
+      setTarget(null)
       openServer(e.payload.id)
       const server = serversRef.current.find((s) => s.config.id === e.payload.id)
       if (e.payload.play && server) void join(server)
@@ -227,8 +237,8 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
   }, [])
 
   // Keyboard shortcuts: each side keeps the ones its original app had.
-  const latest = useRef({ launcher, mode, current, creating, history })
-  latest.current = { launcher, mode, current, creating, history }
+  const latest = useRef({ launcher, mode, current, creating, history, canCreate: access.canCreate, canModerate: access.can('moderator') })
+  latest.current = { launcher, mode, current, creating, history, canCreate: access.canCreate, canModerate: access.can('moderator') }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { launcher: l, mode: m, current: server } = latest.current
@@ -247,7 +257,7 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
         return void (stop(), latest.current.history.forward())
       }
       if (key === 'f') return void (stop(), window.dispatchEvent(new Event('multisurf:find')))
-      if (key === 'n') return void (stop(), m === 'play' ? newAccount() : newServer())
+      if (key === 'n') return void (stop(), m === 'play' ? newAccount() : latest.current.canCreate && newServer())
       if (key === ',' && (m === 'play' || e.shiftKey)) return void (stop(), openAppSettings())
       if (m === 'play') {
         if (digit && PLAY_KEYS[digit] && !e.shiftKey) return void (stop(), goPlay(PLAY_KEYS[digit]))
@@ -262,7 +272,7 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
       }
       if (digit && SERVER_KEYS[digit] && !e.shiftKey) return void (stop(), goSection(SERVER_KEYS[digit]))
       if (key === ',') return void (stop(), goSection('settings'))
-      if (!server || latest.current.creating) return
+      if (!server || latest.current.creating || !latest.current.canModerate) return
       const id = server.config.id
       if (key === 'r') {
         stop()
@@ -343,13 +353,17 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
       ) : (
         <AccountsPage launcher={launcher} actions={gameControls} />
       )
+  } else if (access.remote && access.mac?.state !== 'online' && !(loaded && servers.length)) {
+    page = <RemoteOffline mac={access.mac} />
   } else if (!loaded) {
     page = (
       <div data-tauri-drag-region className="flex h-full items-center justify-center gap-2 text-base text-fg-3">
         <Loader2 className="size-4 animate-spin" />
-        Starting the server engine…
+        {access.remote ? `Loading ${access.mac?.name ?? 'the other Mac'}’s servers…` : 'Starting the server engine…'}
       </div>
     )
+  } else if ((creating || servers.length === 0) && !access.canCreate) {
+    page = <NothingShared mac={access.mac} />
   } else if (creating || servers.length === 0) {
     page = (
       <NewServerWizard
@@ -393,7 +407,7 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
                 section={visibleSection}
                 onSection={goSection}
                 onSelectServer={openServer}
-                creatingServer={!!creating || (loaded && servers.length === 0)}
+                creatingServer={!!creating || (loaded && servers.length === 0 && access.canCreate)}
                 onNewServer={() => newServer()}
                 onNewAccount={newAccount}
                 settingsOpen={settingsOpen}
@@ -420,7 +434,7 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
           <main className="relative flex min-w-0 flex-1 flex-col">{page}</main>
         </div>
       </ChromeContext.Provider>
-      <AppSettingsDialog serverId={current?.config.id ?? null} />
+      <AppSettingsDialog serverId={access.remote ? null : (current?.config.id ?? null)} />
       <OverlayHosts />
       <Toaster
         theme={resolvedTheme(appearance)}

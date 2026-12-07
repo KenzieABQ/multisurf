@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import { activityOf, type Activity, type ActivityKind } from '@shared/activity'
 import type { Problem, QuickAction, Section as SectionId, ServerSummary } from '@shared/types'
 import { contextMenu } from '@/components/overlays'
+import { Locked } from '@/components/Locked'
+import { useAccess } from '@/lib/remote'
 import { CopyButton } from '@/components/bits'
 import { PlayerAvatar, ServerAvatar } from '@/components/icons'
 import { MotdText } from '@/components/MotdEditor'
@@ -35,13 +37,19 @@ export function OverviewPage({ server, onNavigate }: Props) {
   const status = STATUS[state.status]
   const running = state.status === 'running'
   const facts = useOverviewFacts(server)
+  const admin = useAccess().can('admin')
 
   return (
     <Page title="Overview" className="max-w-[1100px]">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-2">
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <Tip content="Change server icon">
-            <button className="shrink-0 rounded-[14px] transition-opacity hover:opacity-80" onClick={() => window.api.chooseServerIcon(config.id)} aria-label="Change server icon">
+          <Tip content={admin ? 'Change server icon' : config.name}>
+            <button
+              className="shrink-0 rounded-[14px] transition-opacity enabled:hover:opacity-80"
+              disabled={!admin}
+              onClick={() => void window.api.chooseServerIcon(config.id).catch((err) => toast.error(errorMessage(err)))}
+              aria-label="Change server icon"
+            >
               <ServerAvatar id={config.id} kind={config.kind} iconVersion={server.iconVersion} size={56} />
             </button>
           </Tip>
@@ -248,6 +256,7 @@ function ConsolePanel({ server, facts, onNavigate }: { server: ServerSummary; fa
       }
     >
       <CommandBox server={server} facts={facts} />
+      <Locked need="moderator">
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <Button size="sm" onClick={() => quick('save', { type: 'save' }, 'World saved')} disabled={busy === 'save'} tip="Write the world to disk now">
           {busy === 'save' ? <Loader2 className="animate-spin" /> : <Save />}
@@ -266,6 +275,7 @@ function ConsolePanel({ server, facts, onNavigate }: { server: ServerSummary; fa
           Clear weather
         </Button>
       </div>
+      </Locked>
     </Panel>
   )
 }
@@ -326,7 +336,8 @@ const ACTIVITY_ICON: Record<ActivityKind, ReactNode> = {
   death: <Skull />,
   advancement: <Trophy className="text-warning" />,
   server: <Server />,
-  problem: <AlertTriangle className="text-warning" />
+  problem: <AlertTriangle className="text-warning" />,
+  remote: <Laptop className="text-info" />
 }
 
 function ActivityFeed({ server, onNavigate }: { server: ServerSummary; onNavigate: (s: SectionId) => void }) {
