@@ -1,7 +1,7 @@
 {
   "name": "multisurf",
   "productName": "Multisurf",
-  "version": "0.3.11",
+  "version": "0.4.0",
   "private": true,
   "description": "Minecraft servers on your Mac, and a native launcher to play on them",
   "scripts": {
