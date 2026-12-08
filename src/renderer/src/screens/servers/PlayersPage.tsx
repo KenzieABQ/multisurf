@@ -118,8 +118,8 @@ function PlayerLists({ data, server, act }: { data: PlayersData; server: ServerS
       </Section>
 
       <Section title="Who can join" description="Lists the server keeps between restarts.">
-        <div className="ms-group overflow-hidden rounded-[12px]">
-          <div className="flex items-center justify-between gap-3 px-4 pt-3">
+        <div>
+          <div className="flex items-center justify-between gap-3">
             <Segmented
               label="List"
               value={list}
@@ -137,7 +137,7 @@ function PlayerLists({ data, server, act }: { data: PlayersData; server: ServerS
               </label>
             )}
           </div>
-          <p className="px-4 pb-1 pt-2.5 text-sm text-fg-2">{lists.about}</p>
+          <p className="pb-2 pt-2.5 text-sm text-fg-2">{lists.about}</p>
           <PlayerList key={list} {...lists} onContextMenu={menuFor} />
         </div>
       </Section>
@@ -184,9 +184,9 @@ function PlayerList({ entries, empty, addLabel, removeLabel, onAdd, onRemove, on
   return (
     <div>
       {entries.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-fg-3">{empty}</p>
+        <p className="py-3 text-sm text-fg-3">{empty}</p>
       ) : (
-        <ul className="px-1.5 py-1">
+        <ul className="-mx-2.5 mb-2">
           {entries.map((p) => (
             <PlayerRow key={p.uuid || p.name} name={p.name} uuid={p.uuid} detail={p.detail} onContextMenu={onContextMenu(p.name)}>
               <Button size="icon-sm" variant="ghost" tip={removeLabel} aria-label={`${removeLabel}: ${p.name}`} onClick={() => onRemove(p.name).catch((err) => toast.error(errorMessage(err)))}>
@@ -196,7 +196,7 @@ function PlayerList({ entries, empty, addLabel, removeLabel, onAdd, onRemove, on
           ))}
         </ul>
       )}
-      <form onSubmit={add} className="flex items-center gap-1.5 border-t border-separator bg-tint/[0.02] px-4 py-3 [&>input]:flex-1">
+      <form onSubmit={add} className="flex items-center gap-1.5 [&>input]:w-64">
         <Input
           value={name}
           onChange={(e) => {
@@ -213,7 +213,7 @@ function PlayerList({ entries, empty, addLabel, removeLabel, onAdd, onRemove, on
           {addLabel}
         </Button>
       </form>
-      {error && <p className="px-4 pb-3 text-sm text-danger">{error}</p>}
+      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
     </div>
   )
 }

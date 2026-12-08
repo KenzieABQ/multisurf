@@ -9,6 +9,7 @@ import { gameStatus } from '@/components/LaunchControls'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSubTab } from '@/lib/subtabs'
+import { useScrollFade } from '@/lib/scroll-fade'
 import { cn, formatDate } from '@/lib/utils'
 import { useNewLook } from '@/lib/appearance'
 
@@ -43,6 +44,7 @@ export function VersionsPage({
   // The title bar already has a filled Play; the new look keeps the row's quiet.
   const newLook = useNewLook()
   const [filter] = useSubTab<Filter>('play:versions')
+  const listFade = useScrollFade<HTMLDivElement>()
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query.trim().toLowerCase())
   const search = useRef<HTMLInputElement>(null)
@@ -75,13 +77,13 @@ export function VersionsPage({
           </Button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto card rounded-[12px]">
+        <div ref={listFade} className="scroll-fade -mx-2.5 min-h-0 flex-1 overflow-y-auto">
           {list.length === 0 ? (
             <Empty icon={versionsLoading ? <Loader2 className="animate-spin" /> : <Layers />} title={versionsLoading ? 'Loading versions' : 'No versions match'}>
               {filter === 'installed' && !q ? 'Versions you play are downloaded once and show up here.' : undefined}
             </Empty>
           ) : (
-            <ul className="p-1.5" role="listbox" aria-label="Versions">
+            <ul className="pb-2" role="listbox" aria-label="Versions">
               {list.map((v) => {
                 const selected = v.id === selectedVersion
                 return (

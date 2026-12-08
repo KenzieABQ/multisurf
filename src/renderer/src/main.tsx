@@ -1,4 +1,3 @@
-import '@fontsource-variable/inter'
 import '@fontsource-variable/host-grotesk'
 import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/500.css'

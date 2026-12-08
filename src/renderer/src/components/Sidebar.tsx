@@ -33,6 +33,7 @@ import { useUpdates } from '@/lib/updates'
 import { roleLabel, setTarget, useAccess, useRemoteMacs, useTarget, type RemoteMac } from '@/lib/remote'
 import { openAppSettings } from '@/screens/servers/AppSettingsDialog'
 import { cn, formatMemory, formatUptime } from '@/lib/utils'
+import { useScrollFade } from '@/lib/scroll-fade'
 import { confirmed } from './overlays'
 import { HistoryButtons, SidebarToggle, Wordmark } from './chrome'
 import { ServerAvatar } from './icons'
@@ -206,8 +207,9 @@ function NavList<T extends string>({
 }) {
   // Pages the user opened or closed by hand; the others follow whether they're showing.
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
+  const fade = useScrollFade<HTMLElement>()
   return (
-    <nav className="relative mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-2" aria-label={label}>
+    <nav ref={fade} className="scroll-fade relative mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-2" aria-label={label}>
       {items.map((item, index) => {
         const on = selected === item.id
         const kids = item.children ?? []

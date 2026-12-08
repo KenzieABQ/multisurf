@@ -108,11 +108,11 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
               </>
             }
           >
-            <ul className="ms-group divide-y divide-separator overflow-hidden rounded-[12px]">
+            <ul className="-mx-2 flex flex-col gap-px">
               {addons?.map((a) => (
                 <li
                   key={a.file}
-                  className="group flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover"
+                  className="group flex min-h-14 items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-hover"
                   onContextMenu={(e) => {
                     e.preventDefault()
                     contextMenu(e, [

@@ -18,6 +18,7 @@ import { useLauncherContext } from '@/lib/launcher-context'
 import { onShowReleaseNotes, syncAutoUpdate, useUpdates } from '@/lib/updates'
 import { isTauri } from '@/lib/api'
 import { cn, errorMessage } from '@/lib/utils'
+import { useScrollFade } from '@/lib/scroll-fade'
 import { JavaSection, GameSection } from '../LauncherSettings'
 import { RemoteSection } from './RemoteSection'
 import { PlayitLogo } from './TunnelSection'
@@ -80,6 +81,7 @@ export function AppSettingsDialog({ serverId }: { serverId: string | null }) {
   )
   const [query, setQuery] = useState('')
   const contentRef = useRef<HTMLDivElement>(null)
+  const contentFade = useScrollFade<HTMLDivElement>()
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -168,7 +170,12 @@ export function AppSettingsDialog({ serverId }: { serverId: string | null }) {
                 </Button>
               </DialogPrimitive.Close>
             </header>
-            <div ref={contentRef} key={current.id} className="min-h-0 flex-1 animate-page-in overflow-y-auto px-8 pb-10 pt-5">
+            <div
+              ref={(el) => {
+                contentRef.current = el
+                contentFade(el)
+              }}
+              key={current.id} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-5">
               {current.blurb && <p className="mb-1 px-0.5 text-sm text-fg-2">{current.blurb}</p>}
               {current.id === 'general' && <GeneralSection />}
               {current.id === 'updates' && <UpdatesSection />}

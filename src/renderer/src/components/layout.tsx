@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { SUB_TABS, useSubTab, type SubTabKey } from '@/lib/subtabs'
 import { cn } from '@/lib/utils'
+import { useScrollFade } from '@/lib/scroll-fade'
 import { TitleBar } from './chrome'
 
 interface PageProps {
@@ -19,16 +20,16 @@ interface PageProps {
 
 /** A page under the shared title bar. A hairline appears only once content scrolls under it. */
 export function Page({ title, actions, fill, tabs, tabBadges, children, className }: PageProps) {
-  const [scrolled, setScrolled] = useState(false)
+  const fade = useScrollFade<HTMLDivElement>()
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TitleBar title={title} actions={actions} bordered={scrolled && !tabs} />
+      <TitleBar title={title} actions={actions} />
       {tabs && <PageTabs tabKey={tabs} badges={tabBadges} />}
       {fill ? (
-        <div className={cn('min-h-0 flex-1 animate-page-in', tabs && 'pt-3', className)}>{children}</div>
+        <div className={cn('min-h-0 flex-1', tabs && 'pt-3', className)}>{children}</div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto" onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)}>
-          <div className={cn('mx-auto w-full max-w-[880px] animate-page-in px-10 pb-16 pt-2', className)}>{children}</div>
+        <div ref={fade} className="scroll-fade min-h-0 flex-1 overflow-y-auto">
+          <div className={cn('mx-auto w-full max-w-[880px] px-10 pb-16 pt-2', className)}>{children}</div>
         </div>
       )}
     </div>
@@ -108,6 +109,11 @@ export function Section({ title, description, action, children, className }: Sec
       {children}
     </section>
   )
+}
+
+/** A plain list of rows with no box around it; rows highlight on hover. */
+export function List({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('-mx-2 flex flex-col gap-px', className)}>{children}</div>
 }
 
 /** Grouped rows, like System Settings: a card with hairlines between rows. */

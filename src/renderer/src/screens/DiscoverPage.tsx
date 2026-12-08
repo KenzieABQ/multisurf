@@ -10,6 +10,7 @@ import { Empty, Page } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSubTab } from '@/lib/subtabs'
+import { useScrollFade } from '@/lib/scroll-fade'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/segmented'
 import { fromDetails, ProjectSheet, type SheetItem } from './ProjectSheet'
@@ -31,6 +32,7 @@ interface Props {
 export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstance }: Props) {
   const { instances } = launcher
   const [type] = useSubTab<ProjectType>('play:discover')
+  const listFade = useScrollFade<HTMLDivElement>()
   const [query, setQuery] = useState('')
   const [provider, setProvider] = useState<PlayProvider>(() => {
     try {
@@ -174,7 +176,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
           )}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto card rounded-[12px]">
+        <div ref={listFade} className="scroll-fade -mx-2.5 min-h-0 flex-1 overflow-y-auto">
           {type !== 'modpack' && !chosen ? (
             <Empty icon={<Compass />} title={type === 'mod' ? 'Mods need an instance with a mod loader' : 'Choose where to add them'}>
               {type === 'mod' ? 'Install a modpack, or make an instance with Fabric, Quilt, Forge or NeoForge in the Library.' : 'Pick a Minecraft version on the Play page first.'}

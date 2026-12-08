@@ -6,7 +6,7 @@
  * the macOS system colors for dark mode.
  */
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 
   /* Comfortable reading sizes: 14px body. */
@@ -448,7 +448,7 @@
  * so these win over the utility classes they restyle. Classic is untouched.
  */
 :root[data-look='spruce'] {
-  --font-sans: 'Host Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Host Grotesk Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-display: 'Host Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-canvas: #000000;
@@ -709,3 +709,13 @@
 .changelog strong { color: var(--color-fg); font-weight: 600; }
 .changelog code { font-family: var(--font-mono); font-size: 0.9em; background: var(--color-fill); border-radius: 4px; padding: 0.1em 0.35em; }
 .changelog a { color: var(--color-fg); text-decoration: underline; text-decoration-color: var(--color-fg-3); text-underline-offset: 2px; }
+
+/* Scrolling areas fade at an edge with more content past it, instead of a hard cut. */
+.scroll-fade {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+}
+.scroll-fade[data-fade-top] { --fade-top: 28px; }
+.scroll-fade[data-fade-bottom] { --fade-bottom: 28px; }

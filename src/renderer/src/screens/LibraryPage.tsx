@@ -15,7 +15,7 @@ import {
 import { useFileDrop } from '@/lib/hooks'
 import type { Launcher } from '@/lib/useLauncher'
 import { cn, errorMessage, formatBytes, formatWhen } from '@/lib/utils'
-import { DropOverlay, Empty, Group, Page, Panel } from '@/components/layout'
+import { DropOverlay, Empty, Group, List, Page, Panel } from '@/components/layout'
 import { ExportDialog, useImport } from '@/components/BundleDialogs'
 import { gameStatus } from '@/components/LaunchControls'
 import { confirmed, contextMenu } from '@/components/overlays'
@@ -491,11 +491,11 @@ function InstanceView({ launcher, actions, instanceId, onOpen, onDiscover, onFil
               ))}
             </div>
           ) : (
-            <Group>
+            <List>
               {shown.map((item) => (
                 <ContentRow key={item.file} item={item} kind={tab} target={target} onChanged={load} />
               ))}
-            </Group>
+            </List>
           )}
         </div>
       </div>
@@ -517,7 +517,7 @@ function ContentRow({ item, kind, target, onChanged }: { item: ContentItem; kind
     onChanged()
   }
   return (
-    <div className={cn('group flex min-h-14 items-center gap-3 px-4 py-2.5', !item.enabled && 'opacity-55')}>
+    <div className={cn('group flex min-h-14 items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-hover', !item.enabled && 'opacity-55')}>
       {item.icon ? (
         <img src={item.icon} alt="" className="size-9 shrink-0 rounded-[7px] object-cover" style={{ imageRendering: 'pixelated' }} />
       ) : (

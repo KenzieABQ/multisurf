@@ -6,7 +6,7 @@ import type { Launcher } from '@/lib/useLauncher'
 import { CopyButton } from '@/components/bits'
 import { AccountAvatar } from '@/components/version-icons'
 import { SkinBody, useHasSkin } from '@/components/icons'
-import { Empty, Group, Page, Section } from '@/components/layout'
+import { Empty, Group, List, Page, Section } from '@/components/layout'
 import { confirmed } from '@/components/overlays'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -110,11 +110,11 @@ export function AccountsPage({ launcher, actions }: { launcher: Launcher; action
             </Empty>
           </Group>
         ) : (
-          <Group>
+          <List>
             {store.profiles.map((p) => {
               const active = p.id === store.activeId
               return (
-                <div key={p.id} className="group flex min-h-14 items-center gap-3 px-4 py-2.5">
+                <div key={p.id} className="group flex min-h-14 items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-hover">
                   <AccountAvatar name={p.username} size={32} />
                   <div className="min-w-0 flex-1 leading-tight">
                     <div className="flex items-center gap-2 text-base font-medium">
@@ -141,7 +141,7 @@ export function AccountsPage({ launcher, actions }: { launcher: Launcher; action
                 </div>
               )
             })}
-          </Group>
+          </List>
         )}
       </Section>
     </Page>

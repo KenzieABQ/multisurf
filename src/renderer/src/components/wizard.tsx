@@ -102,7 +102,7 @@ export function WizardLayout({ title, steps, index, reached, onStep, busy, error
 /** One step's page: a big title, a line saying what to decide, then the choices. */
 export function WizardStep({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
   return (
-    <section className="mt-1.5 flex animate-page-in flex-col gap-6">
+    <section className="mt-1.5 flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold tracking-[-0.015em]">{title}</h1>
         <p className="text-base text-fg-2">{description}</p>
