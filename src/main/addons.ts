@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readdir, rename, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { AddonInfo } from '@shared/types'
+import { isPluginKind, type AddonInfo } from '@shared/types'
 import { readFromZip } from './files'
 import type { ServerManager } from './server-manager'
 
@@ -13,7 +13,7 @@ const metaCache = new Map<string, Omit<AddonInfo, 'file' | 'enabled' | 'sizeByte
 export function addonsDir(m: ServerManager, id: string): string {
   const kind = m.configOf(id).kind
   if (kind === 'vanilla') throw new Error('Plain servers don’t use add-ons.')
-  return join(m.folderOf(id), kind === 'paper' ? 'plugins' : 'mods')
+  return join(m.folderOf(id), isPluginKind(kind) ? 'plugins' : 'mods')
 }
 
 export async function listAddons(m: ServerManager, id: string): Promise<AddonInfo[]> {
@@ -33,7 +33,7 @@ export async function listAddons(m: ServerManager, id: string): Promise<AddonInf
       const key = `${path}:${info.mtimeMs}`
       let meta = metaCache.get(key)
       if (!meta) {
-        meta = kind === 'paper' ? await pluginMeta(path) : kind === 'fabric' ? await modMeta(path) : await forgeModMeta(path)
+        meta = isPluginKind(kind) ? await pluginMeta(path) : kind === 'fabric' || kind === 'quilt' ? await modMeta(path) : await forgeModMeta(path)
         metaCache.set(key, meta)
       }
       return { file, enabled: !file.endsWith(DISABLED), sizeBytes: info.size, ...meta }
@@ -45,7 +45,7 @@ export async function listAddons(m: ServerManager, id: string): Promise<AddonInf
 export async function addAddons(m: ServerManager, id: string, paths: string[]): Promise<number> {
   const dir = addonsDir(m, id)
   const jars = paths.filter((p) => p.toLowerCase().endsWith('.jar'))
-  if (!jars.length) throw new Error(`Only .jar files can be added as ${m.configOf(id).kind === 'paper' ? 'plugins' : 'mods'}.`)
+  if (!jars.length) throw new Error(`Only .jar files can be added as ${isPluginKind(m.configOf(id).kind) ? 'plugins' : 'mods'}.`)
   await mkdir(dir, { recursive: true })
   for (const path of jars) await copyFile(path, join(dir, basename(path)))
   m.emitData(id, 'addons')
@@ -100,6 +100,18 @@ async function forgeModMeta(path: string) {
 
 async function modMeta(path: string) {
   const json = await readFromZip(path, 'fabric.mod.json')
+  if (json == null) {
+    const quilt = await readFromZip(path, 'quilt.mod.json')
+    if (quilt != null) {
+      try {
+        const q = (JSON.parse(quilt) as { quilt_loader?: { version?: string; metadata?: { name?: string; description?: string; contributors?: Record<string, string> } } }).quilt_loader
+        const authors = Object.keys(q?.metadata?.contributors ?? {}).join(', ')
+        return { name: q?.metadata?.name ?? fallbackName(path), version: q?.version, description: q?.metadata?.description, authors: authors || undefined }
+      } catch {
+        return { name: fallbackName(path) }
+      }
+    }
+  }
   try {
     const mod = JSON.parse(json ?? '') as { name?: string; version?: string; description?: string; authors?: (string | { name: string })[] }
     const authors = mod.authors?.map((a) => (typeof a === 'string' ? a : a.name)).join(', ')

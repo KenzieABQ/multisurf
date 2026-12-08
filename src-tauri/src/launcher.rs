@@ -437,6 +437,8 @@ pub fn resolve_libraries(
     let mut objc_patched = false;
     let push = |out: &mut ResolvedLibraries, rel: &str, url: String, sha1: Option<String>, size: Option<u64>| {
         let path = libs_dir.join(rel);
+        // No URL: a file the loader's installer made here (Forge, NeoForge). It only has to exist.
+        let (sha1, size) = if url.is_empty() { (None, None) } else { (sha1, size) };
         out.tasks.push(DownloadTask { url, path: path.clone(), sha1, size });
         path
     };

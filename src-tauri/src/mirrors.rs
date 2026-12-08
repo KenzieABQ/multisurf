@@ -44,7 +44,8 @@ pub fn alternatives(url: &str) -> Vec<String> {
         }),
         "meta.fabricmc.net" => Some(format!("{BMCLAPI}/fabric-meta{rest}")),
         "meta.quiltmc.org" => Some(format!("{BMCLAPI}/quilt-meta{rest}")),
-        "fill.papermc.io" | "fill-data.papermc.io" => None,
+        "edge.forgecdn.net" => Some(format!("https://mediafilez.forgecdn.net{rest}")),
+        h if RELAYED_GAME_HOSTS.contains(&h) => None,
         "api.modrinth.com" => return modrinth(format!("{MCIM}/modrinth{rest}"), &rest),
         "cdn.modrinth.com" => return modrinth(format!("{MCIM}{rest}"), &rest),
         "repo1.maven.org" | "repo.maven.apache.org" => {
@@ -79,6 +80,17 @@ const RELAYED_GAME_HOSTS: &[&str] = &[
     "maven.neoforged.net",
     "fill.papermc.io",
     "fill-data.papermc.io",
+    // Add-on catalogs and the other server types.
+    "mod.mcimirror.top",
+    "edge.forgecdn.net",
+    "media.forgecdn.net",
+    "mediafilez.forgecdn.net",
+    "hangar.papermc.io",
+    "hangarcdn.papermc.io",
+    "api.spiget.org",
+    "cdn.spiget.org",
+    "api.purpurmc.org",
+    "hub.spigotmc.org",
 ];
 
 /// Modrinth's mirrors: the relay first (it serves the files itself), then MCIM.

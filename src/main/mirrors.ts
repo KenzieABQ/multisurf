@@ -29,7 +29,18 @@ const RELAYED_GAME_HOSTS = new Set([
   'files.minecraftforge.net',
   'maven.neoforged.net',
   'fill.papermc.io',
-  'fill-data.papermc.io'
+  'fill-data.papermc.io',
+  // Add-on catalogs and the other server types (addon-providers.ts, versions.ts).
+  'mod.mcimirror.top',
+  'edge.forgecdn.net',
+  'media.forgecdn.net',
+  'mediafilez.forgecdn.net',
+  'hangar.papermc.io',
+  'hangarcdn.papermc.io',
+  'api.spiget.org',
+  'cdn.spiget.org',
+  'api.purpurmc.org',
+  'hub.spigotmc.org'
 ])
 
 /** Mirror URLs for the same file, best first. Empty when there's no mirror. The relay
@@ -82,6 +93,8 @@ function publicMirrorsOf(url: string): string[] {
       return [...relay(rest), `${MCIM}/modrinth${rest}`]
     case 'cdn.modrinth.com':
       return [...relay(rest), `${MCIM}${rest}`]
+    case 'edge.forgecdn.net':
+      return [`https://mediafilez.forgecdn.net${rest}`]
     case 'repo1.maven.org':
     case 'repo.maven.apache.org':
       return strip('/maven2', 'https://maven.aliyun.com/repository/central')

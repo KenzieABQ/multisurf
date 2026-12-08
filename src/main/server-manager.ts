@@ -16,11 +16,13 @@ import type {
   QuickAction,
   ResourceSample,
   ServerConfig,
+  ServerKind,
   ServerState,
   ServerStatus,
   ServerSummary,
   StartupOptions
 } from '@shared/types'
+import { isModKind, isPluginKind } from '@shared/types'
 import { exists, mtimeOf } from './files'
 import { downloadFile } from './http'
 import type { JavaManager } from './java'
@@ -102,6 +104,18 @@ export interface ManagerEvents {
   /** Something shown on a page changed, such as the ban list or the backups. */
   data: [string, DataTopic]
   stats: [string, ResourceSample]
+}
+
+const PRODUCT: Record<ServerKind, string> = {
+  vanilla: 'Minecraft',
+  paper: 'Paper',
+  purpur: 'Purpur',
+  folia: 'Folia',
+  spigot: 'Spigot',
+  fabric: 'Fabric',
+  quilt: 'Quilt',
+  forge: 'Forge',
+  neoforge: 'NeoForge'
 }
 
 export class ServerManager extends EventEmitter<ManagerEvents> {
@@ -369,7 +383,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     const entry = this.get(id)
     const { config } = entry
     const folder = this.folderOf(id)
-    const product = { vanilla: 'Minecraft', paper: 'Paper', fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge' }[config.kind]
+    const product = PRODUCT[config.kind]
     this.setState(entry, { status: 'installing', problem: undefined })
     const setup = new AbortController()
     entry.setup = setup
@@ -421,10 +435,36 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
         await downloadFile(dl.url, join(folder, config.jarFile), {
           sha1: dl.sha1,
           sha256: dl.sha256,
+          md5: dl.md5,
           signal,
           onProgress: (received, total) =>
             this.progress(entry, { step: 'server', label: `Downloading ${product} ${config.version}`, received, total })
         })
+
+        if (dl.extras?.length) {
+          let done = 0
+          for (const extra of dl.extras) {
+            if (signal.aborted) throw new Error('Setup was stopped.')
+            this.progress(entry, { step: 'server', label: `Downloading ${product} libraries`, received: done++, total: dl.extras.length })
+            await downloadFile(extra.url, join(folder, extra.path), { sha1: extra.sha1, signal })
+          }
+        }
+        if (dl.argsFile) {
+          await writeFile(join(folder, dl.argsFile.path), dl.argsFile.text)
+          config.argsFile = dl.argsFile.path
+        }
+        for (const f of dl.writeFiles ?? []) await writeFile(join(folder, f.path), f.text)
+        if (dl.buildTools) {
+          // BuildTools compiles Spigot, so it needs a full JDK, not just the runtime.
+          const jdk = await orStop(
+            this.opts.java.ensureJdk(javaMajor, (received, total) =>
+              this.progress(entry, { step: 'java', label: `Downloading the Java ${javaMajor} build kit`, received, total })
+            )
+          )
+          await this.runBuildTools(entry, jdk, dl.buildTools.version, signal)
+          config.jarFile = 'server.jar'
+          await this.save()
+        }
 
         if (dl.installer) {
           await this.runInstaller(entry, java, product, signal)
@@ -440,8 +480,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       entry.setup = undefined
       this.progress(entry, { step: 'files', label: 'Writing settings', received: 0, total: 0 })
       await writeEula(folder)
-      if (config.kind === 'paper') await mkdir(join(folder, 'plugins'), { recursive: true })
-      if (config.kind !== 'vanilla' && config.kind !== 'paper') await mkdir(join(folder, 'mods'), { recursive: true })
+      if (isPluginKind(config.kind)) await mkdir(join(folder, 'plugins'), { recursive: true })
+      if (isModKind(config.kind)) await mkdir(join(folder, 'mods'), { recursive: true })
       const props = await this.readProperties(id)
       props.set('server-port', config.port)
       if (!props.get('motd') || props.get('motd') === 'A Minecraft Server') props.set('motd', config.name)
@@ -501,6 +541,57 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     } catch (err) {
       this.pushLog(entry, `Couldn’t save this server’s files for offline setup: ${message(err)}`, 'app')
     }
+  }
+
+  /**
+   * Spigot can't be downloaded: Spigot's BuildTools builds it on this Mac from Mojang's
+   * server and Spigot's patches, which takes a few minutes and needs git (Apple's
+   * developer tools). The result is server.jar; the work folder is removed after.
+   */
+  private async runBuildTools(entry: Entry, java: string, version: string, signal: AbortSignal): Promise<void> {
+    const folder = this.folderOf(entry.config.id)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const git = spawn('/usr/bin/git', ['--version'], { stdio: 'ignore' })
+        git.on('error', reject)
+        git.on('close', (code) => (code === 0 ? resolve() : reject(new Error('git isn’t set up'))))
+      })
+    } catch {
+      throw new Error('Spigot is built on your Mac with git, which comes with Apple’s developer tools. Install them by running “xcode-select --install” in Terminal, then try again. Or choose Paper or Purpur, which run Spigot plugins and need no building.')
+    }
+    const work = join(folder, '.buildtools')
+    await mkdir(work, { recursive: true })
+    await rename(join(folder, 'BuildTools.jar'), join(work, 'BuildTools.jar'))
+    this.progress(entry, { step: 'server', label: 'Building Spigot (this takes a few minutes)', received: 0, total: 0 })
+    this.pushLog(entry, `Building Spigot ${version} with BuildTools…`, 'app')
+    const trust = await javaTrustArgs(java, (line) => this.pushLog(entry, line, 'app'))
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(java, [...trust, '-jar', 'BuildTools.jar', '--rev', version, '--compile', 'spigot', '--output-dir', folder, '--final-name', 'server.jar'], {
+        cwd: work,
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+      const stop = () => child.kill()
+      signal.addEventListener('abort', stop, { once: true })
+      const tail: string[] = []
+      const onLine = (line: string) => {
+        tail.push(line)
+        if (tail.length > 30) tail.shift()
+        const step = /^\s*(Downloading|Cloning|Applying|Compiling|Building|Patching|Decompiling|Remapping|Extracting|Starting)\b/i.exec(line)
+        if (step) this.progress(entry, { step: 'server', label: `Building Spigot: ${line.trim().slice(0, 60)}`, received: 0, total: 0 })
+      }
+      createInterface({ input: child.stdout! }).on('line', onLine)
+      createInterface({ input: child.stderr! }).on('line', onLine)
+      child.on('error', reject)
+      child.on('close', (code) => {
+        signal.removeEventListener('abort', stop)
+        if (signal.aborted) return reject(new Error('Setup was stopped.'))
+        if (code === 0) return resolve()
+        for (const line of tail.slice(-12)) this.pushLog(entry, line, 'app')
+        reject(new Error(`Spigot’s BuildTools stopped (exit code ${code}). Its last lines are in the console. If this network blocks spigotmc.org, choose Paper or Purpur instead.`))
+      })
+    })
+    await rm(work, { recursive: true, force: true })
+    if (!(await exists(join(folder, 'server.jar')))) throw new Error('BuildTools finished, but didn’t make server.jar.')
   }
 
   /** Forge and NeoForge install themselves: their installer downloads Minecraft and the libraries. */
@@ -625,7 +716,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     const trust = await javaTrustArgs(java, (line) => this.pushLog(entry, line, 'app'))
     const args = [
       `-Xmx${mem}M`,
-      `-Xms${config.kind === 'paper' ? mem : Math.min(mem, 1024)}M`,
+      `-Xms${isPluginKind(config.kind) ? mem : Math.min(mem, 1024)}M`,
       ...config.jvmFlags,
       // Lets Paper fetch Minecraft, and players sign in, on Macs whose admin inspects HTTPS.
       ...trust,

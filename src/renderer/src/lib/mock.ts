@@ -251,9 +251,24 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
     case "list_instances":
       return r(structuredClone(instances));
     case "create_instance": {
-      const i = { ...instances[0], id: `inst-${Date.now()}`, name: args.name, minecraft: args.minecraft, loader: args.loader, iconUrl: null, modpack: null, lastPlayed: null, versionId: args.minecraft };
+      for (const label of ["Downloading the installer", "Downloading libraries", "Setting up (3/6)"]) {
+        emit("library-progress", { key: "new-instance", label, progress: null, done: false });
+        await delay(400);
+      }
+      emit("library-progress", { key: "new-instance", label: "Done", progress: null, done: true });
+      const i = { ...instances[0], id: `inst-${Date.now()}`, name: args.name, minecraft: args.minecraft, loader: args.loader, loaderVersion: args.loaderVersion, iconUrl: null, modpack: null, lastPlayed: null, versionId: args.minecraft };
       instances.push(i);
       return r(i);
+    }
+    case "loader_games": {
+      const games = ["1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2", "1.18.2", "1.16.5"];
+      const list = args.loader === "neoforge" ? games.slice(0, 5) : games;
+      return r([{ version: "25w14a", stable: false }, ...list.map((version) => ({ version, stable: true }))].filter((g) => args.loader !== "forge" || g.stable));
+    }
+    case "loader_builds": {
+      await delay(200);
+      const base = args.loader === "fabric" ? "0.16." : args.loader === "quilt" ? "0.27." : args.loader === "forge" ? "47.3." : "21.1.";
+      return r(Array.from({ length: 12 }, (_, n) => ({ version: `${base}${20 - n}`, recommended: n === 1, beta: n === 0 })));
     }
     case "rename_instance":
       instances = instances.map((i) => (i.id === args.id ? { ...i, name: args.name } : i));

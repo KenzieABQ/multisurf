@@ -11,6 +11,7 @@ import type {
   ServerKind,
   SettingsPatch
 } from '@shared/types'
+import { ALL_KINDS, isPluginKind, type AddonProvider } from '@shared/types'
 import { addAddons, addonsDir, listAddons, removeAddon, setAddonEnabled } from './addons'
 import type { AppSettingsService } from './app-settings'
 import type { BackupService } from './backups'
@@ -19,6 +20,7 @@ import { gameRoots, isGameScope } from './game-files'
 import { getGameRules, setGameRule } from './gamerules'
 import { setDownloadSource } from './mirrors'
 import { installModrinth, searchModrinth } from './modrinth'
+import { addonProject, installAddon, providersFor, searchAddons } from './addon-providers'
 import type { NetworkService } from './network'
 import type { TunnelService } from './tunnel'
 import { Transfers } from './transfers'
@@ -129,6 +131,14 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
   // Modrinth
   handle('modrinth:search', (_w, sid, query, offset) => searchModrinth(manager, id(sid), str(query), Number(offset) || 0))
   handle('modrinth:install', (_w, sid, project) => installModrinth(manager, id(sid), str(project)))
+  const provider = (v: unknown): AddonProvider => {
+    if (v !== 'modrinth' && v !== 'curseforge' && v !== 'hangar' && v !== 'spigot') throw new Error('Unknown catalog.')
+    return v
+  }
+  handle('addons:providers', (_w, sid) => providersFor(manager.configOf(id(sid)).kind))
+  handle('addons:search', (_w, sid, from, query, offset) => searchAddons(manager, id(sid), provider(from), str(query), Number(offset) || 0))
+  handle('addons:install', (_w, sid, from, project) => installAddon(manager, id(sid), provider(from), str(project)))
+  handle('addons:project', (_w, sid, from, project) => addonProject(manager, id(sid), provider(from), str(project)))
 
   // Appearance: native parts follow the app's scheme; zoom sets the interface size.
   handle('app:appearance', (win, prefs) => {
@@ -198,7 +208,7 @@ export function registerIpc({ manager, backups, network, appSettings, tunnel }: 
     let files = Array.isArray(paths) ? paths.map(str) : null
     if (!files) {
       const options = {
-        title: manager.configOf(serverId).kind === 'paper' ? 'Add plugins' : 'Add mods',
+        title: isPluginKind(manager.configOf(serverId).kind) ? 'Add plugins' : 'Add mods',
         properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[],
         filters: [{ name: 'Java archives', extensions: ['jar'] }]
       }
@@ -292,7 +302,7 @@ function obj(v: unknown): Record<string, unknown> {
   return v as Record<string, unknown>
 }
 
-const KINDS: readonly ServerKind[] = ['vanilla', 'paper', 'fabric', 'forge', 'neoforge']
+const KINDS: readonly ServerKind[] = ALL_KINDS
 
 function parseKind(v: unknown): ServerKind {
   if (!KINDS.includes(v as ServerKind)) throw new Error('Unknown server type.')

@@ -55,8 +55,76 @@ pub fn list_instances(state: State<'_, AppState>) -> Vec<Instance> {
 }
 
 #[tauri::command]
-pub async fn create_instance(state: State<'_, AppState>, name: String, minecraft: String, loader: String) -> Result<Instance> {
-    instances::create(&state.paths, &state.http, &name, &minecraft, &loader).await
+pub async fn create_instance(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    minecraft: String,
+    loader: String,
+    loader_version: Option<String>,
+) -> Result<Instance> {
+    // Progress goes out under the key "new-instance", for the wizard.
+    let emit_app = app.clone();
+    let report = move |label: String| {
+        let _ = emit_app.emit(EVENT_LIBRARY_PROGRESS, LibraryProgress { key: "new-instance".into(), label, progress: None, done: false });
+    };
+    let result = instances::create(&state.paths, &state.http, &name, &minecraft, &loader, loader_version.as_deref(), &report).await;
+    let _ = app.emit(EVENT_LIBRARY_PROGRESS, LibraryProgress { key: "new-instance".into(), label: String::new(), progress: None, done: true });
+    result
+}
+
+/// Minecraft versions a loader supports, newest first, with snapshots marked.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoaderGame {
+    pub version: String,
+    pub stable: bool,
+}
+
+#[tauri::command]
+pub async fn loader_games(state: State<'_, AppState>, loader: String) -> Result<Vec<LoaderGame>> {
+    match loader.as_str() {
+        "fabric" | "quilt" => {
+            let base = if loader == "fabric" { "https://meta.fabricmc.net/v2" } else { "https://meta.quiltmc.org/v3" };
+            let list: Vec<serde_json::Value> = crate::mirrors::send(&format!("{base}/versions/game"), |u| state.http.get(u)).await?.json().await?;
+            Ok(list
+                .iter()
+                .filter_map(|g| Some(LoaderGame { version: g["version"].as_str()?.to_string(), stable: g["stable"].as_bool().unwrap_or(true) }))
+                .collect())
+        }
+        "forge" | "neoforge" => Ok(crate::forge::minecraft_versions(&state.http, &loader).await?.into_iter().map(|version| LoaderGame { version, stable: true }).collect()),
+        _ => Err(Error::msg("Unknown loader")),
+    }
+}
+
+/// A loader's builds for one Minecraft version, newest first.
+#[tauri::command]
+pub async fn loader_builds(state: State<'_, AppState>, loader: String, minecraft: String) -> Result<Vec<crate::forge::LoaderBuild>> {
+    match loader.as_str() {
+        "fabric" | "quilt" => {
+            let base = if loader == "fabric" { "https://meta.fabricmc.net/v2/versions/loader" } else { "https://meta.quiltmc.org/v3/versions/loader" };
+            if !minecraft.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_')) {
+                return Err(Error::msg("Unknown version"));
+            }
+            let list: Vec<serde_json::Value> = crate::mirrors::send(&format!("{base}/{minecraft}"), |u| state.http.get(u)).await?.json().await?;
+            let mut out: Vec<crate::forge::LoaderBuild> = list
+                .iter()
+                .filter_map(|e| {
+                    let v = e["loader"]["version"].as_str()?.to_string();
+                    let beta = e["loader"]["stable"].as_bool() == Some(false) || v.contains("beta") || v.contains("pre") || v.contains("rc");
+                    Some(crate::forge::LoaderBuild { version: v, recommended: false, beta })
+                })
+                .collect();
+            // Quilt's list isn't in order.
+            out.sort_by(|a, b| crate::forge::compare_versions(&b.version, &a.version));
+            if let Some(first) = out.iter_mut().find(|b| !b.beta) {
+                first.recommended = true;
+            }
+            Ok(out)
+        }
+        "forge" | "neoforge" => crate::forge::builds(&state.http, &loader, &minecraft).await,
+        _ => Err(Error::msg("Unknown loader")),
+    }
 }
 
 #[tauri::command]
@@ -93,8 +161,11 @@ pub async fn install_modpack(app: AppHandle, state: State<'_, AppState>, project
 // ───────────────────────────── Modrinth ─────────────────────────────
 
 #[tauri::command]
-pub async fn modrinth_project(state: State<'_, AppState>, id: String) -> Result<crate::modrinth::ProjectDetails> {
-    crate::modrinth::project_details(&state.http, &id).await
+pub async fn modrinth_project(state: State<'_, AppState>, id: String, provider: Option<String>) -> Result<crate::modrinth::ProjectDetails> {
+    match provider.as_deref() {
+        Some("curseforge") => crate::curseforge::details(&state.http, &id).await,
+        _ => crate::modrinth::project_details(&state.http, &id).await,
+    }
 }
 
 #[tauri::command]
@@ -105,15 +176,21 @@ pub async fn modrinth_search(
     game_version: Option<String>,
     loader: Option<String>,
     offset: u64,
+    provider: Option<String>,
 ) -> Result<SearchResult> {
     if !matches!(project_type.as_str(), "modpack" | "mod" | "resourcepack" | "shader") {
         return Err(Error::msg("Unknown project type"));
     }
+    if provider.as_deref() == Some("curseforge") {
+        return crate::curseforge::search(&state.http, &query, &project_type, game_version.as_deref(), loader.as_deref(), offset).await;
+    }
     let loaders: Vec<&str> = match (project_type.as_str(), loader.as_deref()) {
         // Modpacks Multisurf can install.
-        ("modpack", _) => vec!["fabric", "quilt"],
+        ("modpack", _) => vec!["fabric", "quilt", "forge", "neoforge"],
         ("mod", Some("fabric")) => vec!["fabric"],
         ("mod", Some("quilt")) => vec!["quilt", "fabric"],
+        ("mod", Some("forge")) => vec!["forge"],
+        ("mod", Some("neoforge")) => vec!["neoforge"],
         _ => vec![],
     };
     modrinth::search(&state.http, &query, &project_type, game_version.as_deref(), &loaders, offset).await
@@ -159,9 +236,12 @@ pub fn open_content_folder(state: State<'_, AppState>, target: String, kind: Opt
 }
 
 #[tauri::command]
-pub async fn install_content(state: State<'_, AppState>, target: String, kind: String, project_id: String) -> Result<Vec<String>> {
+pub async fn install_content(state: State<'_, AppState>, target: String, kind: String, project_id: String, provider: Option<String>) -> Result<Vec<String>> {
     let t = self::target(&state, &target)?;
     let minecraft = t.minecraft.ok_or_else(|| Error::msg("Choose a Minecraft version first"))?;
+    if provider.as_deref() == Some("curseforge") {
+        return crate::curseforge::install(&state.http, &downloader(&state), &t.game_dir, Kind::parse(&kind)?, &project_id, &minecraft, &t.loader).await;
+    }
     content::install_from_modrinth(&state.http, &downloader(&state), &t.game_dir, Kind::parse(&kind)?, &project_id, &minecraft, &t.loader).await
 }
 

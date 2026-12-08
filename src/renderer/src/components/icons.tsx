@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ServerKind, ServerStatus } from '@shared/types'
+import type { AddonProvider, ServerKind, ServerStatus } from '@shared/types'
 import { STATUS } from '@/lib/status'
 import { assetUrl } from '@/lib/engine-bridge'
 import { cn } from '@/lib/utils'
@@ -48,6 +48,10 @@ const solid = (top: string, left: string, right: string): BlockStyle => ({
 const BLOCKS: Record<ServerKind, BlockStyle> = {
   forge: solid('#5b6472', '#454c57', '#33383f'),
   neoforge: solid('#e0793b', '#c4622b', '#9c4c20'),
+  purpur: solid('#a77ee0', '#8c62c8', '#6f4aa3'),
+  folia: solid('#6fbf73', '#57a35b', '#428446'),
+  spigot: solid('#f2a33a', '#d4882a', '#ad6c1f'),
+  quilt: solid('#9b6be0', '#7f52c4', '#653f9e'),
   // Grass on top, dirt underneath.
   vanilla: {
     top: g(`
@@ -123,11 +127,17 @@ function Face({ grid, transform }: { grid: Grid; transform: string }) {
 
 /** Modrinth's mark, shown where add-ons come from Modrinth. Hidden if it can't load. */
 export function ModrinthLogo({ size = 16, className }: { size?: number; className?: string }) {
+  return <ProviderLogo provider="modrinth" size={size} className={className} />
+}
+
+/** An add-on catalog's mark: Modrinth, CurseForge, Hangar or SpigotMC. Hidden if it can't load. */
+export function ProviderLogo({ provider, size = 16, className }: { provider: AddonProvider; size?: number; className?: string }) {
   const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [provider])
   if (failed) return null
   return (
     <img
-      src={window.api.brandIconUrl('modrinth')}
+      src={window.api.brandIconUrl(provider)}
       alt=""
       width={size}
       height={size}

@@ -27,7 +27,7 @@ import {
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SUB_TABS, setSubTab, useSubTabs, type SubTabKey } from '@/lib/subtabs'
-import type { Section, ServerSummary } from '@shared/types'
+import { isPluginKind, type Section, type ServerSummary } from '@shared/types'
 import { ADDON_NOUN, KIND_TECH, STATUS } from '@/lib/status'
 import type { Launcher, View } from '@/lib/useLauncher'
 import { useUpdates } from '@/lib/updates'
@@ -397,7 +397,7 @@ function ServerNav(p: Props & { server: ServerSummary }) {
           {
             id: 'addons' as const,
             label: addons.title,
-            icon: server.config.kind === 'paper' ? <Puzzle /> : <Blocks />,
+            icon: isPluginKind(server.config.kind) ? <Puzzle /> : <Blocks />,
             shortcut: '⌘5',
             ...sections('server:addons')
           }

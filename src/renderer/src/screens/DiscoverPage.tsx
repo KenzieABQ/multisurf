@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, Compass, Download, Loader2, Search } from 'lucide-react'
+import { Check, ChevronRight, Compass, Download, ExternalLink, Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, LOADER_LABEL, type ContentKind, type ProjectType, type SearchHit, type SearchResult } from '@/lib/api'
+import { api, LOADER_LABEL, type ContentKind, type PlayProvider, type ProjectType, type SearchHit, type SearchResult } from '@/lib/api'
 import type { Launcher } from '@/lib/useLauncher'
 import { errorMessage, modrinthImageFallback } from '@/lib/utils'
 import { useFind } from '@/components/chrome'
-import { ModrinthLogo } from '@/components/icons'
+import { ProviderLogo } from '@/components/icons'
 import { Empty, Page } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSubTab } from '@/lib/subtabs'
 import { Select } from '@/components/ui/select'
-import { ProjectSheet } from './ProjectSheet'
+import { Segmented } from '@/components/ui/segmented'
+import { fromDetails, ProjectSheet, type SheetItem } from './ProjectSheet'
 import { useNewLook } from '@/lib/appearance'
 
 const KIND: Record<Exclude<ProjectType, 'modpack'>, ContentKind> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }
@@ -26,11 +27,28 @@ interface Props {
   onOpenInstance: (id: string) => void
 }
 
-/** Modpacks, mods, resource packs and shaders from Modrinth, installed in one click. */
+/** Modpacks, mods, resource packs and shaders from Modrinth or CurseForge, installed in one click. */
 export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstance }: Props) {
   const { instances } = launcher
   const [type] = useSubTab<ProjectType>('play:discover')
   const [query, setQuery] = useState('')
+  const [provider, setProvider] = useState<PlayProvider>(() => {
+    try {
+      return localStorage.getItem('discover.provider') === 'curseforge' ? 'curseforge' : 'modrinth'
+    } catch {
+      return 'modrinth'
+    }
+  })
+  // CurseForge modpacks aren't supported yet, so modpacks always come from Modrinth.
+  const source: PlayProvider = type === 'modpack' ? 'modrinth' : provider
+  const chooseProvider = (p: PlayProvider) => {
+    setProvider(p)
+    try {
+      localStorage.setItem('discover.provider', p)
+    } catch {
+      /* not saved */
+    }
+  }
   const [debounced, setDebounced] = useState('')
   const [result, setResult] = useState<SearchResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -38,6 +56,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
   const [busy, setBusy] = useState<string | null>(null)
   /** The project whose page is open. */
   const [viewing, setViewing] = useState<SearchHit | null>(null)
+  const viewingItem = useMemo(() => (viewing ? sheetItem(viewing) : null), [viewing])
   const search = useRef<HTMLInputElement>(null)
   useFind(search)
 
@@ -60,27 +79,32 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
     if (type !== 'modpack' && !chosen) return setResult(null)
     let alive = true
     setLoading(true)
+    setResult(null)
     api
-      .modrinthSearch(debounced, type, gameVersion, chosenInstance?.loader ?? null, 0)
+      .modrinthSearch(debounced, type, gameVersion, chosenInstance?.loader ?? null, 0, source)
       .then((r) => alive && setResult(r))
       .catch((e) => alive && toast.error(errorMessage(e)))
       .finally(() => alive && setLoading(false))
     return () => {
       alive = false
     }
-  }, [debounced, type, gameVersion, chosen, chosenInstance?.loader])
+  }, [debounced, type, gameVersion, chosen, chosenInstance?.loader, source])
 
   const loadMore = () => {
     if (!result) return
     setLoading(true)
     api
-      .modrinthSearch(debounced, type, gameVersion, chosenInstance?.loader ?? null, result.hits.length)
+      .modrinthSearch(debounced, type, gameVersion, chosenInstance?.loader ?? null, result.hits.length, source)
       .then((r) => setResult({ ...r, hits: [...result.hits, ...r.hits] }))
       .catch((e) => toast.error(errorMessage(e)))
       .finally(() => setLoading(false))
   }
 
   const install = async (hit: SearchHit) => {
+    if (hit.external) {
+      if (hit.pageUrl) void window.api.openExternal(hit.pageUrl)
+      return
+    }
     if (type === 'modpack') {
       const instance = await launcher.installModpack(hit.projectId, hit.title)
       if (instance) {
@@ -92,7 +116,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
     if (!chosen) return
     setBusy(hit.projectId)
     try {
-      const files = await api.installContent(chosen, KIND[type], hit.projectId)
+      const files = await api.installContent(chosen, KIND[type], hit.projectId, hit.provider ?? 'modrinth')
       setInstalled((m) => ({ ...m, [hit.projectId]: chosen }))
       toast(files.length > 1 ? `Added ${hit.title} and ${files.length - 1} it needs` : `Added ${hit.title}`)
     } catch (e) {
@@ -106,6 +130,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
     <HitAction
       type={type}
       size={size}
+      external={!!hit.external}
       job={launcher.libraryJobs[hit.projectId]?.label}
       busy={busy === hit.projectId}
       done={installed[hit.projectId]}
@@ -131,16 +156,28 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
               <Select aria-label="Add to" options={targets} value={chosen ?? ''} onValueChange={(v) => onChange(v)} className="w-[260px]" />
             </label>
           )}
-          <span className="flex items-center gap-1.5 text-sm text-fg-3 [&_img]:size-3.5">
-            <ModrinthLogo size={14} />
-            Modrinth
-          </span>
+          {type === 'modpack' ? (
+            <span className="flex items-center gap-1.5 text-sm text-fg-3 [&_img]:size-3.5">
+              <ProviderLogo provider="modrinth" size={14} />
+              Modrinth
+            </span>
+          ) : (
+            <Segmented
+              label="Where from"
+              value={provider}
+              onValueChange={chooseProvider}
+              options={[
+                { value: 'modrinth', label: 'Modrinth', icon: <ProviderLogo provider="modrinth" size={14} /> },
+                { value: 'curseforge', label: 'CurseForge', icon: <ProviderLogo provider="curseforge" size={14} /> }
+              ]}
+            />
+          )}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto rounded-[10px] bg-tint/[0.025]">
           {type !== 'modpack' && !chosen ? (
-            <Empty icon={<Compass />} title={type === 'mod' ? 'Mods need a Fabric or Quilt instance' : 'Choose where to add them'}>
-              {type === 'mod' ? 'Install a modpack, or make an instance with Fabric or Quilt in the Library.' : 'Pick a Minecraft version on the Play page first.'}
+            <Empty icon={<Compass />} title={type === 'mod' ? 'Mods need an instance with a mod loader' : 'Choose where to add them'}>
+              {type === 'mod' ? 'Install a modpack, or make an instance with Fabric, Quilt, Forge or NeoForge in the Library.' : 'Pick a Minecraft version on the Play page first.'}
             </Empty>
           ) : !result ? (
             <Loader2 className="mx-auto mt-16 size-5 animate-spin text-fg-3" />
@@ -151,7 +188,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
           ) : (
             <ul className="p-1.5">
               {result.hits.map((hit) => (
-                <Hit key={hit.projectId} hit={hit} type={type} onView={() => setViewing(hit)} action={actionFor(hit)} />
+                <Hit key={`${hit.provider ?? 'modrinth'}:${hit.projectId}`} hit={hit} type={type} onView={() => setViewing(hit)} action={actionFor(hit)} />
               ))}
               {result.hits.length < result.totalHits && (
                 <li className="flex justify-center p-3">
@@ -165,9 +202,28 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
           )}
         </div>
       </div>
-      <ProjectSheet hit={viewing} onClose={() => setViewing(null)} action={viewing ? actionFor(viewing, 'md') : null} />
+      <ProjectSheet
+        item={viewingItem}
+        load={(item) => api.modrinthProject(item.id, item.provider === 'curseforge' ? 'curseforge' : 'modrinth').then((d) => fromDetails(d, item.provider))}
+        onClose={() => setViewing(null)}
+        action={viewing ? actionFor(viewing, 'md') : null}
+      />
     </Page>
   )
+}
+
+function sheetItem(hit: SearchHit): SheetItem {
+  return {
+    provider: hit.provider ?? 'modrinth',
+    id: hit.projectId,
+    title: hit.title,
+    author: hit.author,
+    description: hit.description,
+    iconUrl: hit.iconUrl,
+    downloads: hit.downloads,
+    categories: hit.displayCategories,
+    pageUrl: hit.pageUrl ?? undefined
+  }
 }
 
 function compact(n: number): string {
@@ -227,6 +283,7 @@ function Hit({ hit, type, onView, action }: { hit: SearchHit; type: ProjectType;
 function HitAction({
   type,
   size,
+  external,
   job,
   busy,
   done,
@@ -235,6 +292,7 @@ function HitAction({
 }: {
   type: ProjectType
   size: 'sm' | 'md'
+  external: boolean
   job?: string
   busy: boolean
   done?: string
@@ -249,6 +307,13 @@ function HitAction({
       <Button size={size} onClick={() => onOpen(done)}>
         <Check className="text-success" />
         Open
+      </Button>
+    )
+  if (external)
+    return (
+      <Button size={size} variant="secondary" onClick={onInstall} tip="Its author only allows downloads from the website">
+        <ExternalLink />
+        Website
       </Button>
     )
   if (done)

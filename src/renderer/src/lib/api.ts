@@ -114,7 +114,21 @@ export interface GameState {
   exitCode: number | null;
 }
 
-export type Loader = "vanilla" | "fabric" | "quilt";
+export type Loader = "vanilla" | "fabric" | "quilt" | "forge" | "neoforge";
+
+/** Where Discover finds things on the Play side. */
+export type PlayProvider = "modrinth" | "curseforge";
+
+export interface LoaderGame {
+  version: string;
+  stable: boolean;
+}
+
+export interface LoaderBuild {
+  version: string;
+  recommended: boolean;
+  beta: boolean;
+}
 
 export interface Instance {
   id: string;
@@ -158,6 +172,10 @@ export interface SearchHit {
   displayCategories: string[];
   versions: string[];
   projectType: string;
+  provider?: PlayProvider;
+  pageUrl?: string | null;
+  /** Only downloadable from the catalog's website. */
+  external?: boolean;
 }
 
 export interface ProjectDetails {
@@ -194,6 +212,8 @@ export interface ProjectDetails {
     downloads: number;
     versionType: string;
   }[];
+  provider?: PlayProvider;
+  pageUrl?: string | null;
 }
 
 export interface SearchResult {
@@ -281,13 +301,18 @@ export const api = {
   installJava: (major: number, x64 = false) => invoke<JavaInstall>("install_java", { major, x64 }),
 
   listInstances: () => invoke<Instance[]>("list_instances"),
-  createInstance: (name: string, minecraft: string, loader: Loader) => invoke<Instance>("create_instance", { name, minecraft, loader }),
+  createInstance: (name: string, minecraft: string, loader: Loader, loaderVersion: string | null = null) =>
+    invoke<Instance>("create_instance", { name, minecraft, loader, loaderVersion }),
+  /** Minecraft versions a loader supports, newest first. */
+  loaderGames: (loader: Exclude<Loader, "vanilla">) => invoke<LoaderGame[]>("loader_games", { loader }),
+  /** A loader's builds for one Minecraft version, newest first. */
+  loaderBuilds: (loader: Exclude<Loader, "vanilla">, minecraft: string) => invoke<LoaderBuild[]>("loader_builds", { loader, minecraft }),
   renameInstance: (id: string, name: string) => invoke<Instance>("rename_instance", { id, name }),
   deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
   installModpack: (projectId: string, versionId?: string) => invoke<Instance>("install_modpack", { projectId, versionId: versionId ?? null }),
-  modrinthSearch: (query: string, projectType: ProjectType, gameVersion: string | null, loader: Loader | null, offset = 0) =>
-    invoke<SearchResult>("modrinth_search", { query, projectType, gameVersion, loader, offset }),
-  modrinthProject: (id: string) => invoke<ProjectDetails>("modrinth_project", { id }),
+  modrinthSearch: (query: string, projectType: ProjectType, gameVersion: string | null, loader: Loader | null, offset = 0, provider: PlayProvider = "modrinth") =>
+    invoke<SearchResult>("modrinth_search", { query, projectType, gameVersion, loader, offset, provider }),
+  modrinthProject: (id: string, provider: PlayProvider = "modrinth") => invoke<ProjectDetails>("modrinth_project", { id, provider }),
 
   listContent: (target: Target, kind: ContentKind) => invoke<ContentItem[]>("list_content", { target, kind }),
   setContentEnabled: (target: Target, kind: ContentKind, file: string, enabled: boolean) =>
@@ -295,7 +320,8 @@ export const api = {
   removeContent: (target: Target, kind: ContentKind, file: string) => invoke<void>("remove_content", { target, kind, file }),
   addContent: (target: Target, kind: ContentKind, paths: string[]) => invoke<number>("add_content", { target, kind, paths }),
   openContentFolder: (target: Target, kind?: ContentKind) => invoke<void>("open_content_folder", { target, kind: kind ?? null }),
-  installContent: (target: Target, kind: ContentKind, projectId: string) => invoke<string[]>("install_content", { target, kind, projectId }),
+  installContent: (target: Target, kind: ContentKind, projectId: string, provider: PlayProvider = "modrinth") =>
+    invoke<string[]>("install_content", { target, kind, projectId, provider }),
 
   bundleOptions: () => invoke<BundleOptions>("bundle_options"),
   bundlePlan: (versions: string[], instances: string[], java: string[], servers: string[]) =>
@@ -349,4 +375,4 @@ export function contentImageUrl(target: Target, kind: ContentKind, file: string)
   return `multisurf://localhost/content/${encodeURIComponent(target)}/${kind}/${encodeURIComponent(file)}`;
 }
 
-export const LOADER_LABEL: Record<Loader, string> = { vanilla: "Vanilla", fabric: "Fabric", quilt: "Quilt" };
+export const LOADER_LABEL: Record<Loader, string> = { vanilla: "Vanilla", fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };

@@ -5,7 +5,12 @@ import { fetchJson, fetchText } from './http'
 
 const MOJANG_MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
 const PAPER_API = 'https://fill.papermc.io/v3/projects/paper'
+const FOLIA_API = 'https://fill.papermc.io/v3/projects/folia'
+const PURPUR_API = 'https://api.purpurmc.org/v2/purpur'
+const SPIGOT_VERSIONS = 'https://hub.spigotmc.org/versions/'
+const BUILD_TOOLS = 'https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar'
 const FABRIC_META = 'https://meta.fabricmc.net/v2'
+const QUILT_META = 'https://meta.quiltmc.org/v3'
 const FORGE_PROMOS = 'https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json'
 const FORGE_MAVEN = 'https://maven.minecraftforge.net/net/minecraftforge/forge'
 const NEO_VERSIONS = 'https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge'
@@ -68,7 +73,7 @@ interface FabricComponent {
 }
 
 interface MojangManifest {
-  latest: { release: string }
+  latest: { release: string; snapshot: string }
   versions: { id: string; type: string; url: string; sha1: string }[]
 }
 
@@ -103,6 +108,15 @@ export interface ServerDownload {
   loader?: string
   /** The download is an installer to run with --installServer, which writes this launch file. */
   installer?: { argsFile: string }
+  /** The download is Spigot's BuildTools, which builds server.jar on this Mac. */
+  buildTools?: { version: string }
+  md5?: string
+  /** More files to fetch into the server folder (Quilt's libraries), with the same fallbacks. */
+  extras?: { url: string; path: string; sha1?: string }[]
+  /** A Java arguments file to write, started as `java @file nogui` (Quilt). */
+  argsFile?: { path: string; text: string }
+  /** Other small files to write into the server folder. */
+  writeFiles?: { path: string; text: string }[]
 }
 
 const CACHE_MS = 10 * 60_000
@@ -119,27 +133,53 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
 const isStable = (id: string): boolean => /^\d+(\.\d+)*$/.test(id)
 
 export async function listVersions(kind: ServerKind): Promise<VersionOption[]> {
-  if (kind === 'vanilla') {
-    const manifest = await cached('mojang', () => fetchJson<MojangManifest>(MOJANG_MANIFEST))
-    return manifest.versions
-      .filter((v) => v.type === 'release')
-      .map((v) => ({ id: v.id, latest: v.id === manifest.latest.release }))
+  const flag = (list: { id: string; snapshot: boolean }[]): VersionOption[] => {
+    const firstRelease = list.findIndex((v) => !v.snapshot)
+    return list.map((v, i) => ({ id: v.id, latest: i === firstRelease, ...(v.snapshot ? { snapshot: true } : {}) }))
   }
-  if (kind === 'fabric') {
-    const games = await cached('fabric-game', () => fetchJson<FabricGame[]>(`${FABRIC_META}/versions/game`))
-    return games.filter((g) => g.stable).map((g, i) => ({ id: g.version, latest: i === 0 }))
+  switch (kind) {
+    case 'vanilla': {
+      const manifest = await cached('mojang', () => fetchJson<MojangManifest>(MOJANG_MANIFEST))
+      // Releases and snapshots, newest first. Old betas and alphas have no server.
+      const cutoff = manifest.versions.findIndex((v) => v.id === '1.2.5')
+      return flag(
+        manifest.versions
+          .slice(0, cutoff < 0 ? undefined : cutoff + 1)
+          .filter((v) => v.type === 'release' || v.type === 'snapshot')
+          .map((v) => ({ id: v.id, snapshot: v.type !== 'release' }))
+      )
+    }
+    case 'fabric':
+    case 'quilt': {
+      const base = kind === 'fabric' ? FABRIC_META : QUILT_META
+      const games = await cached(`${kind}-game`, () => fetchJson<FabricGame[]>(`${base}/versions/game`))
+      return flag(games.map((g) => ({ id: g.version, snapshot: !g.stable })))
+    }
+    case 'forge': {
+      const mcs = new Set(Object.keys(await forgePromos()).map((k) => k.replace(/-(latest|recommended)$/, '')))
+      return [...mcs].filter(isModern).sort(compareVersions).map((id, i) => ({ id, latest: i === 0 }))
+    }
+    case 'neoforge': {
+      const mcs = new Set((await neoVersions()).map(neoForgeMinecraft))
+      return [...mcs].filter(isModern).sort(compareVersions).map((id, i) => ({ id, latest: i === 0 }))
+    }
+    case 'purpur': {
+      const project = await cached('purpur', () => fetchJson<{ versions: string[] }>(PURPUR_API))
+      return project.versions.filter(isStable).sort(compareVersions).map((id, i) => ({ id, latest: i === 0 }))
+    }
+    case 'spigot': {
+      const index = await cached('spigot', () => fetchText(SPIGOT_VERSIONS, 20_000, true))
+      const ids = [...new Set([...index.matchAll(/href="(\d+\.\d+(?:\.\d+)?)\.json"/g)].map((m) => m[1]))]
+      // BuildTools builds 1.8 and newer.
+      return ids.filter((id) => compareVersions(id, '1.8') <= 0).sort(compareVersions).map((id, i) => ({ id, latest: i === 0 }))
+    }
+    case 'paper':
+    case 'folia': {
+      const project = await cached(kind, () => fetchJson<PaperProject>(kind === 'paper' ? PAPER_API : FOLIA_API))
+      const ids = Object.values(project.versions).flat().filter(isStable)
+      return ids.map((id, i) => ({ id, latest: i === 0 }))
+    }
   }
-  if (kind === 'forge') {
-    const mcs = new Set(Object.keys(await forgePromos()).map((k) => k.replace(/-(latest|recommended)$/, '')))
-    return [...mcs].filter(isModern).sort(compareVersions).map((id, i) => ({ id, latest: i === 0 }))
-  }
-  if (kind === 'neoforge') {
-    const mcs = new Set((await neoVersions()).map(neoForgeMinecraft))
-    return [...mcs].filter(isModern).sort(compareVersions).map((id, i) => ({ id, latest: i === 0 }))
-  }
-  const project = await cached('paper', () => fetchJson<PaperProject>(PAPER_API))
-  const ids = Object.values(project.versions).flat().filter(isStable)
-  return ids.map((id, i) => ({ id, latest: i === 0 }))
 }
 
 async function mojangVersion(version: string): Promise<MojangVersion> {
@@ -203,6 +243,71 @@ export async function resolveServerDownload(kind: ServerKind, version: string): 
     }
   }
 
+  if (kind === 'quilt') {
+    const [detail, loaders] = await Promise.all([
+      mojangVersion(version),
+      cached(`quilt-loader-${version}`, () => fetchJson<{ loader: { version: string } }[]>(`${QUILT_META}/versions/loader/${encodeURIComponent(version)}`))
+    ])
+    // Quilt's list isn't in order: take the newest full release.
+    const all = loaders.map((l) => l.loader.version).sort((a, b) => compareVersions(a.split('-')[0], b.split('-')[0]))
+    const loader = all.find((v) => !/-(beta|pre|rc)/i.test(v)) ?? all[0]
+    if (!loader) throw new Error(`Quilt doesn’t support Minecraft ${version} yet.`)
+    const profile = await fetchJson<{ mainClass: string; libraries: { name: string; url: string }[] }>(
+      `${QUILT_META}/versions/loader/${encodeURIComponent(version)}/${encodeURIComponent(loader)}/server/json`
+    )
+    const server = detail.downloads.server
+    if (!server) throw new Error(`Minecraft ${version} has no official server download.`)
+    // Quilt's libraries go in libraries/, fetched here with the usual fallbacks rather
+    // than by an installer that only knows the official sites.
+    const extras = profile.libraries.map((lib) => {
+      const path = `libraries/${mavenPath(lib.name)}`
+      return { url: `${lib.url.replace(/\/+$/, '')}/${mavenPath(lib.name)}`, path }
+    })
+    // The game jar isn't on the classpath: Quilt finds it from loader.gameJarPath and
+    // unpacks Mojang's bundled server itself.
+    const classpath = extras.map((e) => e.path).join(':')
+    return {
+      url: server.url,
+      fileName: 'server.jar',
+      size: server.size,
+      sha1: server.sha1,
+      javaMajor: detail.javaVersion?.majorVersion ?? 17,
+      jvmFlags: [],
+      loader,
+      extras,
+      argsFile: { path: 'quilt-args.txt', text: `-Dloader.gameJarPath=server.jar\n-cp ${classpath}\n${profile.mainClass}\n` }
+    }
+  }
+
+  if (kind === 'purpur') {
+    const [detail, build] = await Promise.all([
+      mojangVersion(version),
+      fetchJson<{ build: string; md5: string }>(`${PURPUR_API}/${encodeURIComponent(version)}/latest`)
+    ])
+    return {
+      url: `${PURPUR_API}/${encodeURIComponent(version)}/${encodeURIComponent(build.build)}/download`,
+      fileName: 'server.jar',
+      size: 0,
+      md5: build.md5,
+      javaMajor: Math.max(detail.javaVersion?.majorVersion ?? 17, 17),
+      jvmFlags: [],
+      build: Number(build.build) || undefined
+    }
+  }
+
+  if (kind === 'spigot') {
+    const detail = await mojangVersion(version)
+    return {
+      url: BUILD_TOOLS,
+      fileName: 'BuildTools.jar',
+      size: 0,
+      // BuildTools has to run on the Java the version itself needs, as the server does.
+      javaMajor: detail.javaVersion?.majorVersion ?? 8,
+      jvmFlags: [],
+      buildTools: { version }
+    }
+  }
+
   if (kind === 'vanilla') {
     const detail = await mojangVersion(version)
     const server = detail.downloads.server
@@ -217,10 +322,12 @@ export async function resolveServerDownload(kind: ServerKind, version: string): 
     }
   }
 
-  const info = await fetchJson<PaperVersion>(`${PAPER_API}/versions/${encodeURIComponent(version)}`)
-  const build = await fetchJson<PaperBuild>(`${PAPER_API}/versions/${encodeURIComponent(version)}/builds/latest`)
+  const api = kind === 'folia' ? FOLIA_API : PAPER_API
+  const product = kind === 'folia' ? 'Folia' : 'Paper'
+  const info = await fetchJson<PaperVersion>(`${api}/versions/${encodeURIComponent(version)}`)
+  const build = await fetchJson<PaperBuild>(`${api}/versions/${encodeURIComponent(version)}/builds/latest`)
   const file = build.downloads['server:default']
-  if (!file) throw new Error(`Paper has no server download for ${version} yet.`)
+  if (!file) throw new Error(`${product} has no server download for ${version} yet.`)
   return {
     url: file.url,
     fileName: 'server.jar',
@@ -230,4 +337,13 @@ export async function resolveServerDownload(kind: ServerKind, version: string): 
     jvmFlags: info.version.java.flags.recommended,
     build: build.id
   }
+}
+
+/** "org.ow2.asm:asm:9.8" → "org/ow2/asm/asm/9.8/asm-9.8.jar" */
+export function mavenPath(coord: string): string {
+  const [group, artifact, version, classifier] = coord.split(':')
+  if (!group || !artifact || !version || [group, artifact, version, classifier ?? ''].some((p) => p.includes('..') || p.includes('/'))) {
+    throw new Error(`Odd library name: ${coord}`)
+  }
+  return `${group.replace(/\./g, '/')}/${artifact}/${version}/${artifact}-${version}${classifier ? `-${classifier}` : ''}.jar`
 }

@@ -20,7 +20,10 @@ pub fn is_brand(name: &str) -> bool {
 
 fn url_for(name: &str) -> Option<&'static str> {
     Some(match name {
-        "paper" => "https://assets.papermc.io/brand/papermc_logo.512.png",
+        "paper" | "folia" | "hangar" => "https://assets.papermc.io/brand/papermc_logo.512.png",
+        "purpur" => "https://github.com/PurpurMC.png?size=256",
+        "spigot" => "https://github.com/SpigotMC.png?size=256",
+        "curseforge" => "https://github.com/curseforge.png?size=256",
         "fabric" => "https://fabricmc.net/assets/logo.png",
         "quilt" => "https://github.com/QuiltMC.png?size=256",
         "forge" => "https://avatars.githubusercontent.com/u/1390178?s=256&v=4",

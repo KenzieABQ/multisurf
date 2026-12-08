@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { open } from '@tauri-apps/plugin-dialog'
 import { ArrowLeft, Boxes, Compass, Download, Upload, FolderOpen, Globe2, Image, Loader2, MoreHorizontal, Package, Play, Plus, Search, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -10,8 +9,6 @@ import {
   LOADER_LABEL,
   type ContentItem,
   type ContentKind,
-  type Instance,
-  type Loader,
   type ProjectType,
   type Target
 } from '@/lib/api'
@@ -26,10 +23,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Segmented } from '@/components/ui/segmented'
-import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { InstanceAvatar, VersionAvatar } from '@/components/version-icons'
 import { useNewLook } from '@/lib/appearance'
+import { NewInstanceWizard } from './NewInstanceWizard'
 
 interface Props {
   launcher: Launcher
@@ -158,7 +155,7 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
       )}
 
       <ExportDialog launcher={launcher} open={exporting} onClose={() => setExporting(false)} />
-      <NewInstanceDialog
+      <NewInstanceWizard
         launcher={launcher}
         open={creating}
         onClose={() => setCreating(false)}
@@ -223,81 +220,6 @@ function InstanceCard({
         <Play className="fill-current" />
       </Button>
     </div>
-  )
-}
-
-function NewInstanceDialog({ launcher, open: isOpen, onClose, onCreated }: { launcher: Launcher; open: boolean; onClose: () => void; onCreated: (i: Instance) => void }) {
-  const releases = useMemo(() => (launcher.versions?.versions ?? []).filter((v) => v.kind === 'release').slice(0, 60), [launcher.versions])
-  const [name, setName] = useState('')
-  const [minecraft, setMinecraft] = useState<string>('')
-  const [loader, setLoader] = useState<Loader>('fabric')
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (isOpen) {
-      setName('')
-      setMinecraft(launcher.versions?.latestRelease ?? releases[0]?.id ?? '')
-      setLoader('fabric')
-    }
-  }, [isOpen, launcher.versions?.latestRelease, releases])
-
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      onCreated(await api.createInstance(name.trim() || `${LOADER_LABEL[loader]} ${minecraft}`, minecraft, loader))
-    } catch (err) {
-      toast.error(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <DialogPrimitive.Root open={isOpen} onOpenChange={(v) => !v && onClose()}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-[var(--scrim)]" />
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 w-[440px] -translate-x-1/2 -translate-y-1/2 animate-pop-in rounded-[16px] bg-menu p-6 shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_24px_60px_var(--drop-strong)]"
-        >
-          <form onSubmit={create} className="flex flex-col gap-4">
-            <DialogPrimitive.Title className="text-lg font-semibold">New instance</DialogPrimitive.Title>
-            <label className="flex flex-col gap-1.5 text-sm text-fg-2">
-              Name
-              <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={`${LOADER_LABEL[loader]} ${minecraft}`} maxLength={60} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm text-fg-2">
-              Minecraft
-              <Select aria-label="Minecraft version" options={releases.map((v) => ({ value: v.id, label: v.id }))} value={minecraft} onValueChange={setMinecraft} />
-            </label>
-            <div className="flex flex-col gap-1.5 text-sm text-fg-2">
-              Mod loader
-              <Segmented
-                label="Mod loader"
-                value={loader}
-                onValueChange={setLoader}
-                className="w-full [&>button]:flex-1 [&>button]:justify-center"
-                options={[
-                  { value: 'vanilla', label: 'Vanilla' },
-                  { value: 'fabric', label: 'Fabric' },
-                  { value: 'quilt', label: 'Quilt' }
-                ]}
-              />
-              <span className="text-xs text-fg-3">
-                {loader === 'vanilla' ? 'No mods, but its own resource packs and worlds.' : `${LOADER_LABEL[loader]} runs mods. Get them from Discover or drop .jar files in.`}
-              </span>
-            </div>
-            <div className="mt-2 flex justify-end gap-2">
-              <Button onClick={onClose}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={busy || !minecraft}>
-                {busy && <Loader2 className="animate-spin" />}
-                Create
-              </Button>
-            </div>
-          </form>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
   )
 }
 

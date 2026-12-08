@@ -123,6 +123,10 @@ export function installEngineBridge(): void {
 
     searchModrinth: (id, query, offset) => call('modrinth:search', id, query, offset),
     installModrinth: (id, project) => call('modrinth:install', id, project),
+    addonProviders: (id) => call('addons:providers', id),
+    searchAddons: (id, provider, query, offset) => call('addons:search', id, provider, query, offset),
+    installAddon: (id, provider, project) => call('addons:install', id, provider, project),
+    addonProject: (id, provider, project) => call('addons:project', id, provider, project),
 
     listFiles: (id, dir) => call('files:list', id, dir),
     readTextFile: (id, path) => call('files:read', id, path),

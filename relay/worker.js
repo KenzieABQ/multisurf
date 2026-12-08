@@ -29,7 +29,19 @@ const GAME_HOSTS = new Set([
   'files.minecraftforge.net',
   'maven.neoforged.net',
   'fill.papermc.io',
-  'fill-data.papermc.io'
+  'fill-data.papermc.io',
+  // Add-on catalogs (CurseForge through MCIM's mirror of its API, Hangar, SpigotMC
+  // through Spiget) and the other server types (Purpur, Spigot's BuildTools).
+  'mod.mcimirror.top',
+  'edge.forgecdn.net',
+  'media.forgecdn.net',
+  'mediafilez.forgecdn.net',
+  'hangar.papermc.io',
+  'hangarcdn.papermc.io',
+  'api.spiget.org',
+  'cdn.spiget.org',
+  'api.purpurmc.org',
+  'hub.spigotmc.org'
 ])
 // The only POST the app sends: which projects some files (by hash) belong to.
 const POSTS = ['/v2/version_files']
@@ -72,7 +84,8 @@ async function game(request, url) {
   const path = '/' + rest.join('/')
   // Files named by their hash, or a released Maven artifact, never change; version
   // lists and maven-metadata.xml do.
-  const lasting = /\/([0-9a-f]{40}|[0-9a-f]{64})(\/|$)/.test(path) || ((host.startsWith('maven.') || host === 'libraries.minecraft.net') && !/maven-metadata|\.xml$|\.(sha1|md5)$/.test(path) && !/-SNAPSHOT\//.test(path))
+  // CurseForge's and Hangar's file hosts keep each file at its own address too.
+  const lasting = /\/([0-9a-f]{40}|[0-9a-f]{64})(\/|$)/.test(path) || /(^|\.)forgecdn\.net$|^hangarcdn\./.test(host) || ((host.startsWith('maven.') || host === 'libraries.minecraft.net') && !/maven-metadata|\.xml$|\.(sha1|md5)$/.test(path) && !/-SNAPSHOT\//.test(path))
   const upstream = await fetch(`https://${host}${path}${url.search}`, {
     method: request.method,
     headers: { 'User-Agent': request.headers.get('user-agent') || 'Multisurf relay', Accept: request.headers.get('accept') || '*/*' },

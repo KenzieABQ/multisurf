@@ -1,6 +1,6 @@
 import { access, mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ModrinthHit, ModrinthPage } from '@shared/types'
+import { isPluginKind, type AddonProject, type ModrinthHit, type ModrinthPage } from '@shared/types'
 import { addonsDir } from './addons'
 import { downloadFile, fetchJson } from './http'
 import { writeAtomic, type ServerManager } from './server-manager'
@@ -25,9 +25,27 @@ interface Version {
 
 type InstalledRecord = Record<string, { file: string; versionId: string; title: string }>
 
-function loadersFor(m: ServerManager, id: string): string[] {
-  const kind = m.configOf(id).kind
-  return kind === 'paper' ? ['paper', 'spigot', 'bukkit'] : [kind]
+export function loadersFor(m: ServerManager, id: string): string[] {
+  switch (m.configOf(id).kind) {
+    case 'paper':
+      return ['paper', 'spigot', 'bukkit']
+    case 'purpur':
+      return ['purpur', 'paper', 'spigot', 'bukkit']
+    case 'folia':
+      return ['folia']
+    case 'spigot':
+      return ['spigot', 'bukkit']
+    case 'quilt':
+      return ['quilt', 'fabric']
+    case 'fabric':
+      return ['fabric']
+    case 'forge':
+      return ['forge']
+    case 'neoforge':
+      return ['neoforge']
+    default:
+      return []
+  }
 }
 
 async function readRecord(m: ServerManager, id: string): Promise<InstalledRecord> {
@@ -55,7 +73,7 @@ async function installedProjects(m: ServerManager, id: string): Promise<Installe
 
 export async function searchModrinth(m: ServerManager, id: string, query: string, offset: number): Promise<ModrinthPage> {
   const config = m.configOf(id)
-  const paper = config.kind === 'paper'
+  const paper = isPluginKind(config.kind)
   const facets = [
     loadersFor(m, id).map((l) => `categories:${l}`),
     [`versions:${config.version}`],
@@ -78,7 +96,9 @@ export async function searchModrinth(m: ServerManager, id: string, query: string
     iconUrl: h.icon_url || null,
     downloads: h.downloads,
     author: h.author,
-    installed: !!installed[h.project_id]
+    installed: !!installed[h.project_id],
+    provider: 'modrinth' as const,
+    pageUrl: `https://modrinth.com/project/${h.slug}`
   }))
   return { hits, total: res.total_hits }
 }
@@ -122,5 +142,67 @@ async function install(m: ServerManager, id: string, projectId: string, added: s
 
   for (const dep of version.dependencies) {
     if (dep.dependency_type === 'required' && dep.project_id) await install(m, id, dep.project_id, added, seen, depth + 1)
+  }
+}
+
+interface ProjectInfo {
+  id: string
+  slug: string
+  title: string
+  description: string
+  body: string
+  icon_url?: string | null
+  downloads: number
+  followers: number
+  updated: string
+  published: string
+  categories: string[]
+  game_versions: string[]
+  loaders: string[]
+  project_type: string
+  gallery: { url: string; title?: string | null; featured: boolean }[]
+  license?: { id: string; name?: string } | null
+  source_url?: string | null
+  issues_url?: string | null
+  wiki_url?: string | null
+  discord_url?: string | null
+}
+
+/** A Modrinth project's page for the add-on browser. */
+export async function modrinthProject(projectId: string): Promise<AddonProject> {
+  if (!/^[A-Za-z0-9_-]{2,64}$/.test(projectId)) throw new Error('That project doesn’t exist.')
+  const [p, versions] = await Promise.all([
+    fetchJson<ProjectInfo>(`${API}/project/${projectId}`),
+    fetchJson<(Version & { name: string; version_type: string; loaders: string[]; game_versions: string[] })[]>(`${API}/project/${projectId}/version`).catch(() => [])
+  ])
+  const links = [
+    { label: 'Source code', url: p.source_url },
+    { label: 'Report a problem', url: p.issues_url },
+    { label: 'Wiki', url: p.wiki_url },
+    { label: 'Discord', url: p.discord_url }
+  ].filter((l): l is { label: string; url: string } => !!l.url)
+  return {
+    provider: 'modrinth',
+    id: p.id,
+    title: p.title,
+    author: '',
+    description: p.description,
+    body: p.body,
+    iconUrl: p.icon_url ?? null,
+    downloads: p.downloads,
+    followers: p.followers,
+    updated: p.updated,
+    published: p.published,
+    categories: p.categories,
+    gameVersions: p.game_versions,
+    loaders: p.loaders,
+    gallery: p.gallery.map((g) => ({ url: g.url, title: g.title ?? undefined, featured: g.featured })),
+    links,
+    recentVersions: [...versions]
+      .sort((a, b) => (b.date_published ?? '').localeCompare(a.date_published ?? ''))
+      .slice(0, 8)
+      .map((v) => ({ id: v.id, name: v.version_number, type: v.version_type, loaders: v.loaders, gameVersions: v.game_versions, date: v.date_published })),
+    license: p.license?.name || p.license?.id,
+    pageUrl: `https://modrinth.com/${p.project_type}/${p.slug}`
   }
 }

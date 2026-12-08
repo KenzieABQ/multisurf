@@ -6,6 +6,7 @@ mod commands;
 mod config;
 mod doh;
 mod downloader;
+mod forge;
 mod engine;
 mod error;
 mod brand;
@@ -13,6 +14,7 @@ mod bundle;
 mod java_detector;
 mod java_install;
 mod content;
+mod curseforge;
 mod instances;
 mod library;
 mod modrinth;
@@ -128,6 +130,8 @@ fn main() {
             commands::install_java,
             library::list_instances,
             library::create_instance,
+            library::loader_games,
+            library::loader_builds,
             library::rename_instance,
             library::delete_instance,
             library::install_modpack,

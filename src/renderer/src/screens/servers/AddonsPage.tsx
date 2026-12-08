@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { Blocks, FolderOpen, Plus, Puzzle, X } from 'lucide-react'
-import { ModrinthBrowser } from './ModrinthBrowser'
+import { AddonBrowser } from './AddonBrowser'
 import { Locked } from '@/components/Locked'
 import { useAccess } from '@/lib/remote'
 import { contextMenu, confirmed } from '@/components/overlays'
 import { toast } from 'sonner'
-import type { AddonInfo, ServerSummary } from '@shared/types'
+import { isPluginKind, type AddonInfo, type ServerSummary } from '@shared/types'
 import { DropOverlay, Empty, Page, Section } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -19,7 +19,8 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
   const noun = ADDON_NOUN[server.config.kind]!
   const { data: addons } = useData(id, 'addons', () => window.api.listAddons(id))
   const { run } = useAction()
-  const Icon = server.config.kind === 'paper' ? Puzzle : Blocks
+  const plugins = isPluginKind(server.config.kind)
+  const Icon = plugins ? Puzzle : Blocks
   const running = isActive(server.state.status)
   const [tab, setTab] = useSubTab<'installed' | 'browse'>('server:addons')
   const access = useAccess()
@@ -46,18 +47,19 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
     if (ok) await run(`remove-${a.file}`, () => window.api.removeAddon(id, a.file))
   }
 
-  const links =
-    server.config.kind === 'paper' ? (
-      <>
-        Find plugins on <ExternalLink href="https://modrinth.com/plugins">Modrinth</ExternalLink> or{' '}
-        <ExternalLink href="https://hangar.papermc.io">Hangar</ExternalLink>.
-      </>
-    ) : (
-      <>
-        Find mods on <ExternalLink href="https://modrinth.com/mods">Modrinth</ExternalLink>. Most need Fabric API, and friends need the same mods in
-        their game.
-      </>
-    )
+  const links = plugins ? (
+    <>
+      Find plugins on <ExternalLink href="https://modrinth.com/plugins">Modrinth</ExternalLink>,{' '}
+      <ExternalLink href="https://hangar.papermc.io">Hangar</ExternalLink>,{' '}
+      <ExternalLink href="https://www.spigotmc.org/resources/">SpigotMC</ExternalLink> or{' '}
+      <ExternalLink href="https://www.curseforge.com/minecraft/bukkit-plugins">CurseForge</ExternalLink>.
+    </>
+  ) : (
+    <>
+      Find mods on <ExternalLink href="https://modrinth.com/mods">Modrinth</ExternalLink> or{' '}
+      <ExternalLink href="https://www.curseforge.com/minecraft/mc-mods">CurseForge</ExternalLink>. Friends need the same mods in their game.
+    </>
+  )
 
   return (
     <Page
@@ -79,14 +81,14 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
     >
       {tab === 'browse' ? (
         <Locked need="admin">
-          <ModrinthBrowser server={server} noun={noun} />
+          <AddonBrowser server={server} noun={noun} />
         </Locked>
       ) : (
       <div className="relative min-h-[60vh]" {...drop.handlers}>
         <DropOverlay show={drop.over} label={`Drop to add ${noun.many}`} />
         {addons && addons.length === 0 ? (
           <Empty icon={<Icon />} title={`No ${noun.many} yet`} className="pt-16">
-            Browse Modrinth, drop .jar files here, or choose Add {noun.many}. {links}
+            Browse the catalogs, drop .jar files here, or choose Add {noun.many}. {links}
             <div className="mt-4">
               <Button variant="primary" onClick={() => setTab('browse')}>
                 Browse {noun.many}

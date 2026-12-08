@@ -325,6 +325,8 @@ fn modrinth_loaders(kind: Kind, loader: &str) -> Vec<&'static str> {
             "fabric" => vec!["fabric"],
             // Quilt runs most Fabric mods.
             "quilt" => vec!["quilt", "fabric"],
+            "forge" => vec!["forge"],
+            "neoforge" => vec!["neoforge"],
             _ => vec![],
         },
         Kind::ShaderPacks => vec!["iris", "optifine"],
@@ -345,7 +347,7 @@ pub async fn install_from_modrinth(
     loader: &str,
 ) -> Result<Vec<String>> {
     if kind == Kind::Mods && loader == "vanilla" {
-        return Err(Error::msg("Mods need Fabric or Quilt. Make an instance with one of them first."));
+        return Err(Error::msg("Mods need a mod loader. Make an instance with Fabric, Quilt, Forge or NeoForge first."));
     }
     let loaders = modrinth_loaders(kind, loader);
     let mut queue = vec![(project_id.to_string(), 0)];

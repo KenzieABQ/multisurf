@@ -1,6 +1,17 @@
 // Types shared by the main process, the preload bridge and the interface.
 
-export type ServerKind = 'vanilla' | 'paper' | 'fabric' | 'forge' | 'neoforge'
+export type ServerKind = 'vanilla' | 'paper' | 'purpur' | 'folia' | 'spigot' | 'fabric' | 'quilt' | 'forge' | 'neoforge'
+
+/** Server types that run Bukkit/Paper plugins from a plugins folder. */
+export const PLUGIN_KINDS: readonly ServerKind[] = ['paper', 'purpur', 'folia', 'spigot']
+/** Server types that run mods from a mods folder. */
+export const MOD_KINDS: readonly ServerKind[] = ['fabric', 'quilt', 'forge', 'neoforge']
+export const ALL_KINDS: readonly ServerKind[] = ['vanilla', ...PLUGIN_KINDS, ...MOD_KINDS]
+export const isPluginKind = (kind: ServerKind): boolean => PLUGIN_KINDS.includes(kind)
+export const isModKind = (kind: ServerKind): boolean => MOD_KINDS.includes(kind)
+
+/** Where add-ons come from. */
+export type AddonProvider = 'modrinth' | 'curseforge' | 'hangar' | 'spigot'
 
 export type ServerStatus = 'installing' | 'stopped' | 'starting' | 'running' | 'stopping' | 'crashed'
 
@@ -136,6 +147,8 @@ export interface LogLine {
 export interface VersionOption {
   id: string
   latest: boolean
+  /** Snapshots and pre-releases are only shown when asked for. */
+  snapshot?: boolean
 }
 
 export interface CreateServerInput {
@@ -246,7 +259,41 @@ export interface ModrinthHit {
   downloads: number
   author: string
   installed: boolean
+  /** Which catalog it's from (Modrinth when missing). */
+  provider?: AddonProvider
+  /** Its page on the provider's website. */
+  pageUrl?: string
+  /** Can't be installed from the app (the author hosts it elsewhere, or it's paid): open its page instead. */
+  external?: boolean
 }
+
+/** A project's page in the add-on browser: the same for every provider. */
+export interface AddonProject {
+  provider: AddonProvider
+  id: string
+  title: string
+  author: string
+  description: string
+  /** Markdown or HTML. */
+  body: string
+  iconUrl: string | null
+  downloads: number
+  followers?: number
+  updated?: string
+  published?: string
+  categories: string[]
+  gameVersions: string[]
+  loaders: string[]
+  gallery: { url: string; title?: string; featured?: boolean }[]
+  links: { label: string; url: string }[]
+  recentVersions: { id: string; name: string; type?: string; loaders: string[]; gameVersions: string[]; date: string }[]
+  license?: string
+  pageUrl: string
+  /** Extra facts for the side panel, like whether the client needs it. */
+  facts?: { label: string; value: string }[]
+}
+
+export const PROVIDER_LABEL: Record<AddonProvider, string> = { modrinth: 'Modrinth', curseforge: 'CurseForge', hangar: 'Hangar', spigot: 'SpigotMC' }
 
 export interface ModrinthPage {
   hits: ModrinthHit[]
@@ -373,6 +420,7 @@ export type DataTopic = 'players' | 'world' | 'backups' | 'addons' | 'settings' 
 export interface Api {
   listServers(): Promise<ServerSummary[]>
   getSystemInfo(): Promise<SystemInfo>
+  /** Releases, plus snapshots (marked) where the server type has them. */
   listVersions(kind: ServerKind): Promise<VersionOption[]>
   createServer(input: CreateServerInput): Promise<ServerSummary>
   startServer(id: string): Promise<void>
@@ -461,13 +509,18 @@ export interface Api {
 
   searchModrinth(id: string, query: string, offset: number): Promise<ModrinthPage>
   installModrinth(id: string, projectId: string): Promise<string[]>
+  /** The catalogs that have add-ons for this server type. */
+  addonProviders(id: string): Promise<AddonProvider[]>
+  searchAddons(id: string, provider: AddonProvider, query: string, offset: number): Promise<ModrinthPage>
+  installAddon(id: string, provider: AddonProvider, projectId: string): Promise<string[]>
+  addonProject(id: string, provider: AddonProvider, projectId: string): Promise<AddonProject>
 
   getAppInfo(): Promise<AppInfo>
   showDataFolder(): Promise<void>
   getAppSettings(): Promise<AppSettings>
   setAppSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   /** Where the interface loads the official icon for a server type. */
-  brandIconUrl(kind: ServerKind | 'playit' | 'modrinth' | 'snapshot' | 'quilt'): string
+  brandIconUrl(kind: ServerKind | 'playit' | 'modrinth' | 'snapshot' | 'curseforge' | 'hangar'): string
   /** A player's skin texture, from Mojang, by name or account ID. */
   skinUrl(player: string): string
 

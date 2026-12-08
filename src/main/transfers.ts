@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { appendFile, mkdir, open, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { isPluginKind } from '@shared/types'
 import { addAddons } from './addons'
 import type { BackupService } from './backups'
 import type { FileService } from './file-manager'
@@ -71,7 +72,7 @@ export class Transfers {
     if (size > (purpose === 'icon' ? MAX_ICON : MAX_UPLOAD)) throw new Error(`${name} is too big to send.`)
     const lower = name.toLowerCase()
     if (purpose === 'addons' && !lower.endsWith('.jar')) {
-      throw new Error(`Only .jar files can be added as ${this.m.configOf(server).kind === 'paper' ? 'plugins' : 'mods'}.`)
+      throw new Error(`Only .jar files can be added as ${isPluginKind(this.m.configOf(server).kind) ? 'plugins' : 'mods'}.`)
     }
     if (purpose === 'world') {
       if (!lower.endsWith('.zip')) throw new Error('Send a world as its folder or as a .zip file.')

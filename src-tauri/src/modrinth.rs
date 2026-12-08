@@ -31,6 +31,18 @@ pub struct SearchHit {
     pub versions: Vec<String>,
     #[serde(alias = "project_type", default)]
     pub project_type: String,
+    /// Which catalog it's from: "modrinth" or "curseforge".
+    #[serde(default = "modrinth_provider")]
+    pub provider: String,
+    #[serde(default)]
+    pub page_url: Option<String>,
+    /// Only downloadable from the catalog's website.
+    #[serde(default)]
+    pub external: bool,
+}
+
+fn modrinth_provider() -> String {
+    "modrinth".into()
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -128,6 +140,10 @@ pub struct ProjectDetails {
     /// Filled in separately: the newest few releases.
     #[serde(default)]
     pub recent_versions: Vec<VersionSummary>,
+    #[serde(default = "modrinth_provider")]
+    pub provider: String,
+    #[serde(default)]
+    pub page_url: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -184,6 +200,7 @@ pub async fn project_details(http: &reqwest::Client, id: &str) -> Result<Project
         list.truncate(8);
         details.recent_versions = list;
     }
+    details.page_url = Some(format!("https://modrinth.com/{}/{}", details.project_type, details.slug));
     Ok(details)
 }
 

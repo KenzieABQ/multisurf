@@ -1,4 +1,5 @@
-//! Instances: a Minecraft version, optionally with the Fabric or Quilt loader, and its
+//! Instances: a Minecraft version, optionally with a mod loader (Fabric, Quilt, Forge
+//! or NeoForge), and its
 //! own game folder (mods, resource packs, worlds, settings). They're made by hand or
 //! from a Modrinth modpack (.mrpack).
 //!
@@ -36,7 +37,7 @@ pub struct Instance {
     pub name: String,
     /// Minecraft version, e.g. "1.21.4".
     pub minecraft: String,
-    /// "vanilla", "fabric" or "quilt".
+    /// "vanilla", "fabric", "quilt", "forge" or "neoforge".
     pub loader: String,
     pub loader_version: Option<String>,
     /// The version id the launcher starts: the Minecraft version, or the loader's profile.
@@ -50,7 +51,7 @@ pub struct Instance {
     pub game_dir: String,
 }
 
-pub const LOADERS: &[&str] = &["vanilla", "fabric", "quilt"];
+pub const LOADERS: &[&str] = &["vanilla", "fabric", "quilt", "forge", "neoforge"];
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -151,14 +152,26 @@ fn new_id(name: &str) -> String {
 
 // ───────────────────────────── loaders ─────────────────────────────
 
-/// Installs Fabric's or Quilt's launcher profile (a version JSON that inherits from
-/// the Minecraft version) and returns its version id and the loader version used.
-pub async fn install_loader(paths: &Paths, http: &reqwest::Client, minecraft: &str, loader: &str, version: Option<&str>) -> Result<(String, Option<String>)> {
+/// Installs a loader's launcher profile (a version JSON that inherits from the
+/// Minecraft version) and returns its version id and the loader version used. Fabric
+/// and Quilt publish the profile; Forge and NeoForge are installed by forge.rs.
+pub async fn install_loader_with(
+    paths: &Paths,
+    http: &reqwest::Client,
+    minecraft: &str,
+    loader: &str,
+    version: Option<&str>,
+    report: &(dyn Fn(String) + Send + Sync),
+) -> Result<(String, Option<String>)> {
     let base = match loader {
         "vanilla" => return Ok((minecraft.to_string(), None)),
         "fabric" => "https://meta.fabricmc.net/v2/versions/loader",
         "quilt" => "https://meta.quiltmc.org/v3/versions/loader",
-        other => return Err(Error::msg(format!("{other} isn’t supported yet. Fabric and Quilt are."))),
+        "forge" | "neoforge" => {
+            let (id, build) = crate::forge::install(paths, http, loader, minecraft, version, report).await?;
+            return Ok((id, Some(build)));
+        }
+        other => return Err(Error::msg(format!("{other} isn’t supported."))),
     };
     let check = |s: &str| s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_'));
     if !check(minecraft) || version.is_some_and(|v| !check(v)) {
@@ -191,16 +204,25 @@ pub async fn install_loader(paths: &Paths, http: &reqwest::Client, minecraft: &s
     Ok((id, Some(loader_version)))
 }
 
-/// A new, empty instance.
-pub async fn create(paths: &Paths, http: &reqwest::Client, name: &str, minecraft: &str, loader: &str) -> Result<Instance> {
+/// A new, empty instance. `loader_version` picks a loader build; otherwise the
+/// recommended or newest stable one.
+pub async fn create(
+    paths: &Paths,
+    http: &reqwest::Client,
+    name: &str,
+    minecraft: &str,
+    loader: &str,
+    loader_version: Option<&str>,
+    report: &(dyn Fn(String) + Send + Sync),
+) -> Result<Instance> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 60 {
         return Err(Error::msg("Give it a name of up to 60 characters"));
     }
     if !LOADERS.contains(&loader) {
-        return Err(Error::msg("Choose Vanilla, Fabric or Quilt"));
+        return Err(Error::msg("Choose Vanilla, Fabric, Quilt, Forge or NeoForge"));
     }
-    let (version_id, loader_version) = install_loader(paths, http, minecraft, loader, None).await?;
+    let (version_id, loader_version) = install_loader_with(paths, http, minecraft, loader, loader_version, report).await?;
     let i = Instance {
         id: new_id(name),
         name: name.to_string(),
@@ -281,12 +303,9 @@ pub async fn install_modpack<F: Fn(String, Option<Progress>) + Send + Sync + Clo
         Some(v) => modrinth::version(http, v).await?,
         None => {
             let all = modrinth::versions(http, &project.id, &[], None).await?;
-            let usable = all.iter().find(|v| v.loaders.iter().any(|l| l == "fabric" || l == "quilt"));
+            let usable = all.iter().find(|v| v.loaders.iter().any(|l| LOADERS.contains(&l.as_str())));
             match usable {
                 Some(v) => v.clone(),
-                None if all.iter().any(|v| v.loaders.iter().any(|l| l == "forge" || l == "neoforge")) => {
-                    return Err(Error::msg("This modpack needs Forge or NeoForge. Multisurf can install Fabric and Quilt modpacks for now."))
-                }
                 None => return Err(Error::msg("This modpack has no versions Multisurf can install")),
             }
         }
@@ -340,15 +359,18 @@ async fn install_from_pack<F: Fn(String, Option<Progress>) + Send + Sync + Clone
         ("fabric", Some(v.as_str()))
     } else if let Some(v) = index.dependencies.get("quilt-loader") {
         ("quilt", Some(v.as_str()))
-    } else if index.dependencies.contains_key("forge") || index.dependencies.contains_key("neoforge") {
-        return Err(Error::msg("This modpack needs Forge or NeoForge. Multisurf can install Fabric and Quilt modpacks for now."));
+    } else if let Some(v) = index.dependencies.get("neoforge") {
+        ("neoforge", Some(v.as_str()))
+    } else if let Some(v) = index.dependencies.get("forge") {
+        ("forge", Some(v.as_str()))
     } else {
         ("vanilla", None)
     };
 
     // 2. The instance and its loader.
     report(format!("Installing {loader} for Minecraft {minecraft}"), None);
-    let (version_id, loader_version) = install_loader(paths, http, &minecraft, loader, loader_version).await?;
+    let step = report.clone();
+    let (version_id, loader_version) = install_loader_with(paths, http, &minecraft, loader, loader_version, &move |line| step(line, None)).await?;
     let instance = Instance {
         id: new_id(&index.name),
         name: index.name.clone(),

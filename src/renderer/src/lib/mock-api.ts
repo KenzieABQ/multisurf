@@ -545,6 +545,29 @@ export function installMockApi(): void {
       await sleep(900)
       return ['Plugin']
     },
+    addonProviders: async () => ['modrinth', 'hangar', 'spigot', 'curseforge'],
+    searchAddons: (id, _provider, query, offset) => api.searchModrinth(id, query, offset),
+    installAddon: async () => {
+      await sleep(900)
+      return ['Plugin']
+    },
+    addonProject: async (_id, provider, projectId) => ({
+      provider,
+      id: projectId,
+      title: 'EssentialsX',
+      author: 'EssentialsTeam',
+      description: 'The essential plugin suite.',
+      body: '## Features\n\nHomes, warps, kits and more.',
+      iconUrl: null,
+      downloads: 24_100_000,
+      categories: ['admin tools'],
+      gameVersions: ['1.20.6', '1.21.4'],
+      loaders: ['paper'],
+      gallery: [],
+      links: [],
+      recentVersions: [],
+      pageUrl: 'https://modrinth.com'
+    }),
     getAppSettings: async () => appSettings,
     getAppInfo: async () => ({ version: '0.1.0', electron: '45.0.0', arch: 'arm64', dataDir: '/Users/you/Library/Application Support/Multisurf' }),
     showDataFolder: async () => {},

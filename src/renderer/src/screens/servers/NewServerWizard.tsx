@@ -24,7 +24,14 @@ type Style = 'plain' | 'plugins' | 'mods'
 const MOD_LOADERS: { kind: ServerKind; text: string }[] = [
   { kind: 'fabric', text: 'Light and quick to update. Most popular for new mods.' },
   { kind: 'neoforge', text: 'Big content mods and most modern modpacks.' },
-  { kind: 'forge', text: 'The original loader, for older mods and modpacks.' }
+  { kind: 'forge', text: 'The original loader, for older mods and modpacks.' },
+  { kind: 'quilt', text: 'A Fabric offshoot that runs most Fabric mods too.' }
+]
+const PLUGIN_SERVERS: { kind: ServerKind; text: string }[] = [
+  { kind: 'paper', text: 'Fast, and runs nearly every plugin. The usual choice.' },
+  { kind: 'purpur', text: 'Paper with many more settings to tweak gameplay.' },
+  { kind: 'folia', text: 'Paper for very busy servers with many CPU cores. Fewer plugins work.' },
+  { kind: 'spigot', text: 'The original plugin server. Built on your Mac the first time (a few minutes).' }
 ]
 
 const EULA_URL = 'https://aka.ms/MinecraftEULA'
@@ -44,6 +51,8 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
   const [name, setName] = useState('')
   const [style, setStyle] = useState<Style>('plain')
   const [loader, setLoader] = useState<ServerKind>('fabric')
+  const [software, setSoftware] = useState<ServerKind>('paper')
+  const [snapshots, setSnapshots] = useState(false)
   const [versions, setVersions] = useState<Partial<Record<ServerKind, VersionOption[]>>>({})
   const [versionError, setVersionError] = useState<Partial<Record<ServerKind, string>>>({})
   const [version, setVersion] = useState<string | null>(initialVersion ?? null)
@@ -54,9 +63,11 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
   const [creating, setCreating] = useState(false)
   const nameField = useRef<HTMLInputElement>(null)
 
-  const kind: ServerKind = style === 'plain' ? 'vanilla' : style === 'plugins' ? 'paper' : loader
+  const kind: ServerKind = style === 'plain' ? 'vanilla' : style === 'plugins' ? software : loader
   const step: Step = STEPS[stepIndex].id
-  const list = versions[kind]
+  const all = versions[kind]
+  const hasSnapshots = !!all?.some((v) => v.snapshot)
+  const list = all && (snapshots ? all : all.filter((v) => !v.snapshot || v.id === version))
   const memory = memoryMb ?? (style === 'mods' ? Math.min(info?.maxMemoryMb ?? 4096, Math.max(info?.recommendedMemoryMb ?? 2048, 4096)) : (info?.recommendedMemoryMb ?? 2048))
 
   function loadVersions(k: ServerKind) {
@@ -75,7 +86,7 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
 
   // Keep the chosen version when it exists for the new type; otherwise take the latest.
   useEffect(() => {
-    if (list && (!version || !list.some((v) => v.id === version))) setVersion(list[0]?.id ?? null)
+    if (list && (!version || !list.some((v) => v.id === version))) setVersion((list.find((v) => !v.snapshot) ?? list[0])?.id ?? null)
   }, [list, version])
 
   useEffect(() => {
@@ -194,9 +205,9 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     onSelect={() => setStyle('plain')}
                   />
                   <StyleCard
-                    icon={<BrandIcon kind="paper" size={44} />}
+                    icon={<BrandIcon kind={software} size={44} />}
                     title="Plugins"
-                    tech="Paper"
+                    tech={KIND_TECH[software]}
                     text="Add commands, protections and minigames. Friends don’t install anything. Runs faster too."
                     selected={style === 'plugins'}
                     onSelect={() => setStyle('plugins')}
@@ -210,20 +221,22 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     onSelect={() => setStyle('mods')}
                   />
                 </div>
-                {style === 'mods' && (
-                  <div className="animate-fade-in">
-                    <div className="mb-2 text-sm text-fg-2">Mod loader: use the one your mods or modpack are made for.</div>
-                    <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Mod loader">
-                      {MOD_LOADERS.map((l) => (
+                {style !== 'plain' && (
+                  <div className="animate-fade-in" key={style}>
+                    <div className="mb-2 text-sm text-fg-2">
+                      {style === 'mods' ? 'Mod loader: use the one your mods or modpack are made for.' : 'Server software: all of them run Bukkit and Spigot plugins.'}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={style === 'mods' ? 'Mod loader' : 'Server software'}>
+                      {(style === 'mods' ? MOD_LOADERS : PLUGIN_SERVERS).map((l) => (
                         <button
                           key={l.kind}
                           type="button"
                           role="radio"
-                          aria-checked={loader === l.kind}
-                          onClick={() => setLoader(l.kind)}
+                          aria-checked={(style === 'mods' ? loader : software) === l.kind}
+                          onClick={() => (style === 'mods' ? setLoader(l.kind) : setSoftware(l.kind))}
                           className={cn(
                             'flex flex-col items-start gap-2 rounded-xl p-3 text-left transition-colors',
-                            loader === l.kind ? 'bg-selected shadow-[inset_0_0_0_1.5px_var(--color-accent)]' : 'bg-tint/[0.03] hover:bg-hover'
+                            (style === 'mods' ? loader : software) === l.kind ? 'bg-selected shadow-[inset_0_0_0_1.5px_var(--color-accent)]' : 'bg-tint/[0.03] hover:bg-hover'
                           )}
                         >
                           <span className="flex items-center gap-2">
@@ -241,6 +254,12 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
 
             {step === 'version' && (
               <Step title="Which Minecraft version?" description="Friends need the same version in their game. The latest is usually right.">
+                {hasSnapshots && (
+                  <label className="-mt-2 flex items-center gap-2 text-sm text-fg-2">
+                    <Checkbox checked={snapshots} onCheckedChange={(v) => setSnapshots(v === true)} />
+                    Show snapshots (test versions of what’s coming)
+                  </label>
+                )}
                 {versionError[kind] ? (
                   <div className="flex items-center justify-between gap-4 rounded-xl bg-tint/[0.035] px-4 py-3 text-base">
                     <span className="text-fg-2">Couldn’t load {KIND_TECH[kind]} versions. Check your internet connection.</span>
@@ -271,6 +290,7 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                         <span className="flex items-center gap-2">
                           {v.id}
                           {v.latest && <span className="rounded-[5px] bg-fill-strong px-1.5 py-px text-xs text-fg-2">Latest</span>}
+                          {v.snapshot && <span className="rounded-[5px] bg-warning/15 px-1.5 py-px text-xs text-warning">Snapshot</span>}
                         </span>
                         {version === v.id && <Check className="size-4" aria-hidden="true" />}
                       </button>
@@ -301,7 +321,14 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
             )}
 
             {step === 'confirm' && (
-              <Step title="Ready to create" description="Multisurf downloads everything it needs, including Java. The first time takes a minute or two.">
+              <Step
+                title="Ready to create"
+                description={
+                  kind === 'spigot'
+                    ? 'Multisurf downloads Java and builds Spigot on this Mac with Spigot’s BuildTools. That takes a few minutes the first time, and needs Apple’s developer tools (git).'
+                    : 'Multisurf downloads everything it needs, including Java. The first time takes a minute or two.'
+                }
+              >
                 <div className="flex items-center gap-4 rounded-xl bg-tint/[0.035] p-4">
                   <BrandIcon kind={kind} size={48} />
                   <div className="min-w-0">

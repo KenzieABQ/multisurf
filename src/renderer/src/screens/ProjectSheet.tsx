@@ -2,49 +2,67 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
-import { Bug, ChevronLeft, ChevronRight, Code2, Compass, Download, ExternalLink, Heart, Loader2, MessageCircle, BookOpen, X } from 'lucide-react'
-import { api, type ProjectDetails, type SearchHit } from '@/lib/api'
+import { ChevronLeft, ChevronRight, Compass, Download, ExternalLink, Heart, Loader2, X } from 'lucide-react'
+import { PROVIDER_LABEL, type AddonProject, type AddonProvider } from '@shared/types'
+import type { ProjectDetails } from '@/lib/api'
 import { errorMessage, formatAgo, modrinthImageFallback } from '@/lib/utils'
-import { ModrinthLogo } from '@/components/icons'
+import { ProviderLogo } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 
-// A Modrinth project's page, opened from Discover: what it is, pictures, its full
-// description and recent releases, over almost the whole window.
+// A project's page from any catalog (Modrinth, CurseForge, Hangar, SpigotMC): what it
+// is, pictures, its description and recent releases, in a dialog over the list.
+
+/** What the list already knows, shown while the rest loads. */
+export interface SheetItem {
+  provider: AddonProvider
+  id: string
+  title: string
+  author: string
+  description: string
+  iconUrl: string | null
+  downloads: number
+  categories: string[]
+  pageUrl?: string
+}
 
 interface Props {
-  hit: SearchHit | null
+  item: SheetItem | null
+  /** Fetches the full page for `item`. */
+  load: (item: SheetItem) => Promise<AddonProject>
   onClose: () => void
   /** The page's main button, the same one the list shows (Install, Add, Open…). */
   action: ReactNode
 }
 
-export function ProjectSheet({ hit, onClose, action }: Props) {
-  const [details, setDetails] = useState<ProjectDetails | null>(null)
+export function ProjectSheet({ item, load, onClose, action }: Props) {
+  const [details, setDetails] = useState<AddonProject | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const loader = useRef(load)
+  loader.current = load
 
   useEffect(() => {
-    if (!hit) return
+    if (!item) return
     let alive = true
     setDetails(null)
     setError(null)
-    api
-      .modrinthProject(hit.projectId)
+    loader
+      .current(item)
       .then((d) => alive && setDetails(d))
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
     }
-  }, [hit])
+  }, [item])
 
   return (
-    <DialogPrimitive.Root open={!!hit} onOpenChange={(v) => !v && onClose()}>
+    <DialogPrimitive.Root open={!!item} onOpenChange={(v) => !v && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-[var(--scrim)]" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed inset-4 top-[calc(var(--titlebar-h)/2+8px)] z-50 flex animate-pop-in flex-col overflow-hidden rounded-[16px] bg-canvas shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.16),0_30px_80px_var(--drop-strong)]"
+          className="fixed left-1/2 top-[calc(50%+var(--titlebar-h)/4)] z-50 flex h-[min(640px,calc(100vh-var(--titlebar-h)-48px))] w-[min(860px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 animate-pop-in flex-col overflow-hidden rounded-[16px] bg-canvas shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.16),0_30px_80px_var(--drop-strong)]"
         >
-          {hit && <Sheet hit={hit} details={details} error={error} action={action} />}
+          {item && <Sheet item={item} details={details} error={error} action={action} />}
           <DialogPrimitive.Close asChild>
             <Button variant="ghost" size="icon" className="absolute right-3 top-3" aria-label="Close" tip="Close" shortcut="esc">
               <X />
@@ -56,28 +74,28 @@ export function ProjectSheet({ hit, onClose, action }: Props) {
   )
 }
 
-function Sheet({ hit, details, error, action }: { hit: SearchHit; details: ProjectDetails | null; error: string | null; action: ReactNode }) {
-  const icon = details?.iconUrl ?? hit.iconUrl
+function Sheet({ item, details, error, action }: { item: SheetItem; details: AddonProject | null; error: string | null; action: ReactNode }) {
+  const icon = details?.iconUrl ?? item.iconUrl
   return (
     <>
-      <header className="flex shrink-0 items-center gap-4 border-b border-separator px-6 pb-4 pr-16 pt-5">
+      <header className="flex shrink-0 items-center gap-4 border-b border-separator px-5 pb-4 pr-14 pt-4">
         {icon ? (
-          <img src={icon} onError={modrinthImageFallback} alt="" className="size-16 shrink-0 rounded-[14px] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]" />
+          <img src={icon} onError={modrinthImageFallback} alt="" className="size-14 shrink-0 rounded-[12px] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]" />
         ) : (
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-[14px] bg-fill text-fg-3">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-[12px] bg-fill text-fg-3">
             <Compass className="size-6" />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <DialogPrimitive.Title className="truncate text-xl font-semibold tracking-[-0.01em]">{details?.title ?? hit.title}</DialogPrimitive.Title>
-          <p className="truncate text-sm text-fg-3">by {hit.author}</p>
-          <p className="mt-1 line-clamp-2 text-base text-fg-2">{details?.description ?? hit.description}</p>
+          <DialogPrimitive.Title className="truncate text-lg font-semibold tracking-[-0.01em]">{details?.title ?? item.title}</DialogPrimitive.Title>
+          <p className="truncate text-sm text-fg-3">by {details?.author || item.author}</p>
+          <p className="mt-0.5 line-clamp-2 text-sm text-fg-2">{details?.description || item.description}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">{action}</div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="min-w-0 flex-1 overflow-y-auto px-5 py-4">
           {error ? (
             <p className="text-base text-danger">{error}</p>
           ) : !details ? (
@@ -89,22 +107,22 @@ function Sheet({ hit, details, error, action }: { hit: SearchHit; details: Proje
             </>
           )}
         </div>
-        <aside className="w-[280px] shrink-0 overflow-y-auto border-l border-separator px-5 py-5 text-sm">
-          <Facts hit={hit} details={details} />
+        <aside className="hidden w-[240px] shrink-0 overflow-y-auto border-l border-separator px-4 py-4 text-sm min-[720px]:block">
+          <Facts item={item} details={details} />
         </aside>
       </div>
     </>
   )
 }
 
-function Gallery({ images }: { images: ProjectDetails['gallery'] }) {
-  const sorted = useMemo(() => [...images].sort((a, b) => Number(b.featured) - Number(a.featured)), [images])
+function Gallery({ images }: { images: AddonProject['gallery'] }) {
+  const sorted = useMemo(() => [...images].sort((a, b) => Number(!!b.featured) - Number(!!a.featured)), [images])
   const [at, setAt] = useState(0)
-  const img = sorted[at]
+  const img = sorted[Math.min(at, sorted.length - 1)]
   return (
-    <figure className="mb-6">
+    <figure className="mb-5">
       <div className="relative overflow-hidden rounded-[12px] bg-tint/[0.04]">
-        <img src={img.url} alt={img.title ?? ''} className="mx-auto max-h-[380px] w-full object-contain" />
+        <img src={img.url} onError={modrinthImageFallback} alt={img.title ?? ''} className="mx-auto max-h-[300px] w-full object-contain" />
         {sorted.length > 1 && (
           <>
             <button
@@ -136,7 +154,7 @@ function Gallery({ images }: { images: ProjectDetails['gallery'] }) {
   )
 }
 
-/** The project's description: Modrinth's Markdown, cleaned of anything that could run. */
+/** The project's description (Markdown or HTML), cleaned of anything that could run. */
 function Body({ markdown }: { markdown: string }) {
   const html = useMemo(() => DOMPurify.sanitize(marked.parse(markdown, { async: false, gfm: true }) as string, { FORBID_TAGS: ['style', 'form', 'input'] }), [markdown])
   const ref = useRef<HTMLDivElement>(null)
@@ -166,40 +184,36 @@ function Body({ markdown }: { markdown: string }) {
   )
 }
 
-function Facts({ hit, details }: { hit: SearchHit; details: ProjectDetails | null }) {
-  const versions = details?.gameVersions ?? hit.versions
+function Facts({ item, details }: { item: SheetItem; details: AddonProject | null }) {
+  const versions = details?.gameVersions ?? []
   const range = versions.length ? (versions.length === 1 ? versions[0] : `${versions[0]} – ${versions[versions.length - 1]}`) : null
-  const side = (s?: string) => (s === 'required' ? 'Required' : s === 'optional' ? 'Optional' : s === 'unsupported' ? 'Not needed' : '—')
-  const links = details
-    ? [
-        { url: `https://modrinth.com/${details.projectType}/${details.slug}`, label: 'Modrinth page', icon: <ExternalLink /> },
-        { url: details.sourceUrl, label: 'Source code', icon: <Code2 /> },
-        { url: details.issuesUrl, label: 'Report a problem', icon: <Bug /> },
-        { url: details.wikiUrl, label: 'Wiki', icon: <BookOpen /> },
-        { url: details.discordUrl, label: 'Discord', icon: <MessageCircle /> }
-      ].filter((l): l is { url: string; label: string; icon: React.JSX.Element } => !!l.url)
-    : []
+  const pageUrl = details?.pageUrl ?? item.pageUrl
+  const links = [...(pageUrl ? [{ label: `${PROVIDER_LABEL[item.provider]} page`, url: pageUrl }] : []), ...(details?.links ?? [])]
+  const categories = details?.categories.length ? details.categories : item.categories
 
   return (
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-2">
-        <Stat icon={<Download />} value={compact(details?.downloads ?? hit.downloads)} label="downloads" />
-        <Stat icon={<Heart />} value={details ? compact(details.followers) : '…'} label="followers" />
+        <Stat icon={<Download />} value={compact(details?.downloads ?? item.downloads)} label="downloads" />
+        {details?.followers != null ? <Stat icon={<Heart />} value={compact(details.followers)} label={item.provider === 'curseforge' ? 'likes' : 'followers'} /> : <div />}
       </div>
 
       <dl className="flex flex-col gap-1.5">
         {range && <Fact label="Minecraft">{range}</Fact>}
-        {details && details.loaders.length > 0 && <Fact label="Loaders">{details.loaders.map(cap).join(', ')}</Fact>}
-        {details && <Fact label="On the client">{side(details.clientSide)}</Fact>}
-        {details && <Fact label="On a server">{side(details.serverSide)}</Fact>}
+        {details && details.loaders.length > 0 && <Fact label="Works with">{details.loaders.map(cap).join(', ')}</Fact>}
+        {details?.facts?.map((f) => (
+          <Fact key={f.label} label={f.label}>
+            {f.value}
+          </Fact>
+        ))}
         {details?.updated && <Fact label="Updated">{formatAgo(Date.parse(details.updated))}</Fact>}
         {details?.published && <Fact label="Published">{new Date(details.published).toLocaleDateString()}</Fact>}
-        {details?.license && <Fact label="License">{details.license.name || details.license.id}</Fact>}
+        {details?.license && <Fact label="License">{details.license}</Fact>}
       </dl>
 
-      {(details?.categories ?? hit.displayCategories).length > 0 && (
+      {categories.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {(details?.categories ?? hit.displayCategories).map((c) => (
+          {categories.slice(0, 12).map((c) => (
             <span key={c} className="rounded-[5px] bg-fill-strong px-1.5 py-px text-xs capitalize text-fg-2">
               {c.replace(/-/g, ' ')}
             </span>
@@ -214,11 +228,11 @@ function Facts({ hit, details }: { hit: SearchHit; details: ProjectDetails | nul
             {details.recentVersions.map((v) => (
               <li key={v.id} className="leading-tight">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="min-w-0 flex-1 truncate font-medium text-fg">{v.versionNumber}</span>
-                  {v.versionType !== 'release' && <span className="shrink-0 text-xs capitalize text-warning">{v.versionType}</span>}
+                  <span className="min-w-0 flex-1 truncate font-medium text-fg">{v.name}</span>
+                  {v.type && v.type !== 'release' && <span className="shrink-0 text-xs capitalize text-warning">{v.type}</span>}
                 </div>
                 <div className="truncate text-xs text-fg-3">
-                  {v.loaders.map(cap).join(', ')} · {v.gameVersions.slice(-3).join(', ')} · {formatAgo(Date.parse(v.datePublished))}
+                  {[v.loaders.map(cap).join(', '), v.gameVersions.slice(-3).join(', '), v.date && formatAgo(Date.parse(v.date))].filter(Boolean).join(' · ')}
                 </div>
               </li>
             ))}
@@ -234,16 +248,16 @@ function Facts({ hit, details }: { hit: SearchHit; details: ProjectDetails | nul
               onClick={() => void window.api.openExternal(l.url)}
               className="-mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-left text-fg-2 transition-colors hover:bg-hover hover:text-fg [&>svg]:size-3.5 [&>svg]:text-fg-3"
             >
-              {l.icon}
+              <ExternalLink />
               {l.label}
             </button>
           ))}
         </section>
       )}
 
-      <p className="flex items-center gap-1.5 text-xs text-fg-3 [&_img]:size-3">
-        <ModrinthLogo size={12} />
-        From Modrinth
+      <p className="flex items-center gap-1.5 text-xs text-fg-3">
+        <ProviderLogo provider={item.provider} size={12} />
+        From {PROVIDER_LABEL[item.provider]}
       </p>
     </div>
   )
@@ -270,8 +284,45 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-const cap = (s: string) => (s === 'neoforge' ? 'NeoForge' : s.charAt(0).toUpperCase() + s.slice(1))
+const NAMES: Record<string, string> = { neoforge: 'NeoForge', bungeecord: 'BungeeCord', waterfall: 'Waterfall', velocity: 'Velocity', optifine: 'OptiFine' }
+const cap = (s: string) => NAMES[s.toLowerCase()] ?? s.charAt(0).toUpperCase() + s.slice(1)
 
 function compact(n: number): string {
   return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+}
+
+/** The Play side's project page (Modrinth or CurseForge) in the sheet's shape. */
+export function fromDetails(d: ProjectDetails, provider: AddonProvider): AddonProject {
+  const side = (s?: string) => (s === 'required' ? 'Required' : s === 'optional' ? 'Optional' : s === 'unsupported' ? 'Not needed' : '')
+  const facts = [
+    { label: 'On the client', value: side(d.clientSide) },
+    { label: 'On a server', value: side(d.serverSide) }
+  ].filter((f) => f.value)
+  return {
+    provider,
+    id: d.id,
+    title: d.title,
+    author: '',
+    description: d.description,
+    body: d.body,
+    iconUrl: d.iconUrl,
+    downloads: d.downloads,
+    followers: d.followers,
+    updated: d.updated || undefined,
+    published: d.published || undefined,
+    categories: d.categories,
+    gameVersions: d.gameVersions,
+    loaders: d.loaders,
+    gallery: d.gallery.map((g) => ({ url: g.url, title: g.title ?? undefined, featured: g.featured })),
+    links: [
+      { label: 'Source code', url: d.sourceUrl },
+      { label: 'Report a problem', url: d.issuesUrl },
+      { label: 'Wiki', url: d.wikiUrl },
+      { label: 'Discord', url: d.discordUrl }
+    ].filter((l): l is { label: string; url: string } => !!l.url),
+    recentVersions: d.recentVersions.map((v) => ({ id: v.id, name: v.versionNumber || v.name, type: v.versionType, loaders: v.loaders, gameVersions: v.gameVersions, date: v.datePublished })),
+    license: d.license ? d.license.name || d.license.id : undefined,
+    pageUrl: d.pageUrl ?? `https://modrinth.com/${d.projectType}/${d.slug}`,
+    facts
+  }
 }

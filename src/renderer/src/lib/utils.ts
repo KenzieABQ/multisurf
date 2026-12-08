@@ -64,12 +64,24 @@ export function tildify(path: string): string {
   return path.replace(/^\/Users\/[^/]+/, '~')
 }
 
+const RELAY = 'https://multisurf-relay.multisurf.workers.dev'
+
+/** Where to try a catalog's picture next when it doesn't load (a blocked host): a public mirror, then Multisurf's relay. */
+function nextImageSource(src: string): string | null {
+  if (src.startsWith('https://cdn.modrinth.com/')) return src.replace('https://cdn.modrinth.com/', 'https://mod.mcimirror.top/')
+  if (src.startsWith('https://mod.mcimirror.top/data/')) return src.replace('https://mod.mcimirror.top/', `${RELAY}/`)
+  for (const host of ['media.forgecdn.net', 'hangarcdn.papermc.io']) {
+    if (src.startsWith(`https://${host}/`)) return src.replace(`https://${host}/`, `${RELAY}/h/${host}/`)
+  }
+  return null
+}
+
 /**
- * For an <img> of a Modrinth icon: when cdn.modrinth.com can't be reached (some school
- * and work networks block it), load the same file from the MCIM mirror instead.
+ * An add-on picture's onError. Some school and work networks block the catalogs' image
+ * hosts, so this loads the same file from a mirror or Multisurf's relay instead.
  */
 export function modrinthImageFallback(e: { currentTarget: HTMLImageElement }): void {
   const img = e.currentTarget
-  const src = img.getAttribute('src') ?? ''
-  if (src.startsWith('https://cdn.modrinth.com/')) img.src = src.replace('https://cdn.modrinth.com/', 'https://mod.mcimirror.top/')
+  const next = nextImageSource(img.getAttribute('src') ?? '')
+  if (next) img.src = next
 }

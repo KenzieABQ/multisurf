@@ -13,7 +13,11 @@ export const STATUS: Record<ServerStatus, { label: string; dot: string; text: st
 export const KIND_LABEL: Record<ServerKind, string> = {
   vanilla: 'Plain',
   paper: 'Plugins',
+  purpur: 'Plugins',
+  folia: 'Plugins',
+  spigot: 'Plugins',
   fabric: 'Mods',
+  quilt: 'Mods',
   forge: 'Mods',
   neoforge: 'Mods'
 }
@@ -22,7 +26,11 @@ export const KIND_LABEL: Record<ServerKind, string> = {
 export const KIND_TECH: Record<ServerKind, string> = {
   vanilla: 'Vanilla',
   paper: 'Paper',
+  purpur: 'Purpur',
+  folia: 'Folia',
+  spigot: 'Spigot',
   fabric: 'Fabric',
+  quilt: 'Quilt',
   forge: 'Forge',
   neoforge: 'NeoForge'
 }
@@ -30,7 +38,11 @@ export const KIND_TECH: Record<ServerKind, string> = {
 export const ADDON_NOUN: Record<ServerKind, { one: string; many: string; title: string } | null> = {
   vanilla: null,
   paper: { one: 'plugin', many: 'plugins', title: 'Plugins' },
+  purpur: { one: 'plugin', many: 'plugins', title: 'Plugins' },
+  folia: { one: 'plugin', many: 'plugins', title: 'Plugins' },
+  spigot: { one: 'plugin', many: 'plugins', title: 'Plugins' },
   fabric: { one: 'mod', many: 'mods', title: 'Mods' },
+  quilt: { one: 'mod', many: 'mods', title: 'Mods' },
   forge: { one: 'mod', many: 'mods', title: 'Mods' },
   neoforge: { one: 'mod', many: 'mods', title: 'Mods' }
 }

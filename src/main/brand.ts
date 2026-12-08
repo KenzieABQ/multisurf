@@ -7,7 +7,7 @@ import { fetchBuffer, fetchJson } from './http'
 // The official icons, fetched from their owners the way launchers do, then kept
 // on disk. They aren't shipped inside the app.
 
-export type Brand = ServerKind | 'playit' | 'modrinth' | 'snapshot' | 'quilt'
+export type Brand = ServerKind | 'playit' | 'modrinth' | 'snapshot' | 'curseforge' | 'hangar'
 
 interface Manifest {
   latest: { release: string }
@@ -21,6 +21,12 @@ const SOURCES: Record<Brand, () => Promise<Buffer>> = {
   snapshot: () => mojangIcon('icons/snapshot/icon_256x256.png'),
   quilt: () => fetchBuffer('https://github.com/QuiltMC.png?size=256'),
   paper: () => fetchBuffer('https://assets.papermc.io/brand/papermc_logo.512.png'),
+  // Folia and Hangar are PaperMC's own projects and use its mark.
+  folia: () => fetchBuffer('https://assets.papermc.io/brand/papermc_logo.512.png'),
+  hangar: () => fetchBuffer('https://assets.papermc.io/brand/papermc_logo.512.png'),
+  purpur: () => fetchBuffer('https://github.com/PurpurMC.png?size=256'),
+  spigot: () => fetchBuffer('https://github.com/SpigotMC.png?size=256'),
+  curseforge: () => fetchBuffer('https://github.com/curseforge.png?size=256'),
   fabric: () => fetchBuffer('https://fabricmc.net/assets/logo.png'),
   // The anvil from MinecraftForge's official GitHub organization.
   forge: () => fetchBuffer('https://avatars.githubusercontent.com/u/1390178?s=256&v=4'),

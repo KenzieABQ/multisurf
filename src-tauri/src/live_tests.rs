@@ -285,3 +285,62 @@ async fn falls_back_to_the_mirror() {
     assert!(dl.fetch_one(&task).await.unwrap().is_some());
     assert_eq!(crate::downloader::sha1_file(&task.path).unwrap(), lc.file.sha1);
 }
+
+#[tokio::test]
+#[ignore = "needs network"]
+async fn installs_forge_and_neoforge_clients() {
+    let paths = temp_paths("forge");
+    let http = Downloader::http_client();
+    let dl = Downloader::new(http.clone(), 32);
+    let (m, _) = manifest::load_manifest(&http, &paths, true).await.unwrap();
+    for (loader, minecraft) in [("forge", "1.20.1"), ("neoforge", "1.21.1")] {
+        let builds = crate::forge::builds(&http, loader, minecraft).await.unwrap();
+        println!("{loader} {minecraft}: {} builds, first {:?}", builds.len(), builds.first().map(|b| (&b.version, b.recommended)));
+        assert!(!builds.is_empty());
+        let last = std::sync::Mutex::new(String::new());
+        let (id, version) = crate::forge::install(&paths, &http, loader, minecraft, None, &|line| {
+            let mut l = last.lock().unwrap();
+            if *l != line {
+                println!("  {line}");
+                *l = line;
+            }
+        })
+        .await
+        .unwrap();
+        println!("{loader}: {id} ({version})");
+        let v = manifest::load_version(&dl, &paths, Some(&m), &id).await.unwrap();
+        println!("main class {:?}, jar {}", v.main_class, v.jar_id());
+        let libs = resolve_libraries(&v, &paths.libraries, &RuleEnv::new(Arch::host()), true);
+        for t in &libs.tasks {
+            if t.url.is_empty() {
+                assert!(t.path.is_file(), "installer should have made {}", t.path.display());
+            }
+        }
+        dl.run("libraries", libs.tasks, |_| {}).await.unwrap();
+        assert!(paths.version_jar(v.jar_id()).is_file() || v.downloads.is_some());
+    }
+    let _ = std::fs::remove_dir_all(&paths.root);
+}
+
+#[tokio::test]
+#[ignore = "needs network"]
+async fn curseforge_search_details_install() {
+    use crate::content::Kind;
+    let http = Downloader::http_client();
+    let dl = Downloader::new(http.clone(), 16);
+    let found = crate::curseforge::search(&http, "jei", "mod", Some("1.20.1"), Some("forge"), 0).await.unwrap();
+    println!("{} hits: {:?}", found.total_hits, found.hits.iter().take(3).map(|h| (&h.title, &h.project_id)).collect::<Vec<_>>());
+    let jei = found.hits.iter().find(|h| h.slug == "jei").expect("JEI");
+    let d = crate::curseforge::details(&http, &jei.project_id).await.unwrap();
+    println!("{}: {} versions, loaders {:?}, recent {:?}", d.title, d.game_versions.len(), d.loaders, d.recent_versions.first().map(|v| &v.name));
+    let shaders = crate::curseforge::search(&http, "", "shader", None, None, 0).await.unwrap();
+    println!("shaders: {:?}", shaders.hits.iter().take(3).map(|h| &h.title).collect::<Vec<_>>());
+    let game = std::env::temp_dir().join(format!("multisurf-cf-{}", std::process::id()));
+    let got = crate::curseforge::install(&http, &dl, &game, Kind::Mods, &jei.project_id, "1.20.1", "forge").await.unwrap();
+    println!("installed {got:?}");
+    assert!(got.iter().any(|f| f.ends_with(".jar")));
+    let pack = crate::curseforge::search(&http, "faithful", "resourcepack", Some("1.20.1"), None, 0).await.unwrap();
+    let got = crate::curseforge::install(&http, &dl, &game, Kind::ResourcePacks, &pack.hits[0].project_id, "1.20.1", "vanilla").await;
+    println!("pack {}: {got:?}", pack.hits[0].title);
+    let _ = std::fs::remove_dir_all(&game);
+}

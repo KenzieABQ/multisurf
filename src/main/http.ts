@@ -32,6 +32,8 @@ export interface RequestOptions {
   timeoutMs?: number
   /** Only the official site: for APIs where a mirror makes no sense. */
   noMirrors?: boolean
+  /** The answer is a web page (a folder listing), not a filter's block page. */
+  html?: boolean
 }
 
 /** One request with all the fallbacks. Resolves with the first useful answer. */
@@ -43,7 +45,7 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<R
     for (const via of [viaFetch, viaCurl, viaCurlDoh]) {
       try {
         const res = await via(candidate, opts)
-        if (!worthRetrying(res.status, res.headers.get('content-type'))) {
+        if (!worthRetrying(res.status, opts.html ? null : res.headers.get('content-type'))) {
           noteSuccess(candidate)
           return res
         }
@@ -108,8 +110,8 @@ export async function fetchJson<T>(url: string, timeoutMs = 20_000): Promise<T> 
   return (await res.json()) as T
 }
 
-export async function fetchText(url: string, timeoutMs = 20_000): Promise<string> {
-  const res = await request(url, { timeoutMs })
+export async function fetchText(url: string, timeoutMs = 20_000, html = false): Promise<string> {
+  const res = await request(url, { timeoutMs, html })
   if (!res.ok) throw new Error(`Request to ${new URL(url).host} failed (${res.status})`)
   return res.text()
 }
@@ -118,6 +120,8 @@ export interface DownloadOptions {
   sha1?: string
   sha256?: string
   sha512?: string
+  /** Only where nothing stronger is published (Purpur). */
+  md5?: string
   onProgress?: (received: number, total: number) => void
   /** Stops the download; it then rejects and leaves nothing behind. */
   signal?: AbortSignal
@@ -157,8 +161,8 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
 class AnsweredError extends Error {}
 
 function hasher(opts: DownloadOptions) {
-  const algo = opts.sha512 ? 'sha512' : opts.sha256 ? 'sha256' : opts.sha1 ? 'sha1' : null
-  const expected = (opts.sha512 ?? opts.sha256 ?? opts.sha1)?.toLowerCase()
+  const algo = opts.sha512 ? 'sha512' : opts.sha256 ? 'sha256' : opts.sha1 ? 'sha1' : opts.md5 ? 'md5' : null
+  const expected = (opts.sha512 ?? opts.sha256 ?? opts.sha1 ?? opts.md5)?.toLowerCase()
   return { hash: algo ? createHash(algo) : null, expected }
 }
 

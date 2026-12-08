@@ -63,7 +63,7 @@ fn rule(method: &str) -> Option<(Role, Scope)> {
     use Scope::*;
     Some(match method {
         "engine:hello" | "servers:list" | "system:info" => (Viewer, Global),
-        "servers:log" | "servers:stats" | "network:get" | "tunnel:get" | "players:get" | "world:get" | "backups:list" | "addons:list"
+        "servers:log" | "servers:stats" | "network:get" | "tunnel:get" | "players:get" | "world:get" | "backups:list" | "addons:list" | "addons:providers"
         | "gamerules:get" => (Viewer, Server),
 
         "servers:start" | "servers:stop" | "servers:restart" | "servers:command" | "servers:quick" | "players:action" | "backups:create"
@@ -71,7 +71,7 @@ fn rule(method: &str) -> Option<(Role, Scope)> {
 
         "versions:list" | "servers:create" => (Admin, Global),
         "settings:get" | "settings:save" | "gamerules:set" | "icon:remove" | "servers:change-version" | "servers:fix" | "servers:cancel-install"
-        | "network:upnp" | "tunnel:enable" | "modrinth:search" | "modrinth:install" | "files:list" | "files:read" | "files:write" | "files:image"
+        | "network:upnp" | "tunnel:enable" | "modrinth:search" | "modrinth:install" | "addons:search" | "addons:install" | "addons:project" | "files:list" | "files:read" | "files:write" | "files:image"
         | "files:create" | "files:rename" | "files:duplicate" | "files:trash" | "files:compress" | "files:extract" | "world:reset"
         | "backups:restore" | "backups:delete" | "backups:schedule" | "addons:enable" | "addons:remove" | "transfer:upload"
         | "transfer:download" => (Admin, Server),

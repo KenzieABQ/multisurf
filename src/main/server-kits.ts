@@ -25,7 +25,7 @@ export interface Kit {
 
 /** Server-made runtime files only: the jars, installer output and caches that came from downloads. */
 const KEEP_DIRS = new Set(['libraries', 'versions', 'cache', '.fabric'])
-const KEEP_FILES = /^(.+\.jar|run\.sh|user_jvm_args\.txt)$/
+const KEEP_FILES = /^(.+\.jar|run\.sh|user_jvm_args\.txt|quilt-args\.txt)$/
 const SAFE = /^[a-z]+-[0-9A-Za-z.+_-]+$/
 
 export class ServerKits {
