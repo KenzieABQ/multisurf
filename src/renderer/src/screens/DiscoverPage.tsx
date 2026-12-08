@@ -65,7 +65,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
   // Where content goes. Mods need an instance with a loader.
   const targets = useMemo(() => {
     const list = (instances ?? []).filter((i) => type !== 'mod' || i.loader !== 'vanilla').map((i) => ({ value: i.id, label: `${i.name} · ${LOADER_LABEL[i.loader]} ${i.minecraft}` }))
-    if (type !== 'mod' && launcher.selectedVersion) list.push({ value: 'default', label: `Minecraft ${launcher.selectedVersion} (main folder)` })
+    if (type !== 'mod' && launcher.selectedVersion) list.push({ value: 'default', label: `Main game folder · ${prettyVersion(launcher.selectedVersion)}` })
     return list
   }, [instances, type, launcher.selectedVersion])
   const chosen = type === 'modpack' ? null : (targets.find((t) => t.value === target)?.value ?? targets[0]?.value ?? null)
@@ -331,4 +331,14 @@ function HitAction({
       {job ? 'Installing' : type === 'modpack' ? 'Install' : 'Add'}
     </Button>
   )
+}
+
+/** A version id as people say it: "fabric-loader-0.20.1-26.3" is Fabric 26.3. */
+function prettyVersion(id: string): string {
+  const m = /^(fabric|quilt)-loader-[^-]+-(.+)$/.exec(id)
+  if (m) return `${m[1] === 'fabric' ? 'Fabric' : 'Quilt'} ${m[2]}`
+  const forge = /^(\d[\w.]*)-forge-/.exec(id)
+  if (forge) return `Forge ${forge[1]}`
+  if (id.startsWith('neoforge-')) return `NeoForge ${id.slice(9)}`
+  return `Minecraft ${id}`
 }

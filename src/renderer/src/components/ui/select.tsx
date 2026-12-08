@@ -34,7 +34,7 @@ export function Select({ options, value, onValueChange, className, disabled, 'ar
         <SelectPrimitive.Content
           position="popper"
           sideOffset={4}
-          className="z-50 max-h-[min(360px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[360px] overflow-hidden rounded-[var(--radius-menu)] bg-menu p-1 shadow-[0_0_0_1px_var(--color-line-strong),0_16px_40px_var(--drop-strong)]"
+          className="z-50 max-h-[min(420px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[420px] overflow-hidden rounded-[var(--radius-menu)] bg-menu p-1 shadow-[0_0_0_1px_var(--color-line-strong),0_16px_40px_var(--drop-strong)]"
         >
           <SelectPrimitive.ScrollUpButton className="flex h-6 items-center justify-center text-fg-2">
             <ChevronUp className="size-3.5" />
@@ -46,13 +46,15 @@ export function Select({ options, value, onValueChange, className, disabled, 'ar
                 value={o.value}
                 className={cn(
                   'relative flex flex-col justify-center rounded-[7px] pl-8 pr-3 text-base text-fg outline-none transition-colors data-[highlighted]:bg-tint/[0.09]',
-                  o.description ? 'min-h-8 py-1.5' : 'h-8'
+                  o.description ? 'min-h-8 py-1.5' : 'min-h-8 py-1'
                 )}
               >
                 <SelectPrimitive.ItemIndicator className="absolute left-2.5 top-1/2 -translate-y-1/2">
                   <Check className="size-3.5" />
                 </SelectPrimitive.ItemIndicator>
-                <SelectPrimitive.ItemText>{o.label}</SelectPrimitive.ItemText>
+                <span className="truncate whitespace-nowrap" title={o.label}>
+                  <SelectPrimitive.ItemText>{o.label}</SelectPrimitive.ItemText>
+                </span>
                 {o.description && <span className="mt-0.5 text-sm leading-snug text-fg-3">{o.description}</span>}
               </SelectPrimitive.Item>
             ))}

@@ -45,7 +45,7 @@ export function NumberField({ value, onChange, min = -Infinity, max = Infinity, 
   }
 
   return (
-    <span className={cn('inline-flex h-8 items-center rounded-[var(--radius-control)] bg-fill transition-colors focus-within:bg-fill-strong hover:bg-fill-strong', className)}>
+    <span className={cn('ms-field inline-flex h-8 items-center rounded-[var(--radius-control)] bg-fill transition-colors focus-within:bg-fill-strong hover:bg-fill-strong', className)}>
       <button
         type="button"
         tabIndex={-1}

@@ -100,19 +100,19 @@
 }
 
 :root[data-theme='light'] {
-  --color-canvas: #f7f7f8;
+  --color-canvas: #ffffff;
   --color-raised: #ffffff;
   --color-menu: #ffffff;
-  --color-sidebar: #efeff1;
+  --color-sidebar: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-2: #f4f4f6;
-  --color-line: rgb(0 0 0 / 0.09);
-  --color-line-strong: rgb(0 0 0 / 0.15);
+  --color-surface-2: #fafafa;
+  --color-line: rgb(0 0 0 / 0.12);
+  --color-line-strong: rgb(0 0 0 / 0.17);
   --color-tint: #000000;
-  --color-fill: rgb(0 0 0 / 0.05);
-  --color-fill-strong: rgb(0 0 0 / 0.08);
-  --color-hover: rgb(0 0 0 / 0.045);
-  --color-selected: rgb(0 0 0 / 0.07);
+  --color-fill: rgb(0 0 0 / 0.045);
+  --color-fill-strong: rgb(0 0 0 / 0.075);
+  --color-hover: rgb(0 0 0 / 0.04);
+  --color-selected: rgb(0 0 0 / 0.06);
   --color-separator: rgb(0 0 0 / 0.08);
   --color-fg: #18181b;
   --color-fg-2: #52525a;
@@ -125,10 +125,10 @@
   --color-info: #0a74da;
   --tint-rgb: 0 0 0;
   --btn-bg: #ffffff;
-  --btn-bg-hover: #f4f4f6;
-  --btn-highlight: rgb(255 255 255 / 1);
-  --btn-edge: rgb(0 0 0 / 0.13);
-  --btn-drop: rgb(0 0 0 / 0.06);
+  --btn-bg-hover: #f7f7f8;
+  --btn-highlight: transparent;
+  --btn-edge: rgb(0 0 0 / 0.16);
+  --btn-drop: rgb(0 0 0 / 0.05);
   --btn-top: #ffffff;
   --btn-top-hover: #f4f4f6;
   --seg-on: #ffffff;
@@ -719,3 +719,24 @@
 }
 .scroll-fade[data-fade-top] { --fade-top: 28px; }
 .scroll-fade[data-fade-bottom] { --fade-bottom: 28px; }
+
+/* Light mode: white controls with a plain grey outline and a faint drop, like macOS,
+   instead of the lit edge dark mode uses. Unlayered, so it wins over utilities. */
+:root[data-theme='light'] .btn-primary {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.1);
+}
+:root[data-theme='light'] .btn-primary:hover {
+  background: var(--color-accent-strong);
+}
+:root[data-theme='light'] .ms-field {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16), 0 1px 1px rgb(0 0 0 / 0.03);
+}
+:root[data-theme='light'] .ms-field:hover,
+:root[data-theme='light'] .ms-field:focus-within {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.24), 0 1px 1px rgb(0 0 0 / 0.03);
+}
+:root[data-theme='light'] .ms-sidebar {
+  border-color: rgb(0 0 0 / 0.1);
+}
