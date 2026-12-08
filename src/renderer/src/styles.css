@@ -1,8 +1,9 @@
 @import 'tailwindcss';
 
 /*
- * OLED dark. Pure black canvas; depth comes from translucent white fills,
- * not borders. Status colors are the macOS system colors for dark mode.
+ * Dark: a pure black canvas with a lifted sidebar and cards that each have a solid
+ * surface and a hairline edge, so every container reads clearly. Status colors are
+ * the macOS system colors for dark mode.
  */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
@@ -28,21 +29,27 @@
      are made of: white on dark, black on light. */
   --color-canvas: #000000;
   --color-raised: #0c0c0d;
-  --color-menu: #161618;
+  --color-menu: #141415;
+  /* The sidebar, a step up from the canvas, and cards on the canvas. */
+  --color-sidebar: #101011;
+  --color-surface: #0a0a0b;
+  --color-surface-2: #121213;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-strong: rgb(255 255 255 / 0.14);
   --color-tint: #ffffff;
-  --color-fill: rgb(255 255 255 / 0.06);
-  --color-fill-strong: rgb(255 255 255 / 0.1);
-  --color-hover: rgb(255 255 255 / 0.045);
-  --color-selected: rgb(255 255 255 / 0.085);
-  --color-separator: rgb(255 255 255 / 0.065);
+  --color-fill: rgb(255 255 255 / 0.07);
+  --color-fill-strong: rgb(255 255 255 / 0.11);
+  --color-hover: rgb(255 255 255 / 0.055);
+  --color-selected: rgb(255 255 255 / 0.09);
+  --color-separator: rgb(255 255 255 / 0.08);
 
-  --color-fg: #f4f4f5;
-  --color-fg-2: #a1a1aa;
-  --color-fg-3: #6b6b73;
+  --color-fg: #f5f5f5;
+  --color-fg-2: #a6a6ac;
+  --color-fg-3: #7c7c84;
 
   /* The accent: blue, kept to filled buttons, switches, sliders and selection. */
-  --color-accent: #3b7cf6;
-  --color-accent-strong: #2f6de0;
+  --color-accent: #426ae9;
+  --color-accent-strong: #3458cf;
   /* Text and icons on a filled accent. */
   --color-on-accent: #ffffff;
 
@@ -54,8 +61,10 @@
   --radius-control: 8px;
   --radius-menu: 12px;
 
-  --animate-fade-in: fade-in 120ms ease-out;
-  --animate-pop-in: pop-in 120ms ease-out;
+  --animate-fade-in: fade-in 140ms ease-out;
+  --animate-pop-in: pop-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  --animate-page-in: page-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-rise-in: rise-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 :root {
@@ -63,13 +72,15 @@
   --titlebar-h: 52px;
   --traffic-w: 100px;
   --tint-rgb: 255 255 255;
+  /* Buttons: a flat fill, a 1px rim that's a touch lighter at the top, a soft drop. */
+  --btn-bg: #1a1a1b;
+  --btn-bg-hover: #222224;
+  --btn-highlight: rgb(255 255 255 / 0.07);
+  --btn-edge: rgb(255 255 255 / 0.1);
+  --btn-drop: rgb(0 0 0 / 0.5);
+  /* kept for the Spruce look */
   --btn-top: rgb(255 255 255 / 0.1);
-  --btn-bottom: rgb(255 255 255 / 0.055);
   --btn-top-hover: rgb(255 255 255 / 0.14);
-  --btn-bottom-hover: rgb(255 255 255 / 0.08);
-  --btn-highlight: rgb(255 255 255 / 0.09);
-  --btn-edge: rgb(255 255 255 / 0.06);
-  --btn-drop: rgb(0 0 0 / 0.4);
   --seg-on: rgb(255 255 255 / 0.16);
   --drop-strong: rgb(0 0 0 / 0.7);
   --console-size: 13px;
@@ -89,32 +100,37 @@
 }
 
 :root[data-theme='light'] {
-  --color-canvas: #fbfbfc;
+  --color-canvas: #f7f7f8;
   --color-raised: #ffffff;
   --color-menu: #ffffff;
+  --color-sidebar: #efeff1;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f4f6;
+  --color-line: rgb(0 0 0 / 0.09);
+  --color-line-strong: rgb(0 0 0 / 0.15);
   --color-tint: #000000;
-  --color-fill: rgb(0 0 0 / 0.045);
-  --color-fill-strong: rgb(0 0 0 / 0.075);
-  --color-hover: rgb(0 0 0 / 0.04);
-  --color-selected: rgb(0 0 0 / 0.065);
+  --color-fill: rgb(0 0 0 / 0.05);
+  --color-fill-strong: rgb(0 0 0 / 0.08);
+  --color-hover: rgb(0 0 0 / 0.045);
+  --color-selected: rgb(0 0 0 / 0.07);
   --color-separator: rgb(0 0 0 / 0.08);
   --color-fg: #18181b;
-  --color-fg-2: #55555e;
-  --color-fg-3: #8b8b94;
-  --color-accent: #2563eb;
-  --color-accent-strong: #1d4fd8;
+  --color-fg-2: #52525a;
+  --color-fg-3: #7f7f88;
+  --color-accent: #3563e0;
+  --color-accent-strong: #2a51c2;
   --color-success: #1f9d47;
   --color-warning: #b98900;
   --color-danger: #d92d20;
   --color-info: #0a74da;
   --tint-rgb: 0 0 0;
-  --btn-top: #ffffff;
-  --btn-bottom: #f3f3f5;
-  --btn-top-hover: #ffffff;
-  --btn-bottom-hover: #ebebee;
+  --btn-bg: #ffffff;
+  --btn-bg-hover: #f4f4f6;
   --btn-highlight: rgb(255 255 255 / 1);
-  --btn-edge: rgb(0 0 0 / 0.11);
-  --btn-drop: rgb(0 0 0 / 0.07);
+  --btn-edge: rgb(0 0 0 / 0.13);
+  --btn-drop: rgb(0 0 0 / 0.06);
+  --btn-top: #ffffff;
+  --btn-top-hover: #f4f4f6;
   --seg-on: #ffffff;
   --drop-strong: rgb(0 0 0 / 0.14);
   --scrim: rgb(0 0 0 / 0.22);
@@ -139,6 +155,7 @@
   --color-fill: rgb(var(--tint-rgb) / 0.1);
   --color-fill-strong: rgb(var(--tint-rgb) / 0.15);
   --btn-edge: rgb(var(--tint-rgb) / 0.2);
+  --color-line: rgb(var(--tint-rgb) / 0.18);
 }
 :root[data-contrast='high']:not([data-theme='light']) {
   --color-fg-2: #c4c4cc;
@@ -156,39 +173,55 @@
   transition: none !important;
 }
 
-/* Buttons with a very slight emboss: a lit top edge, a thin rim and a soft drop. */
+/* Buttons: flat color with a subtle 3D edge (a lit top line, a thin rim, a soft drop). */
 @layer components {
   .btn-secondary {
-    background: linear-gradient(to bottom, var(--btn-top), var(--btn-bottom));
+    background: var(--btn-bg);
     box-shadow:
       inset 0 1px 0 var(--btn-highlight),
-      0 0 0 1px var(--btn-edge),
+      inset 0 0 0 1px var(--btn-edge),
       0 1px 2px var(--btn-drop);
   }
   .btn-secondary:hover {
-    background: linear-gradient(to bottom, var(--btn-top-hover), var(--btn-bottom-hover));
+    background: var(--btn-bg-hover);
   }
   .btn-primary {
     color: var(--color-on-accent);
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-accent) 82%, white), var(--color-accent));
+    background: var(--color-accent);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.22),
-      0 0 0 1px var(--color-accent-strong),
-      0 1px 2px rgb(0 0 0 / 0.3);
+      inset 0 1px 0 rgb(255 255 255 / 0.2),
+      inset 0 -1px 0 rgb(0 0 0 / 0.12),
+      0 0 0 1px color-mix(in srgb, var(--color-accent) 70%, black),
+      0 1px 2px rgb(0 0 0 / 0.35);
   }
   .btn-primary:hover {
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-accent) 72%, white), color-mix(in srgb, var(--color-accent) 92%, white));
+    background: color-mix(in srgb, var(--color-accent) 90%, white);
   }
   .btn-danger {
     color: var(--color-danger);
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-danger) 16%, transparent), color-mix(in srgb, var(--color-danger) 11%, transparent));
+    background: var(--btn-bg);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.06),
-      0 0 0 1px color-mix(in srgb, var(--color-danger) 22%, transparent),
+      inset 0 1px 0 var(--btn-highlight),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-danger) 30%, transparent),
       0 1px 2px var(--btn-drop);
   }
   .btn-danger:hover {
-    background: color-mix(in srgb, var(--color-danger) 22%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 12%, var(--btn-bg));
+  }
+
+  /* Cards and grouped rows: a solid surface and a hairline. */
+  .ms-panel,
+  .ms-group,
+  .card {
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  /* Wells inside a card sit one step up. */
+  :is(.ms-panel, .ms-group, .card) .well {
+    background: var(--color-surface-2);
+  }
+  .ms-sidebar {
+    background: var(--color-sidebar);
   }
 }
 
@@ -200,8 +233,85 @@
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: scale(0.97) translateY(-2px);
+    transform: scale(0.96) translateY(4px);
   }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(2px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* Dialogs, sheets and their dimming fade out as well as in. */
+.animate-pop-in[data-state='closed'] {
+  animation: pop-out 120ms ease-in forwards;
+}
+.animate-fade-in[data-state='closed'] {
+  animation: fade-out 140ms ease-in forwards;
+}
+/* Menus and dropdowns open with a short drop. */
+[data-radix-popper-content-wrapper] > [data-state='open'] {
+  animation: slide-down 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-radix-popper-content-wrapper] > [data-state='closed'] {
+  animation: fade-out 100ms ease-in forwards;
+}
+/* Hover fills ease in instead of snapping. */
+[class*='hover:bg-hover'],
+[class*='hover:bg-tint'],
+[class*='hover:bg-fill'] {
+  transition-property: background-color, color, box-shadow, opacity;
+  transition-duration: 120ms;
+}
+
+/* Notifications: a close button at the top right, shown on hover, like macOS's. */
+[data-sonner-toast].ms-toast [data-close-button] {
+  left: auto;
+  right: 8px;
+  top: 10px;
+  transform: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  opacity: 0;
+  transition: opacity 120ms, background-color 120ms;
+}
+[data-sonner-toast].ms-toast:hover [data-close-button],
+[data-sonner-toast].ms-toast [data-close-button]:focus-visible {
+  opacity: 1;
+}
+/* Notifications slide in from the right edge, like macOS's. */
+[data-sonner-toaster] [data-sonner-toast][data-mounted='false'] {
+  --y: translateX(calc(100% + 24px)) !important;
+  opacity: 0;
+}
+[data-sonner-toaster] [data-sonner-toast][data-removed='true'][data-front='true'][data-swipe-out='false'] {
+  --y: translateX(calc(100% + 24px)) !important;
+  opacity: 0;
 }
 
 @layer base {
@@ -587,3 +697,15 @@
 :root[data-look='spruce'] .ms-console-well:has(> p) {
   justify-content: flex-start;
 }
+
+/* Release notes (Changelog). Install instructions are left out: the app updates itself. */
+.changelog > * + * { margin-top: 0.6em; }
+.changelog h1, .changelog h2, .changelog h3 { display: flex; align-items: center; gap: 8px; color: var(--color-fg); font-size: 14px; font-weight: 600; margin-top: 1.2em; }
+.changelog > :first-child { margin-top: 0; }
+.changelog h1::before, .changelog h2::before, .changelog h3::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: var(--color-accent); flex-shrink: 0; }
+.changelog ul { display: flex; flex-direction: column; gap: 6px; padding-left: 14px; }
+.changelog li { position: relative; padding-left: 12px; }
+.changelog li::before { content: ''; position: absolute; left: 0; top: 0.62em; width: 4px; height: 4px; border-radius: 999px; background: var(--color-fg-3); }
+.changelog strong { color: var(--color-fg); font-weight: 600; }
+.changelog code { font-family: var(--font-mono); font-size: 0.9em; background: var(--color-fill); border-radius: 4px; padding: 0.1em 0.35em; }
+.changelog a { color: var(--color-fg); text-decoration: underline; text-decoration-color: var(--color-fg-3); text-underline-offset: 2px; }

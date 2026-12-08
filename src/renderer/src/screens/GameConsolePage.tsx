@@ -40,6 +40,7 @@ export function GameConsolePage({ launcher, actions }: { launcher: Launcher; act
   return (
     <Page
       title="Console"
+      tabs="play:console"
       actions={
         <>
           <CopyButton value={visible.map((l) => l.text).join('\n')} label="Copy messages" />
@@ -62,7 +63,7 @@ export function GameConsolePage({ launcher, actions }: { launcher: Launcher; act
           </span>
         </div>
 
-        <div className="relative min-h-0 flex-1 rounded-[10px] bg-tint/[0.025]">
+        <div className="relative min-h-0 flex-1 card rounded-[12px]">
           <div
             ref={scroller}
             onScroll={() => {

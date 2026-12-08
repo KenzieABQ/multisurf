@@ -15,10 +15,10 @@ import { Locked } from '@/components/Locked'
 import { useAccess } from '@/lib/remote'
 
 const LEVEL_TYPES = [
-  { value: 'minecraft:normal', label: 'Normal' },
-  { value: 'minecraft:flat', label: 'Superflat' },
-  { value: 'minecraft:large_biomes', label: 'Large biomes' },
-  { value: 'minecraft:amplified', label: 'Amplified' }
+  { value: 'minecraft:normal', label: 'Normal', description: 'Hills, oceans and caves as usual' },
+  { value: 'minecraft:flat', label: 'Superflat', description: 'Completely flat, good for building' },
+  { value: 'minecraft:large_biomes', label: 'Large biomes', description: 'Each biome is 16 times bigger' },
+  { value: 'minecraft:amplified', label: 'Amplified', description: 'Towering mountains, needs a fast Mac' }
 ]
 
 export function WorldPage({ server, controls }: { server: ServerSummary; controls: ReactNode }) {
@@ -111,10 +111,13 @@ export function WorldPage({ server, controls }: { server: ServerSummary; control
             <Row label="Seed" description="The same seed always makes the same world. Leave empty for a random one.">
               <Input value={seed} onChange={(e) => setSeed(e.target.value)} placeholder="Random" maxLength={64} className="w-56 font-mono" aria-label="Seed" />
             </Row>
-            <Row label="World type">
+            <Row label="World type" description={LEVEL_TYPES.find((t) => t.value === levelType)?.description}>
               <Select value={levelType} options={LEVEL_TYPES} onValueChange={setLevelType} className="w-40" aria-label="World type" />
             </Row>
-            <Row label="Make a new world" description={world?.seed ? `The current world was made with seed ${world.seed}.` : undefined}>
+            <Row
+              label="Make a new world"
+              description={`Players start over at a new spawn. The current world goes to Backups${world?.seed ? ` (it was made with seed ${world.seed})` : ''}.`}
+            >
               <Button variant="danger" onClick={generate} disabled={busy !== null} tip={stopFirst}>
                 {busy === 'reset' ? <Loader2 className="animate-spin" /> : <RefreshCcw />}
                 Make new world…

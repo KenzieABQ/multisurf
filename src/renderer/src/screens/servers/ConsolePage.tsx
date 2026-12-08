@@ -43,7 +43,7 @@ export function ConsolePage({ server, controls }: { server: ServerSummary; contr
   }, [visible, atBottom])
 
   return (
-    <Page title="Console" actions={controls} fill>
+    <Page title="Console" actions={controls} tabs="server:console" fill>
       <div className="flex h-full min-h-0 flex-col px-6 pb-4">
         <div className="flex items-center gap-2 pb-3">
           <div className="relative w-60">
@@ -55,7 +55,7 @@ export function ConsolePage({ server, controls }: { server: ServerSummary; contr
           </span>
         </div>
 
-        <div className="relative min-h-0 flex-1 rounded-[10px] bg-tint/[0.025]">
+        <div className="relative min-h-0 flex-1 card rounded-[12px]">
           <div
             ref={scroller}
             onScroll={() => {

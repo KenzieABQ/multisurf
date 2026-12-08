@@ -60,8 +60,10 @@ minisign-verify = "0.3"
 
 [profile.release]
 opt-level = 3
-lto = "fat"
-codegen-units = 1
+# Thin LTO and parallel codegen: releases build several times faster, and the app
+# is only slightly bigger than with fat LTO and one codegen unit.
+lto = "thin"
+codegen-units = 16
 panic = "abort"
 strip = true
 

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { createElement, useCallback, useEffect, useSyncExternalStore } from 'react'
+import appIconUrl from '@/assets/app-icon.png'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
@@ -49,11 +50,44 @@ export function syncAutoUpdate(enabled: boolean): void {
   if (isTauri) void invoke('set_auto_update', { enabled }).catch(() => {})
 }
 
+// Settings › Updates shows the notes; opening it is wired up by the settings dialog.
+let showNotes: () => void = () => {}
+export function onShowReleaseNotes(open: () => void): void {
+  showNotes = open
+}
+
+const appIcon = () => createElement('img', { src: appIconUrl, alt: '', width: 30, height: 30, style: { margin: -3, maxWidth: 'none' } })
+
+/** A notification, like the rest: the new version, a way to read what changed, and Update. */
 function announce(info: UpdateInfo): void {
   toast(`Multisurf ${info.version} is available`, {
-    description: 'It installs when you say so, then Multisurf restarts.',
-    duration: 20_000,
-    action: { label: 'Update', onClick: () => void install() }
+    id: 'update',
+    icon: appIcon(),
+    description: `You have ${info.current}. It installs when you say so, then Multisurf restarts.`,
+    duration: Infinity,
+    action: { label: 'Update', onClick: () => void install() },
+    cancel: { label: 'What’s new', onClick: () => showNotes() }
+  })
+}
+
+// After restarting into a new version, say so once, with its notes a click away.
+const SEEN_KEY = 'updated-to'
+export function announceUpdated(version: string | undefined): void {
+  if (!version) return
+  let before: string | null = null
+  try {
+    before = localStorage.getItem(SEEN_KEY)
+    localStorage.setItem(SEEN_KEY, version)
+  } catch {
+    return
+  }
+  if (!before || before === version) return
+  toast(`Updated to Multisurf ${version}`, {
+    id: 'updated',
+    icon: appIcon(),
+    description: 'See what changed in this version.',
+    duration: 12_000,
+    action: { label: 'What’s new', onClick: () => window.api.openExternal(`https://github.com/KenzieABQ/multisurf/releases/tag/v${version}`) }
   })
 }
 

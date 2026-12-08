@@ -11,6 +11,7 @@ import { joinAddress } from '@/lib/status'
 import { cn, errorMessage } from '@/lib/utils'
 import { useAccess } from '@/lib/remote'
 import { TunnelSection } from './TunnelSection'
+import { HideIps } from '@/components/Sensitive'
 
 export function NetworkPage({ server, controls }: { server: ServerSummary; controls: ReactNode }) {
   const id = server.config.id
@@ -64,7 +65,7 @@ export function NetworkPage({ server, controls }: { server: ServerSummary; contr
           <div className="text-sm">
             <div className="text-base font-medium">Your internet provider blocks incoming connections</div>
             <p className="mt-0.5 text-fg-2">
-              Your router’s internet address ({net.router.externalIp}) is shared with other customers, so port forwarding can’t work. Use the
+              Your router’s internet address (<HideIps text={net.router.externalIp ?? ""} />) is shared with other customers, so port forwarding can’t work. Use the
               playit.gg address above instead.
             </p>
           </div>
@@ -99,7 +100,7 @@ export function NetworkPage({ server, controls }: { server: ServerSummary; contr
             <div className={cn('flex items-start gap-2.5 px-3.5 py-3 text-sm', result.reachable ? 'text-success' : 'text-danger')}>
               {result.reachable ? <CheckCircle2 className="mt-px size-4 shrink-0" /> : <XCircle className="mt-px size-4 shrink-0" />}
               <div>
-                <div className="font-medium">{result.reachable ? `Friends can join at ${result.address}` : `Friends can’t reach ${result.address} yet`}</div>
+                <div className="font-medium"><HideIps text={result.reachable ? `Friends can join at ${result.address}` : `Friends can’t reach ${result.address} yet`} /></div>
                 <div className="mt-0.5 text-fg-2">{result.detail}</div>
               </div>
             </div>
@@ -111,7 +112,7 @@ export function NetworkPage({ server, controls }: { server: ServerSummary; contr
         <ol className="flex flex-col gap-4 px-0.5">
           <Step n={1} title="Open your router’s settings">
             <span>
-              Its address is usually <span className="selectable font-mono text-fg-2">{net?.gateway ?? '192.168.1.1'}</span>. The login is often printed on the router.
+              Its address is usually <span className="font-mono text-fg-2"><HideIps text={net?.gateway ?? '192.168.1.1'} /></span>. The login is often printed on the router.
             </span>
             {/* The router is the host Mac's, so only it can open the page. */}
             {!access.remote && (
@@ -133,11 +134,11 @@ export function NetworkPage({ server, controls }: { server: ServerSummary; contr
               <dt className="text-fg-3">External and internal port</dt>
               <dd className="selectable font-mono text-fg-2">{port}</dd>
               <dt className="text-fg-3">Device or IP address</dt>
-              <dd className="selectable font-mono text-fg-2">{net?.lanAddress ?? 'This Mac'}</dd>
+              <dd className="font-mono text-fg-2"><HideIps text={net?.lanAddress ?? 'This Mac'} /></dd>
             </dl>
           </Step>
           <Step n={4} title="Keep this Mac’s address the same">
-            Look for “DHCP reservation” or “Static lease” and reserve {net?.lanAddress ?? 'this Mac’s address'} for this Mac, so the rule keeps pointing here.
+            Look for “DHCP reservation” or “Static lease” and reserve <HideIps text={net?.lanAddress ?? 'this Mac’s address'} /> for this Mac, so the rule keeps pointing here.
           </Step>
           <Step n={5} title="Save, then check">
             Start the server and press Check above.
@@ -152,7 +153,7 @@ export function NetworkPage({ server, controls }: { server: ServerSummary; contr
 function AddressRow({ label, value, note, good, bad }: { label: string; value: string | null; note: string; good?: boolean; bad?: boolean }) {
   return (
     <Row label={label} description={<span className={cn(good && 'text-success', bad && 'text-danger')}>{note}</span>}>
-      <span className={cn('selectable font-mono text-base', !value && 'text-fg-3')}>{value ?? 'Unknown'}</span>
+      <span className={cn('font-mono text-base', !value && 'text-fg-3')}>{value ? <HideIps text={value} /> : 'Unknown'}</span>
       {value ? <CopyButton value={value} label={`Copy ${label.toLowerCase()} address`} small /> : <span className="w-6" />}
     </Row>
   )

@@ -8,7 +8,8 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const targetDir = process.env.CARGO_TARGET_DIR ?? 'src-tauri/target'
+// Where each architecture was built (scripts/dist.mjs builds them in separate folders).
+const TARGET_DIRS = { 'aarch64-apple-darwin': 'src-tauri/target', 'x86_64-apple-darwin': 'src-tauri/target-x64' }
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const base = `https://github.com/KenzieABQ/multisurf/releases/download/v${version}`
 const platforms = {}
@@ -18,7 +19,7 @@ for (const [triple, arch, platform] of [
   ['aarch64-apple-darwin', 'arm64', 'darwin-aarch64'],
   ['x86_64-apple-darwin', 'x64', 'darwin-x86_64']
 ]) {
-  const bundle = join(targetDir, triple, 'release/bundle')
+  const bundle = join(TARGET_DIRS[triple], triple, 'release/bundle')
   const dmg = readdirSync(join(bundle, 'dmg')).find((f) => f.endsWith('.dmg'))
   if (!dmg) throw new Error(`No disk image for ${triple}`)
   copyFileSync(join(bundle, 'dmg', dmg), join('dist', `Multisurf-${arch}.dmg`))

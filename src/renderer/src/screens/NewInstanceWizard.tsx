@@ -1,28 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { ArrowLeft, Check, Loader2, RotateCw, Search } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Loader2, RotateCw, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, LOADER_LABEL, type Instance, type Loader, type LoaderBuild, type LoaderGame } from '@/lib/api'
 import type { Launcher } from '@/lib/useLauncher'
-import { cn, errorMessage } from '@/lib/utils'
+import { errorMessage } from '@/lib/utils'
 import { BrandIcon } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
+import { ChoiceCard, ChoiceList, WizardLayout, WizardStep } from '@/components/wizard'
 
-// Making an instance, step by step: which loader, which Minecraft version (every
-// release, snapshot, beta and alpha the loader has), which loader build, then a name.
+// Making an instance, the same way as making a server: which loader, which Minecraft
+// version (every release, snapshot, beta and alpha it has), which loader build, then
+// a name and a last look.
 
-type Step = 'loader' | 'version' | 'build' | 'name'
+type StepId = 'loader' | 'version' | 'build' | 'name'
 type Channel = 'release' | 'snapshot' | 'old'
 
-const LOADERS: { value: Loader; text: string }[] = [
-  { value: 'vanilla', text: 'The game as Mojang made it. Resource packs, shaders with a loader only.' },
-  { value: 'fabric', text: 'Light and quick to update. Most performance and new mods.' },
-  { value: 'quilt', text: 'A Fabric offshoot that runs most Fabric mods too.' },
-  { value: 'neoforge', text: 'Big content mods and most modern modpacks (1.20.2 and up).' },
-  { value: 'forge', text: 'The classic loader, for older mods and modpacks.' }
+const LOADERS: { value: Loader; tech: string; text: string }[] = [
+  { value: 'vanilla', tech: 'No mods', text: 'The game as Mojang made it, with its own worlds and resource packs.' },
+  { value: 'fabric', tech: 'Mods', text: 'Light and quick to update. Most performance mods and new mods.' },
+  { value: 'quilt', tech: 'Mods', text: 'A Fabric offshoot that runs most Fabric mods too.' },
+  { value: 'neoforge', tech: 'Mods', text: 'Big content mods and most modern modpacks (1.20.2 and up).' },
+  { value: 'forge', tech: 'Mods', text: 'The classic loader, for older mods and modpacks.' }
 ]
+
+const CHANNEL_LABEL: Record<Channel, string> = { release: 'Releases', snapshot: 'Snapshots', old: 'Betas & alphas' }
 
 interface Option {
   id: string
@@ -33,13 +36,13 @@ interface Option {
 
 interface Props {
   launcher: Launcher
-  open: boolean
-  onClose: () => void
+  onCancel: () => void
   onCreated: (i: Instance) => void
 }
 
-export function NewInstanceWizard({ launcher, open, onClose, onCreated }: Props) {
-  const [step, setStep] = useState<Step>('loader')
+export function NewInstanceWizard({ launcher, onCancel, onCreated }: Props) {
+  const [stepIndex, setStepIndex] = useState(0)
+  const [reached, setReached] = useState(0)
   const [loader, setLoader] = useState<Loader>('fabric')
   const [channel, setChannel] = useState<Channel>('release')
   const [query, setQuery] = useState('')
@@ -49,20 +52,18 @@ export function NewInstanceWizard({ launcher, open, onClose, onCreated }: Props)
   const [build, setBuild] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const job = launcher.libraryJobs['new-instance']
 
-  useEffect(() => {
-    if (!open) return
-    setStep('loader')
-    setLoader('fabric')
-    setChannel('release')
-    setQuery('')
-    setMinecraft('')
-    setBuild(null)
-    setName('')
-  }, [open])
+  const steps: { id: StepId; label: string }[] = [
+    { id: 'loader', label: 'Loader' },
+    { id: 'version', label: 'Minecraft version' },
+    ...(loader === 'vanilla' ? [] : [{ id: 'build' as const, label: `${LOADER_LABEL[loader]} version` }]),
+    { id: 'name', label: 'Name' }
+  ]
+  const step = steps[Math.min(stepIndex, steps.length - 1)].id
 
-  // Each loader's Minecraft list, fetched once per opening.
+  // Each loader's Minecraft list, fetched once.
   const loadGames = (l: Loader) => {
     if (l === 'vanilla') return
     setGames((g) => ({ ...g, [l]: undefined }))
@@ -72,9 +73,9 @@ export function NewInstanceWizard({ launcher, open, onClose, onCreated }: Props)
       .catch((e) => setGames((g) => ({ ...g, [l]: errorMessage(e) })))
   }
   useEffect(() => {
-    if (open && loader !== 'vanilla' && games[loader] === undefined) loadGames(loader)
+    if (loader !== 'vanilla' && games[loader] === undefined) loadGames(loader)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, loader])
+  }, [loader])
 
   const options: Option[] | string | null = useMemo(() => {
     if (loader === 'vanilla') {
@@ -103,10 +104,9 @@ export function NewInstanceWizard({ launcher, open, onClose, onCreated }: Props)
     return options.filter((o) => (q ? o.id.toLowerCase().includes(q) : o.channel === channel))
   }, [options, channel, query])
 
-  // Pick the newest release when the list arrives or the loader changes.
+  // The newest release is chosen when a list arrives or the loader changes.
   useEffect(() => {
-    if (!Array.isArray(options)) return
-    if (options.some((o) => o.id === minecraft)) return
+    if (!Array.isArray(options) || options.some((o) => o.id === minecraft)) return
     setMinecraft(options.find((o) => o.channel === 'release')?.id ?? options[0]?.id ?? '')
   }, [options, minecraft])
 
@@ -128,276 +128,188 @@ export function NewInstanceWizard({ launcher, open, onClose, onCreated }: Props)
     }
   }, [step, loader, minecraft])
 
-  const steps: Step[] = loader === 'vanilla' ? ['loader', 'version', 'name'] : ['loader', 'version', 'build', 'name']
-  const at = steps.indexOf(step)
-  const next = () => setStep(steps[Math.min(at + 1, steps.length - 1)])
-  const back = () => setStep(steps[Math.max(at - 1, 0)])
+  const goTo = (i: number) => {
+    setError(null)
+    setStepIndex(i)
+    setReached((r) => Math.max(r, i))
+  }
   const fallbackName = `${LOADER_LABEL[loader]} ${minecraft}`
 
-  const create = async () => {
+  function problem(): string | null {
+    if (step === 'version' && typeof options === 'string') return 'The version list didn’t load. Try again.'
+    if (step === 'version' && !minecraft) return 'Wait for the versions to load, then choose one.'
+    if (step === 'build' && !build) return `Choose a ${LOADER_LABEL[loader]} version.`
+    if (step === 'name' && name.trim().length > 60) return 'Keep the name under 60 characters.'
+    return null
+  }
+
+  async function next(e?: FormEvent) {
+    e?.preventDefault()
+    if (busy) return
+    const p = problem()
+    if (p) return setError(p)
+    if (step !== 'name') return goTo(stepIndex + 1)
     setBusy(true)
+    setError(null)
     try {
       const instance = await api.createInstance(name.trim() || fallbackName, minecraft, loader, loader === 'vanilla' ? null : build)
-      toast(`Made ${instance.name}`)
+      toast(`Made ${instance.name}`, { description: `${LOADER_LABEL[loader]} · Minecraft ${minecraft}. Press Play to start it.` })
       onCreated(instance)
     } catch (err) {
-      toast.error(errorMessage(err))
-    } finally {
+      setError(errorMessage(err))
       setBusy(false)
     }
   }
 
-  const canNext = step === 'loader' || (step === 'version' && !!minecraft) || (step === 'build' && !!build)
-
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-[var(--scrim)]" />
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          onEscapeKeyDown={(e) => busy && e.preventDefault()}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[min(560px,calc(100vh-64px))] w-[min(600px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 animate-pop-in flex-col rounded-[16px] bg-menu shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_24px_60px_var(--drop-strong)]"
+    <WizardLayout
+      title="New instance"
+      steps={steps}
+      index={stepIndex}
+      reached={reached}
+      onStep={goTo}
+      busy={busy}
+      error={error}
+      onBack={() => (stepIndex === 0 ? onCancel() : goTo(stepIndex - 1))}
+      backLabel={stepIndex === 0 ? 'Cancel' : 'Back'}
+      nextLabel={step === 'name' ? (busy ? 'Making' : 'Make instance') : 'Continue'}
+      onNext={next}
+      status={busy ? job?.label || 'Setting up…' : undefined}
+    >
+      {step === 'loader' && (
+        <WizardStep title="Which loader?" description="A loader runs mods. Each instance has its own mods, worlds, resource packs and settings, apart from the others.">
+          <div className="flex flex-col gap-2" role="radiogroup" aria-label="Loader">
+            {LOADERS.map((l) => (
+              <ChoiceCard
+                key={l.value}
+                icon={<BrandIcon kind={l.value} size={40} />}
+                title={LOADER_LABEL[l.value]}
+                tech={l.tech}
+                text={l.text}
+                selected={loader === l.value}
+                onSelect={() => setLoader(l.value)}
+                onConfirm={() => {
+                  setLoader(l.value)
+                  goTo(1)
+                }}
+              />
+            ))}
+          </div>
+        </WizardStep>
+      )}
+
+      {step === 'version' && (
+        <WizardStep
+          title="Which Minecraft version?"
+          description={loader === 'vanilla' ? 'Every version Mojang has released, back to the first alphas.' : `Every version ${LOADER_LABEL[loader]} supports. Mods are made for one version, so pick the one your mods need.`}
         >
-          <header className="shrink-0 px-6 pb-3 pt-5">
-            <DialogPrimitive.Title className="text-lg font-semibold">New instance</DialogPrimitive.Title>
-            <ol className="mt-2 flex items-center gap-1.5 text-xs text-fg-3">
-              {steps.map((s, i) => (
-                <li key={s} className={cn('flex items-center gap-1.5', i === at && 'font-medium text-fg', i < at && 'text-fg-2')}>
-                  {i > 0 && <span aria-hidden="true">›</span>}
-                  {s === 'loader' ? 'Loader' : s === 'version' ? 'Minecraft' : s === 'build' ? `${LOADER_LABEL[loader]} version` : 'Name'}
-                </li>
-              ))}
-            </ol>
-          </header>
-
-          <div className="flex min-h-0 flex-1 flex-col px-6">
-            {step === 'loader' && (
-              <div role="radiogroup" aria-label="Loader" className="flex flex-col gap-1.5 overflow-y-auto pb-2">
-                {LOADERS.map((l) => (
-                  <button
-                    key={l.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={loader === l.value}
-                    onClick={() => setLoader(l.value)}
-                    onDoubleClick={() => {
-                      setLoader(l.value)
-                      setStep('version')
-                    }}
-                    className={cn(
-                      'flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors',
-                      loader === l.value ? 'bg-accent/[0.12] shadow-[0_0_0_1.5px_var(--color-accent)]' : 'bg-tint/[0.035] hover:bg-tint/[0.06]'
-                    )}
-                  >
-                    <BrandIcon kind={l.value} size={32} />
-                    <div className="min-w-0 flex-1 leading-tight">
-                      <div className="font-semibold">{LOADER_LABEL[l.value]}</div>
-                      <div className="mt-0.5 text-sm text-fg-3">{l.text}</div>
-                    </div>
-                    {loader === l.value && <Check className="size-4 shrink-0 text-accent" />}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {step === 'version' && (
-              <>
-                <div className="flex shrink-0 items-center gap-2 pb-2">
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-                    <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a version" aria-label="Find a version" className="pl-8" />
-                  </div>
-                  {channels.length > 1 && !query && (
-                    <Segmented
-                      label="Kind of version"
-                      value={channels.includes(channel) ? channel : 'release'}
-                      onValueChange={setChannel}
-                      options={channels.map((c) => ({ value: c, label: c === 'release' ? 'Releases' : c === 'snapshot' ? 'Snapshots' : 'Betas & alphas' }))}
-                    />
-                  )}
-                </div>
-                {typeof options === 'string' ? (
-                  <div className="flex flex-col items-start gap-2 py-6 text-sm">
-                    <p className="text-danger">Couldn’t get {LOADER_LABEL[loader]}’s versions: {options}</p>
-                    <Button size="sm" onClick={() => loadGames(loader)}>
-                      <RotateCw />
-                      Try again
-                    </Button>
-                  </div>
-                ) : !options ? (
-                  <Loader2 className="mx-auto mt-12 size-5 animate-spin text-fg-3" />
-                ) : (
-                  <List
-                    label="Minecraft version"
-                    value={minecraft}
-                    onChange={setMinecraft}
-                    onPick={next}
-                    empty="No versions match."
-                    rows={shown.map((o) => ({
-                      id: o.id,
-                      title: o.id,
-                      note: [o.installed && 'Downloaded', o.date && new Date(o.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })].filter(Boolean).join(' · '),
-                      tag: o.channel === 'snapshot' ? 'Snapshot' : o.channel === 'old' ? (o.id.startsWith('a') ? 'Alpha' : 'Beta') : undefined
-                    }))}
-                  />
-                )}
-              </>
-            )}
-
-            {step === 'build' && (
-              <>
-                <p className="shrink-0 pb-2 text-sm text-fg-3">
-                  The {LOADER_LABEL[loader]} version for Minecraft {minecraft}. The recommended one suits most mods.
-                </p>
-                {typeof builds === 'string' ? (
-                  <p className="py-6 text-sm text-danger">{builds}</p>
-                ) : !builds ? (
-                  <Loader2 className="mx-auto mt-12 size-5 animate-spin text-fg-3" />
-                ) : (
-                  <List
-                    label={`${LOADER_LABEL[loader]} version`}
-                    value={build ?? ''}
-                    onChange={setBuild}
-                    onPick={next}
-                    empty={`${LOADER_LABEL[loader]} has no builds for Minecraft ${minecraft}.`}
-                    rows={builds.map((b) => ({ id: b.version, title: b.version, tag: b.recommended ? 'Recommended' : b.beta ? 'Beta' : undefined, good: b.recommended }))}
-                  />
-                )}
-              </>
-            )}
-
-            {step === 'name' && (
-              <div className="flex flex-col gap-4">
-                <label className="flex flex-col gap-1.5 text-sm text-fg-2">
-                  Name
-                  <Input
-                    autoFocus
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && !busy && void create()}
-                    placeholder={fallbackName}
-                    maxLength={60}
-                    disabled={busy}
-                  />
-                </label>
-                <dl className="flex flex-col gap-1.5 rounded-[12px] bg-tint/[0.035] px-4 py-3 text-sm">
-                  <Row label="Minecraft">{minecraft}</Row>
-                  <Row label="Loader">{loader === 'vanilla' ? 'None (vanilla)' : `${LOADER_LABEL[loader]} ${build ?? ''}`}</Row>
-                </dl>
-                <p className="text-xs text-fg-3">
-                  {loader === 'forge' || loader === 'neoforge'
-                    ? `${LOADER_LABEL[loader]} is set up on this Mac the first time, which takes a minute. Mods come from Discover (Modrinth or CurseForge) or as .jar files you drop in.`
-                    : loader === 'vanilla'
-                      ? 'It gets its own resource packs and worlds, apart from your other instances.'
-                      : 'Mods come from Discover (Modrinth or CurseForge) or as .jar files you drop in.'}
-                </p>
-                {busy && (
-                  <p className="flex items-center gap-2 text-sm text-fg-2">
-                    <Loader2 className="size-4 animate-spin" />
-                    {job?.label || 'Setting up…'}
-                  </p>
-                )}
-              </div>
+          <div className="-mt-1 flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a version" aria-label="Find a version" className="pl-8" />
+            </div>
+            {channels.length > 1 && !query && (
+              <Segmented label="Kind of version" value={channels.includes(channel) ? channel : 'release'} onValueChange={setChannel} options={channels.map((c) => ({ value: c, label: CHANNEL_LABEL[c] }))} />
             )}
           </div>
-
-          <footer className="flex shrink-0 items-center gap-2 border-t border-separator px-6 py-3">
-            {at > 0 && (
-              <Button onClick={back} disabled={busy}>
-                <ArrowLeft />
-                Back
+          {typeof options === 'string' ? (
+            <div className="card flex items-center justify-between gap-4 rounded-xl px-4 py-3 text-base">
+              <span className="text-fg-2">Couldn’t load {LOADER_LABEL[loader]}’s versions. Check your internet connection.</span>
+              <Button onClick={() => loadGames(loader)}>
+                <RotateCw />
+                Try again
               </Button>
-            )}
-            <span className="flex-1" />
-            <Button onClick={onClose} disabled={busy}>
-              Cancel
-            </Button>
-            {step === 'name' ? (
-              <Button variant="primary" onClick={() => void create()} disabled={busy || !minecraft}>
-                {busy && <Loader2 className="animate-spin" />}
-                {busy ? 'Making' : 'Make instance'}
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={next} disabled={!canNext}>
-                Continue
-              </Button>
-            )}
-          </footer>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
-  )
-}
-
-interface RowData {
-  id: string
-  title: string
-  note?: string
-  tag?: string
-  good?: boolean
-}
-
-/** A scrolling radio list: click to choose, double-click (or Return) to choose and go on. */
-function List({ label, rows, value, onChange, onPick, empty }: { label: string; rows: RowData[]; value: string; onChange: (id: string) => void; onPick: () => void; empty: string }) {
-  const box = useRef<HTMLDivElement>(null)
-  // Keep the chosen row in view as it changes (arrow keys, a list that just loaded).
-  useEffect(() => {
-    box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(value)}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [value, rows.length])
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-fg-3">{empty}</p>
-  return (
-    <div
-      ref={box}
-      role="radiogroup"
-      aria-label={label}
-      tabIndex={-1}
-      className="-mx-2 min-h-0 flex-1 overflow-y-auto pb-2"
-      onKeyDown={(e) => {
-        const i = rows.findIndex((r) => r.id === value)
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-          e.preventDefault()
-          const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]
-          if (n) onChange(n.id)
-        } else if (e.key === 'Enter' && value) onPick()
-      }}
-    >
-      {rows.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          role="radio"
-          aria-checked={value === r.id}
-          data-id={r.id}
-          onClick={() => onChange(r.id)}
-          onDoubleClick={() => {
-            onChange(r.id)
-            onPick()
-          }}
-          className={cn('flex h-9 w-full items-center gap-3 rounded-[8px] px-2 text-left text-sm', value === r.id ? 'bg-accent text-white' : 'hover:bg-hover')}
-        >
-          <span className="min-w-0 flex-1 truncate font-medium tabular-nums">{r.title}</span>
-          {r.note && <span className={cn('shrink-0 text-xs', value === r.id ? 'text-white/80' : 'text-fg-3')}>{r.note}</span>}
-          {r.tag && (
-            <span
-              className={cn(
-                'shrink-0 rounded-[5px] px-1.5 py-px text-xs font-medium',
-                value === r.id ? 'bg-white/20 text-white' : r.good ? 'bg-success/15 text-success' : 'bg-fill-strong text-fg-2'
-              )}
-            >
-              {r.tag}
-            </span>
+            </div>
+          ) : !options ? (
+            <div className="flex items-center gap-2 text-base text-fg-2">
+              <Loader2 className="size-4 animate-spin" /> Loading {LOADER_LABEL[loader]} versions
+            </div>
+          ) : (
+            <ChoiceList
+              label="Minecraft version"
+              value={minecraft}
+              onChange={(id) => {
+                setMinecraft(id)
+                setError(null)
+              }}
+              onConfirm={() => void next()}
+              empty="No versions match."
+              rows={shown.map((o, i) => ({
+                id: o.id,
+                title: o.id,
+                note: o.date ? new Date(o.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : undefined,
+                tags: [
+                  ...(i === 0 && o.channel === 'release' && !query ? [{ label: 'Latest' }] : []),
+                  ...(o.installed ? [{ label: 'Downloaded', tone: 'good' as const }] : []),
+                  ...(o.channel === 'snapshot' ? [{ label: 'Snapshot', tone: 'warn' as const }] : o.channel === 'old' ? [{ label: o.id.startsWith('a') || o.id.startsWith('rd') || o.id.startsWith('c') ? 'Alpha' : 'Beta', tone: 'warn' as const }] : [])
+                ]
+              }))}
+            />
           )}
-        </button>
-      ))}
-    </div>
-  )
-}
+        </WizardStep>
+      )}
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-fg-3">{label}</dt>
-      <dd className="min-w-0 truncate text-right font-medium">{children}</dd>
-    </div>
+      {step === 'build' && (
+        <WizardStep title={`Which ${LOADER_LABEL[loader]} version?`} description={`For Minecraft ${minecraft}. The recommended one suits almost every mod; pick another only if a mod asks for it.`}>
+          {typeof builds === 'string' ? (
+            <p className="card rounded-xl px-4 py-3 text-base text-danger">{builds}</p>
+          ) : !builds ? (
+            <div className="flex items-center gap-2 text-base text-fg-2">
+              <Loader2 className="size-4 animate-spin" /> Loading {LOADER_LABEL[loader]} versions
+            </div>
+          ) : (
+            <ChoiceList
+              label={`${LOADER_LABEL[loader]} version`}
+              value={build}
+              onChange={(id) => {
+                setBuild(id)
+                setError(null)
+              }}
+              onConfirm={() => void next()}
+              empty={`${LOADER_LABEL[loader]} has no builds for Minecraft ${minecraft}.`}
+              rows={builds.map((b) => ({
+                id: b.version,
+                title: b.version,
+                tags: b.recommended ? [{ label: 'Recommended', tone: 'good' as const }] : b.beta ? [{ label: 'Beta', tone: 'warn' as const }] : []
+              }))}
+            />
+          )}
+        </WizardStep>
+      )}
+
+      {step === 'name' && (
+        <WizardStep title="Name it" description="You’ll see this in the Library and the Play menu. You can rename it later.">
+          <Input
+            autoFocus
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
+              setError(null)
+            }}
+            placeholder={fallbackName}
+            aria-label="Instance name"
+            maxLength={60}
+            disabled={busy}
+            className="h-11 px-3.5 text-lg"
+          />
+          <div className="card flex items-center gap-4 rounded-xl p-4">
+            <BrandIcon kind={loader} size={48} />
+            <div className="min-w-0">
+              <div className="truncate text-lg font-semibold">{name.trim() || fallbackName}</div>
+              <div className="text-sm text-fg-2">
+                Minecraft {minecraft} · {loader === 'vanilla' ? 'No mods' : `${LOADER_LABEL[loader]} ${build ?? ''}`}
+              </div>
+            </div>
+          </div>
+          <p className="text-sm text-fg-3">
+            {loader === 'forge' || loader === 'neoforge'
+              ? `${LOADER_LABEL[loader]} is set up on this Mac the first time, which takes a minute. Then add mods from Discover (Modrinth or CurseForge), or drop .jar files on the instance.`
+              : loader === 'vanilla'
+                ? 'Add resource packs and shaders from Discover. Shaders need a loader with Iris or OptiFine.'
+                : 'Add mods from Discover (Modrinth or CurseForge), or drop .jar files on the instance. Most Fabric mods need Fabric API, which Discover adds for you.'}
+          </p>
+        </WizardStep>
+      )}
+    </WizardLayout>
   )
 }

@@ -46,12 +46,36 @@ export function LibraryPage(props: Props) {
 
 // ------------------------------------------------------------------ list
 
+// Set by other pages (Play's “New instance” tile) to open the wizard when the Library shows.
+let createOnOpen = false
+export function openNewInstanceWizard(): void {
+  createOnOpen = true
+}
+
 function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
   const { instances, libraryJobs } = launcher
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(() => {
+    const open = createOnOpen
+    createOnOpen = false
+    return open
+  })
   const [exporting, setExporting] = useState(false)
   const importer = useImport(launcher)
-  const jobs = Object.values(libraryJobs)
+  // A new instance's progress shows in its wizard, not here.
+  const jobs = Object.values(libraryJobs).filter((j) => j.key !== 'new-instance')
+
+  if (creating)
+    return (
+      <NewInstanceWizard
+        launcher={launcher}
+        onCancel={() => setCreating(false)}
+        onCreated={(i) => {
+          setCreating(false)
+          void launcher.refreshInstances()
+          onOpen(i.id)
+        }}
+      />
+    )
 
   return (
     <Page
@@ -70,7 +94,7 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
             <Compass />
             Discover
           </Button>
-          <Button onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating(true)} tip="Pick a loader and any Minecraft version">
             <Plus />
             New instance
           </Button>
@@ -80,7 +104,7 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
       className="max-w-[1100px]"
     >
       <p className="mt-1 text-base text-fg-3">
-        Each instance is a Minecraft version, plain or with Fabric or Quilt, with its own mods, resource packs and worlds.
+        Each instance is one Minecraft version, plain or with a mod loader (Fabric, Quilt, Forge or NeoForge), with its own mods, resource packs, worlds and settings. Click one to manage it.
       </p>
 
       {importer.busy && (
@@ -108,11 +132,13 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
         </Panel>
       )}
 
-      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
         <InstanceCard
           title="Minecraft"
-          detail={`Vanilla ${launcher.selectedVersion ?? ''} · your main game folder`}
-          avatar={<VersionAvatar kind="release" size={44} />}
+          detail={`Vanilla ${launcher.selectedVersion ?? ''}`}
+          sub="Your main game folder"
+          avatar={<VersionAvatar kind="release" size={48} />}
+          selected={!launcher.selectedInstance}
           onOpen={() => onOpen('default')}
           onPlay={() => {
             if (launcher.selectedVersion) launcher.select({ version: launcher.selectedVersion })
@@ -124,9 +150,10 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
           <InstanceCard
             key={i.id}
             title={i.name}
-            detail={`${LOADER_LABEL[i.loader]} ${i.minecraft}${i.modpack ? ` · ${i.modpack.versionNumber}` : ''}`}
+            detail={`${LOADER_LABEL[i.loader]} ${i.minecraft}`}
+            tags={[...(i.modpack ? [`Modpack ${i.modpack.versionNumber}`] : []), ...(i.loaderVersion ? [`${LOADER_LABEL[i.loader]} ${i.loaderVersion}`] : [])]}
             sub={i.lastPlayed ? `Played ${formatWhen(i.lastPlayed * 1000)}` : 'Not played yet'}
-            avatar={<InstanceAvatar instance={i} size={44} />}
+            avatar={<InstanceAvatar instance={i} size={48} />}
             selected={launcher.selectedInstance?.id === i.id}
             onOpen={() => onOpen(i.id)}
             onPlay={() => {
@@ -136,6 +163,14 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
             canPlay={gameStatus(launcher) === 'ready' && !!launcher.activeProfile}
           />
         ))}
+        <button
+          onClick={() => setCreating(true)}
+          className="flex min-h-[148px] flex-col items-center justify-center gap-2 rounded-[16px] text-fg-2 transition-colors [box-shadow:inset_0_0_0_1px_var(--color-line-strong)] [border:1px_dashed_transparent] hover:bg-hover hover:text-fg"
+        >
+          <Plus className="size-5" />
+          <span className="text-base font-medium text-fg">New instance</span>
+          <span className="text-sm">Pick a loader and any version</span>
+        </button>
       </div>
 
       {instances && instances.length === 0 && jobs.length === 0 && (
@@ -155,16 +190,6 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
       )}
 
       <ExportDialog launcher={launcher} open={exporting} onClose={() => setExporting(false)} />
-      <NewInstanceWizard
-        launcher={launcher}
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreated={(i) => {
-          setCreating(false)
-          void launcher.refreshInstances()
-          onOpen(i.id)
-        }}
-      />
     </Page>
   )
 }
@@ -172,6 +197,7 @@ function LibraryList({ launcher, actions, onOpen, onDiscover }: Props) {
 function InstanceCard({
   title,
   detail,
+  tags = [],
   sub,
   avatar,
   selected,
@@ -181,6 +207,7 @@ function InstanceCard({
 }: {
   title: string
   detail: string
+  tags?: string[]
   sub?: string
   avatar: ReactNode
   selected?: boolean
@@ -195,30 +222,35 @@ function InstanceCard({
       onClick={onOpen}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       className={cn(
-        'group flex items-center gap-3 rounded-[14px] bg-tint/[0.035] p-3 text-left transition-colors hover:bg-tint/[0.06]',
-        selected && 'shadow-[0_0_0_1.5px_var(--color-accent)]'
+        'card group relative flex min-h-[148px] flex-col overflow-hidden rounded-[16px] text-left transition-[background-color,box-shadow,transform] duration-150 hover:bg-surface-2 active:scale-[0.99]',
+        selected && 'shadow-[inset_0_0_0_1.5px_var(--color-accent)]'
       )}
     >
-      {avatar}
-      <div className="min-w-0 flex-1 leading-tight">
-        <div className="truncate text-base font-semibold">{title}</div>
-        <div className="mt-0.5 truncate text-sm text-fg-2">{detail}</div>
-        {sub && <div className="truncate text-xs text-fg-3">{sub}</div>}
+      <div className="relative flex items-center gap-3 p-3.5 pb-2">
+        {avatar}
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-base font-semibold">{title}</div>
+          <div className="mt-0.5 truncate text-sm text-fg-2">{detail}</div>
+        </div>
       </div>
-      <Button
-        size="icon-sm"
-        variant="primary"
-        tip={`Play ${title}`}
-        aria-label={`Play ${title}`}
-        disabled={!canPlay}
-        className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
-        onClick={(e) => {
-          e.stopPropagation()
-          onPlay()
-        }}
-      >
-        <Play className="fill-current" />
-      </Button>
+      {tags.length > 0 && <div className="relative truncate px-3.5 text-sm text-fg-3">{tags.join(' · ')}</div>}
+      <div className="relative mt-auto flex items-center gap-2 px-3.5 pb-3 pt-3">
+        <span className="min-w-0 flex-1 truncate text-xs text-fg-3">{sub}</span>
+        <Button
+          size="sm"
+          variant={selected ? 'primary' : 'secondary'}
+          tip={canPlay ? `Play ${title}` : undefined}
+          aria-label={`Play ${title}`}
+          disabled={!canPlay}
+          onClick={(e) => {
+            e.stopPropagation()
+            onPlay()
+          }}
+        >
+          <Play className="fill-current" />
+          Play
+        </Button>
+      </div>
     </div>
   )
 }
@@ -452,7 +484,7 @@ function InstanceView({ launcher, actions, instanceId, onOpen, onDiscover, onFil
           ) : tab === 'screenshots' ? (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
               {shown.map((s) => (
-                <figure key={s.file} className="overflow-hidden rounded-[10px] bg-tint/[0.035]">
+                <figure key={s.file} className="overflow-hidden rounded-[10px] card">
                   <img src={contentImageUrl(target, tab, s.file)} alt={s.name} loading="lazy" className="aspect-video w-full object-cover" />
                   <figcaption className="truncate px-2.5 py-1.5 text-xs text-fg-3">{formatWhen(s.modified * 1000)}</figcaption>
                 </figure>

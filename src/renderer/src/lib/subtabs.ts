@@ -34,7 +34,7 @@ export const SUB_TABS = {
   ],
   'server:addons': [
     { value: 'installed', label: 'Installed' },
-    { value: 'browse', label: 'Browse Modrinth' }
+    { value: 'browse', label: 'Find more' }
   ],
   'server:settings': [
     { value: 'server', label: 'Server' },

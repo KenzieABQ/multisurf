@@ -152,7 +152,7 @@ export function AccountsPage({ launcher, actions }: { launcher: Launcher; action
 function ProfileCard({ name, uuid }: { name: string; uuid: string }) {
   const hasSkin = useHasSkin(name)
   return (
-    <div className="mb-8 flex items-center gap-6 rounded-[14px] bg-tint/[0.035] px-6 py-5">
+    <div className="mb-8 flex items-center gap-6 rounded-[14px] card px-6 py-5">
       <div className="flex h-[136px] w-[68px] shrink-0 items-end justify-center">
         {hasSkin ? <SkinBody name={name} height={136} /> : <AccountAvatar name={name} size={64} />}
       </div>

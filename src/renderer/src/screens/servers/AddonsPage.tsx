@@ -64,6 +64,8 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
   return (
     <Page
       title={noun.title}
+      tabs="server:addons"
+      tabBadges={{ installed: addons?.length || undefined }}
       actions={
         <>
           {!access.remote && (
@@ -98,6 +100,7 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
         ) : (
           <Section
             className="mt-3"
+            title={addons ? `${addons.filter((a) => a.enabled).length} of ${addons.length} turned on` : undefined}
             description={
               <>
                 {running ? 'Changes apply after a restart. ' : ''}
@@ -105,11 +108,11 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
               </>
             }
           >
-            <ul className="-mx-1.5">
+            <ul className="ms-group divide-y divide-separator overflow-hidden rounded-[12px]">
               {addons?.map((a) => (
                 <li
                   key={a.file}
-                  className="group flex min-h-14 items-center gap-3 rounded-md px-2 py-2 hover:bg-hover"
+                  className="group flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover"
                   onContextMenu={(e) => {
                     e.preventDefault()
                     contextMenu(e, [
@@ -128,7 +131,7 @@ export function AddonsPage({ server, controls }: { server: ServerSummary; contro
                       <span className="truncate font-medium">{a.name}</span>
                       {a.version && <span className="shrink-0 text-sm text-fg-3">{a.version}</span>}
                     </div>
-                    <div className="truncate text-sm text-fg-3">{a.description ?? a.authors ?? a.file}</div>
+                    <div className="truncate text-sm text-fg-2">{a.description ?? a.authors ?? a.file}</div>
                   </div>
                   <span className="text-sm tabular-nums text-fg-3">{formatBytes(a.sizeBytes)}</span>
                   <Button

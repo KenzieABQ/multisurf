@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Instance, VersionKind } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, nextImageSource } from '@/lib/utils'
 import { PlayerAvatar } from './icons'
 
 // Drawn blocks, the same isometric 4×4 cubes Multisurf uses as server stand-ins.
@@ -172,7 +172,12 @@ export function InstanceAvatar({ instance, size = 32, status }: { instance: Pick
           width={size}
           height={size}
           draggable={false}
-          onError={() => setFailed(true)}
+          onError={(e) => {
+            // A blocked catalog host: try the mirror and the relay before the loader's logo.
+            const next = instance.iconUrl && !failed ? nextImageSource(e.currentTarget.getAttribute('src') ?? '') : null
+            if (next) e.currentTarget.src = next
+            else setFailed(true)
+          }}
           className="shrink-0 rounded-[22%] object-cover shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.1)]"
           style={{ width: size, height: size, imageRendering: size >= 48 ? 'auto' : 'pixelated' }}
         />

@@ -91,6 +91,12 @@ const RELAYED_GAME_HOSTS: &[&str] = &[
     "cdn.spiget.org",
     "api.purpurmc.org",
     "hub.spigotmc.org",
+    // Player heads: name lookups, skin profiles and the skin pictures.
+    "api.mojang.com",
+    "sessionserver.mojang.com",
+    "textures.minecraft.net",
+    "api.minecraftservices.com",
+    "mc-heads.net",
 ];
 
 /// Modrinth's mirrors: the relay first (it serves the files itself), then MCIM.

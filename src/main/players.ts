@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { PlayerAction, PlayerEntry, PlayersData } from '@shared/types'
 import { writeAtomic, type ServerManager } from './server-manager'
+import { request } from './http'
 
 // While a server runs, player changes go through its console so the server stays
 // in charge of its own files. While it's stopped, the files are edited directly.
@@ -173,9 +174,7 @@ async function setWhitelist(m: ServerManager, id: string, enabled: boolean): Pro
 async function lookup(name: string): Promise<StoredPlayer> {
   let res: Response
   try {
-    res = await fetch(`https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`, {
-      signal: AbortSignal.timeout(10_000)
-    })
+    res = await request(`https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`, { timeoutMs: 10_000 })
   } catch {
     throw new Error('Couldn’t reach Mojang to look up that player. Check your internet connection.')
   }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Loader2, Plus, X } from 'lucide-react'
+import { Loader2, MoreHorizontal, Plus, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { PlayerAction, PlayerEntry, PlayersData, ServerSummary } from '@shared/types'
 import { contextMenu } from '@/components/overlays'
@@ -8,6 +8,7 @@ import { PlayerAvatar } from '@/components/icons'
 import { Page, Section } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { useData } from '@/lib/hooks'
 import { cn, errorMessage } from '@/lib/utils'
@@ -50,73 +51,107 @@ function PlayerLists({ data, server, act }: { data: PlayersData; server: ServerS
     ])
   }
 
+  const [list, setList] = useState<'allowed' | 'ops' | 'banned'>('allowed')
+  const lists = {
+    allowed: {
+      entries: data.whitelist,
+      about: data.whitelistEnabled
+        ? 'Only these players can join. Everyone else is turned away.'
+        : 'The list is saved, but it’s off: anyone with the address can join.',
+      empty: data.whitelistEnabled ? 'No one can join until you add players.' : 'No one on the list yet.',
+      addLabel: 'Allow',
+      onAdd: (name: string) => act({ type: 'allow', name }),
+      onRemove: (name: string) => act({ type: 'disallow', name }),
+      removeLabel: 'Remove from allowed players'
+    },
+    ops: {
+      entries: data.ops,
+      about: 'Operators can use every command, like changing game mode, teleporting or banning.',
+      empty: 'No operators yet. Add yourself to use commands in the game.',
+      addLabel: 'Make operator',
+      onAdd: (name: string) => act({ type: 'op', name }),
+      onRemove: (name: string) => act({ type: 'deop', name }),
+      removeLabel: 'Remove operator'
+    },
+    banned: {
+      entries: data.banned,
+      about: 'Banned players can’t join, even if they’re on the allowed list.',
+      empty: 'No one is banned.',
+      addLabel: 'Ban',
+      onAdd: (name: string) => act({ type: 'ban', name }),
+      onRemove: (name: string) => act({ type: 'unban', name }),
+      removeLabel: 'Unban'
+    }
+  }[list]
+
   return (
     <>
-      <Section title="Online now" description={running ? `${data.online.length} of ${data.max} players` : 'Players show up here while the server runs.'}>
-        {data.online.length > 0 && (
-          <ul className="-mx-1.5">
+      <Section title="Online now" description={running ? `${data.online.length} of ${data.max} players. Right-click a player for more.` : 'Players show up here while the server runs.'}>
+        {data.online.length > 0 ? (
+          <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
             {data.online.map((name) => (
-              <PlayerRow key={name} name={name} detail={isOp(name) ? 'Operator' : undefined} onContextMenu={menuFor(name)}>
-                <Button size="sm" variant="ghost" onClick={() => run({ type: 'kick', name })}>
-                  Kick
+              <li
+                key={name}
+                onContextMenu={menuFor(name)}
+                className="card group flex items-center gap-3 rounded-[12px] p-3 transition-colors hover:bg-surface-2"
+              >
+                <span className="relative">
+                  <PlayerAvatar name={name} size={36} />
+                  <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="selectable block truncate font-medium">{name}</span>
+                  <span className="block truncate text-sm text-fg-2">{isOp(name) ? 'Operator' : 'Player'}</span>
+                </span>
+                <Button size="icon-sm" variant="ghost" tip="More" aria-label={`More for ${name}`} onClick={menuFor(name)}>
+                  <MoreHorizontal />
                 </Button>
-              </PlayerRow>
+              </li>
             ))}
           </ul>
+        ) : (
+          <div className="card flex items-center gap-3 rounded-[12px] px-4 py-5 text-sm text-fg-2">
+            <Users className="size-4 text-fg-3" aria-hidden="true" />
+            {running ? 'No one is playing right now. Share the address from Overview to invite friends.' : 'Start the server to see who joins.'}
+          </div>
         )}
       </Section>
 
-      <Section
-        title="Allowed players"
-        description="When this is on, only people on the list can join."
-        action={
-          <Switch
-            checked={data.whitelistEnabled}
-            onCheckedChange={(enabled) => run({ type: 'whitelist', enabled })}
-            aria-label="Only allow players on the list"
-          />
-        }
-      >
-        <PlayerList
-          entries={data.whitelist}
-          empty={data.whitelistEnabled ? 'No one can join until you add players.' : 'Anyone with the address can join.'}
-          addLabel="Allow"
-          onAdd={(name) => act({ type: 'allow', name })}
-          onRemove={(name) => act({ type: 'disallow', name })}
-          removeLabel="Remove from allowed players"
-          onContextMenu={menuFor}
-        />
-      </Section>
-
-      <Section title="Operators" description="Operators can use every command, like changing game mode or teleporting.">
-        <PlayerList
-          entries={data.ops}
-          empty="No operators yet. Add yourself to use commands in the game."
-          addLabel="Make operator"
-          onAdd={(name) => act({ type: 'op', name })}
-          onRemove={(name) => act({ type: 'deop', name })}
-          removeLabel="Remove operator"
-          onContextMenu={menuFor}
-        />
-      </Section>
-
-      <Section title="Banned" description="Banned players can’t join, even if they’re on the allowed list.">
-        <PlayerList
-          entries={data.banned}
-          empty="No one is banned."
-          addLabel="Ban"
-          onAdd={(name) => act({ type: 'ban', name })}
-          onRemove={(name) => act({ type: 'unban', name })}
-          removeLabel="Unban"
-          onContextMenu={menuFor}
-        />
+      <Section title="Who can join" description="Lists the server keeps between restarts.">
+        <div className="ms-group overflow-hidden rounded-[12px]">
+          <div className="flex items-center justify-between gap-3 px-4 pt-3">
+            <Segmented
+              label="List"
+              value={list}
+              onValueChange={setList}
+              options={[
+                { value: 'allowed', label: <>Allowed <Count n={data.whitelist.length} /></> },
+                { value: 'ops', label: <>Operators <Count n={data.ops.length} /></> },
+                { value: 'banned', label: <>Banned <Count n={data.banned.length} /></> }
+              ]}
+            />
+            {list === 'allowed' && (
+              <label className="flex items-center gap-2.5 text-sm text-fg-2">
+                Only allowed players
+                <Switch checked={data.whitelistEnabled} onCheckedChange={(enabled) => run({ type: 'whitelist', enabled })} aria-label="Only allow players on the list" />
+              </label>
+            )}
+          </div>
+          <p className="px-4 pb-1 pt-2.5 text-sm text-fg-2">{lists.about}</p>
+          <PlayerList key={list} {...lists} onContextMenu={menuFor} />
+        </div>
       </Section>
     </>
   )
 }
 
+function Count({ n }: { n: number }) {
+  return <span className="tabular-nums text-fg-3">{n}</span>
+}
+
 interface PlayerListProps {
   entries: PlayerEntry[]
+  about?: string
   empty: string
   addLabel: string
   removeLabel: string
@@ -149,9 +184,9 @@ function PlayerList({ entries, empty, addLabel, removeLabel, onAdd, onRemove, on
   return (
     <div>
       {entries.length === 0 ? (
-        <p className="px-0.5 pb-2 text-sm text-fg-3">{empty}</p>
+        <p className="px-4 py-4 text-sm text-fg-3">{empty}</p>
       ) : (
-        <ul className="-mx-1.5 mb-2">
+        <ul className="px-1.5 py-1">
           {entries.map((p) => (
             <PlayerRow key={p.uuid || p.name} name={p.name} uuid={p.uuid} detail={p.detail} onContextMenu={onContextMenu(p.name)}>
               <Button size="icon-sm" variant="ghost" tip={removeLabel} aria-label={`${removeLabel}: ${p.name}`} onClick={() => onRemove(p.name).catch((err) => toast.error(errorMessage(err)))}>
@@ -161,7 +196,7 @@ function PlayerList({ entries, empty, addLabel, removeLabel, onAdd, onRemove, on
           ))}
         </ul>
       )}
-      <form onSubmit={add} className="flex items-center gap-1.5 [&>input]:w-56">
+      <form onSubmit={add} className="flex items-center gap-1.5 border-t border-separator bg-tint/[0.02] px-4 py-3 [&>input]:flex-1">
         <Input
           value={name}
           onChange={(e) => {
@@ -178,14 +213,14 @@ function PlayerList({ entries, empty, addLabel, removeLabel, onAdd, onRemove, on
           {addLabel}
         </Button>
       </form>
-      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
+      {error && <p className="px-4 pb-3 text-sm text-danger">{error}</p>}
     </div>
   )
 }
 
 function PlayerRow({ name, uuid, detail, children, onContextMenu }: { name: string; uuid?: string; detail?: string; children?: ReactNode; onContextMenu?: (e: React.MouseEvent) => void }) {
   return (
-    <li className="group flex h-11 items-center gap-3 rounded-lg px-2 hover:bg-hover" onContextMenu={onContextMenu}>
+    <li className="group flex h-11 items-center gap-3 rounded-lg px-2.5 transition-colors hover:bg-hover" onContextMenu={onContextMenu}>
       <PlayerAvatar name={name} uuid={uuid} size={28} />
       <span className="selectable truncate">{name}</span>
       {detail && <span className="truncate text-sm text-fg-3">{detail}</span>}

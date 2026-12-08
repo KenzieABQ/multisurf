@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { isTauri } from '@/lib/api'
 import { localServers, remote, roleLabel, ROLES, setTarget, useHostStatus, useRemoteMacs, type Device, type HostStatus, type RemoteMac, type Role } from '@/lib/remote'
 import { cn, errorMessage } from '@/lib/utils'
+import { HideIps } from '@/components/Sensitive'
 
 // Settings › Remote access: other Macs controlling this one (with a role each), and
 // the Macs this one controls. src-tauri/src/remote does the work.
@@ -238,7 +239,9 @@ function MacRow({ mac, onAddress }: { mac: RemoteMac; onAddress: () => void }) {
       description={
         <>
           {mac.role ? `${roleLabel(mac.role)} · ` : ''}
-          <span className={cn(mac.state === 'offline' && 'text-warning')}>{state}</span>
+          <span className={cn(mac.state === 'offline' && 'text-warning')}>
+            <HideIps text={state} />
+          </span>
         </>
       }
     >

@@ -143,7 +143,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
   )
 
   return (
-    <Page title="Discover" actions={actions} fill>
+    <Page title="Discover" actions={actions} tabs="play:discover" fill>
       <div className="flex h-full min-h-0 flex-col px-6 pb-4">
         <div className="flex flex-wrap items-center gap-2 pb-3">
           <div className="relative w-60">
@@ -174,7 +174,7 @@ export function DiscoverPage({ launcher, actions, target, onChange, onOpenInstan
           )}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-[10px] bg-tint/[0.025]">
+        <div className="min-h-0 flex-1 overflow-y-auto card rounded-[12px]">
           {type !== 'modpack' && !chosen ? (
             <Empty icon={<Compass />} title={type === 'mod' ? 'Mods need an instance with a mod loader' : 'Choose where to add them'}>
               {type === 'mod' ? 'Install a modpack, or make an instance with Fabric, Quilt, Forge or NeoForge in the Library.' : 'Pick a Minecraft version on the Play page first.'}

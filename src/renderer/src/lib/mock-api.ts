@@ -1,6 +1,7 @@
 // Fake data for working on the interface in a browser (`npm run ui`).
 // Never loaded inside the real app.
 import type { AddonInfo, Api, AppCommand, AppSettings, BackupInfo, DataTopic, GameRule, LogLine, ResourceSample, ServerConfig, ServerState, ServerSummary } from '@shared/types'
+import { bundledBrand } from './brand'
 
 const RULES = 'pvp:b:1 universal_anger:b:0 mob_griefing:b:1 entity_drops:b:1 fire_spread_radius_around_player:i:128 spawn_patrols:b:1 block_drops:b:1 respawn_radius:i:10 tnt_explodes:b:1 global_sound_events:b:1 max_command_forks:i:65536 send_command_feedback:b:1 advance_weather:b:1 mob_drops:b:1 spectators_generate_chunks:b:1 spawn_wandering_traders:b:1 spread_vines:b:1 max_command_sequence_length:i:65536 spawner_blocks_work:b:1 keep_inventory:b:0 projectiles_can_break_blocks:b:1 drowning_damage:b:1 spawn_phantoms:b:1 spawn_mobs:b:1 max_snow_accumulation_height:i:1 spawn_wardens:b:1 player_movement_check:b:1 spawn_monsters:b:1 players_sleeping_percentage:i:100 command_blocks_work:b:1 lava_source_conversion:b:0 command_block_output:b:1 advance_time:b:1 fall_damage:b:1 players_nether_portal_creative_delay:i:0 freeze_damage:b:1 immediate_respawn:b:0 reduced_debug_info:b:0 ender_pearls_vanish_on_death:b:1 forgive_dead_players:b:1 elytra_movement_check:b:1 log_admin_commands:b:1 block_explosion_drop_decay:b:1 players_nether_portal_default_delay:i:80 natural_health_regeneration:b:1 show_advancement_messages:b:1 allow_entering_nether_using_portals:b:1 fire_damage:b:1 tnt_explosion_drop_decay:b:0 show_death_messages:b:1 raids:b:1 locator_bar:b:1 water_source_conversion:b:1 max_entity_cramming:i:24 max_block_modifications:i:32768 limited_crafting:b:0 mob_explosion_drop_decay:b:1 random_tick_speed:i:3'
   .split(' ')
@@ -572,7 +573,7 @@ export function installMockApi(): void {
     getAppInfo: async () => ({ version: '0.1.0', electron: '45.0.0', arch: 'arm64', dataDir: '/Users/you/Library/Application Support/Multisurf' }),
     showDataFolder: async () => {},
     setAppSettings: async (patch) => (appSettings = { ...appSettings, ...patch }),
-    brandIconUrl: (kind) => `/brand/${kind}`,
+    brandIconUrl: (kind) => bundledBrand(kind) ?? `/brand/${kind}`,
     skinUrl: (player) => `/skin/${encodeURIComponent(player)}`,
     chooseServerIcon: async () => false,
     setServerIcon: async () => {},

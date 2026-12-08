@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { SUB_TABS, useSubTab, type SubTabKey } from '@/lib/subtabs'
 import { cn } from '@/lib/utils'
 import { TitleBar } from './chrome'
 
@@ -8,22 +9,77 @@ interface PageProps {
   actions?: ReactNode
   /** Lets the page manage its own height, like the console. */
   fill?: boolean
+  /** The page's sections, as tabs under the title. */
+  tabs?: SubTabKey
+  /** Counts or dots beside tab names. */
+  tabBadges?: Partial<Record<string, ReactNode>>
   children: ReactNode
   className?: string
 }
 
 /** A page under the shared title bar. A hairline appears only once content scrolls under it. */
-export function Page({ title, actions, fill, children, className }: PageProps) {
+export function Page({ title, actions, fill, tabs, tabBadges, children, className }: PageProps) {
   const [scrolled, setScrolled] = useState(false)
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TitleBar title={title} actions={actions} bordered={scrolled} />
+      <TitleBar title={title} actions={actions} bordered={scrolled && !tabs} />
+      {tabs && <PageTabs tabKey={tabs} badges={tabBadges} />}
       {fill ? (
-        <div className={cn('min-h-0 flex-1', className)}>{children}</div>
+        <div className={cn('min-h-0 flex-1 animate-page-in', tabs && 'pt-3', className)}>{children}</div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto" onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)}>
-          <div className={cn('mx-auto w-full max-w-[880px] px-10 pb-16 pt-2', className)}>{children}</div>
+          <div className={cn('mx-auto w-full max-w-[880px] animate-page-in px-10 pb-16 pt-2', className)}>{children}</div>
         </div>
+      )}
+    </div>
+  )
+}
+
+/** A page's sections as tabs, with a bar that slides to the chosen one. */
+export function PageTabs({ tabKey, badges }: { tabKey: SubTabKey; badges?: Partial<Record<string, ReactNode>> }) {
+  const [value, setValue] = useSubTab<string>(tabKey)
+  const items = SUB_TABS[tabKey]
+  const bar = useRef<HTMLDivElement>(null)
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = bar.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (el) setIndicator({ left: el.offsetLeft, width: el.offsetWidth })
+  }, [value, badges])
+  return (
+    <div
+      ref={bar}
+      role="tablist"
+      className="relative flex h-10 shrink-0 items-stretch gap-5 border-b border-separator px-6"
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+        const i = items.findIndex((t) => t.value === value)
+        const next = items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length]
+        setValue(next.value)
+        requestAnimationFrame(() => bar.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus())
+      }}
+    >
+      {items.map((t) => {
+        const on = t.value === value
+        return (
+          <button
+            key={t.value}
+            role="tab"
+            aria-selected={on}
+            tabIndex={on ? 0 : -1}
+            onClick={() => setValue(t.value)}
+            className={cn('flex items-center gap-1.5 text-base transition-colors', on ? 'font-medium text-fg' : 'text-fg-2 hover:text-fg')}
+          >
+            {t.label}
+            {badges?.[t.value] != null && <span className="text-sm font-normal tabular-nums text-fg-3">{badges[t.value]}</span>}
+          </button>
+        )
+      })}
+      {indicator && (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-px h-[2px] rounded-full bg-fg transition-[left,width] duration-200 ease-out"
+          style={{ left: indicator.left, width: indicator.width }}
+        />
       )}
     </div>
   )
@@ -54,9 +110,9 @@ export function Section({ title, description, action, children, className }: Sec
   )
 }
 
-/** Grouped rows, like System Settings: a faint fill and hairlines between rows, no outline. */
+/** Grouped rows, like System Settings: a card with hairlines between rows. */
 export function Group({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('ms-group divide-y divide-separator rounded-[10px] bg-tint/[0.035]', className)}>{children}</div>
+  return <div className={cn('ms-group divide-y divide-separator rounded-[12px]', className)}>{children}</div>
 }
 
 interface PanelProps {
@@ -70,11 +126,11 @@ interface PanelProps {
   className?: string
 }
 
-/** A dashboard card: a faint fill, no outline, an optional title row. */
+/** A dashboard card: a solid surface with a hairline edge, an optional title row. */
 export function Panel({ title, meta, action, flush, children, className }: PanelProps) {
   const header = title || action
   return (
-    <section className={cn('ms-panel rounded-[14px] bg-tint/[0.035]', className)}>
+    <section className={cn('ms-panel rounded-[14px]', className)}>
       {header && (
         <header className="flex min-h-11 items-center justify-between gap-3 pl-4 pr-2.5 pt-0.5">
           <h2 className="ms-heading flex min-w-0 items-baseline gap-2 text-base font-semibold">
@@ -98,10 +154,10 @@ interface RowProps {
 
 export function Row({ label, description, children, className }: RowProps) {
   return (
-    <div className={cn('flex min-h-13 items-center justify-between gap-8 px-4 py-3', className)}>
+    <div className={cn('flex min-h-14 items-center justify-between gap-8 px-4 py-3', className)}>
       <div className="min-w-0">
-        <div className="text-base">{label}</div>
-        {description && <div className="mt-0.5 text-sm text-fg-3">{description}</div>}
+        <div className="text-base font-medium">{label}</div>
+        {description && <div className="mt-0.5 text-sm text-fg-2">{description}</div>}
       </div>
       {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
     </div>

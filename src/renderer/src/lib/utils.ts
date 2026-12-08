@@ -67,7 +67,8 @@ export function tildify(path: string): string {
 const RELAY = 'https://multisurf-relay.multisurf.workers.dev'
 
 /** Where to try a catalog's picture next when it doesn't load (a blocked host): a public mirror, then Multisurf's relay. */
-function nextImageSource(src: string): string | null {
+/** The next place to load a catalog picture from when its host is blocked, or null. */
+export function nextImageSource(src: string): string | null {
   if (src.startsWith('https://cdn.modrinth.com/')) return src.replace('https://cdn.modrinth.com/', 'https://mod.mcimirror.top/')
   if (src.startsWith('https://mod.mcimirror.top/data/')) return src.replace('https://mod.mcimirror.top/', `${RELAY}/`)
   for (const host of ['media.forgecdn.net', 'hangarcdn.papermc.io']) {

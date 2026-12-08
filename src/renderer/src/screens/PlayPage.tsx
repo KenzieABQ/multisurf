@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { AlertTriangle, ArrowRight, Coffee, FolderOpen, Loader2, UserPlus, WifiOff } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Check, Coffee, FolderOpen, Loader2, Plus, UserPlus, WifiOff } from 'lucide-react'
 import { api, kindLabel, LOADER_LABEL } from '@/lib/api'
 import type { Launcher, View } from '@/lib/useLauncher'
 import { CopyButton } from '@/components/bits'
@@ -16,7 +16,8 @@ import { openAppSettings } from '@/screens/servers/AppSettingsDialog'
 import { KIND_TECH, STATUS as SERVER_STATUS } from '@/lib/status'
 import { Progress } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
-import { cn, formatBytes, formatMemory, tildify } from '@/lib/utils'
+import { cn, formatAgo, formatBytes, formatMemory, tildify } from '@/lib/utils'
+import { openNewInstanceWizard } from '@/screens/LibraryPage'
 import { useNewLook } from '@/lib/appearance'
 
 interface Props {
@@ -61,52 +62,58 @@ export function PlayPage({ launcher, onNavigate, onNewAccount, onOpenServer, onN
     return out
   }, [versions, settings?.showSnapshots, selectedVersion, instances])
 
+  const showConsole = launcher.lines.length > 0 || status !== 'ready'
+
   return (
     <Page title="Play" className="max-w-[1100px]">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-2">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          {selectedInstance ? <InstanceAvatar instance={selectedInstance} size={56} /> : <VersionAvatar kind={current?.kind} size={56} />}
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-[-0.015em]">{selectedInstance ? selectedInstance.name : `Minecraft ${selectedVersion ?? ''}`}</h1>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-base text-fg-2">
-              <span className={cn('size-2 rounded-full', s.dot, s.pulse && 'animate-pulse')} aria-hidden="true" />
-              <span className={s.text}>{status === 'running' ? `Running as ${game.game?.username}` : s.label}</span>
-              {selectedInstance ? (
-                <>
-                  <span>
-                    · {LOADER_LABEL[selectedInstance.loader]} {selectedInstance.minecraft}
-                  </span>
-                  {selectedInstance.modpack && <span>· {selectedInstance.modpack.versionNumber}</span>}
-                </>
-              ) : (
-                <>
-                  {current && <span>· {kindLabel(current.kind)}</span>}
-                  {current && <span>· {current.installed ? 'Installed' : 'Downloads on first play'}</span>}
-                </>
-              )}
+      {/* What Play starts. */}
+      <section className="ms-panel relative mt-2 overflow-hidden rounded-[16px]">
+        <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4 p-5">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            {selectedInstance ? <InstanceAvatar instance={selectedInstance} size={64} /> : <VersionAvatar kind={current?.kind} size={64} />}
+            <div className="min-w-0">
+              <h1 className="truncate text-2xl font-semibold tracking-[-0.015em]">{selectedInstance ? selectedInstance.name : `Minecraft ${selectedVersion ?? ''}`}</h1>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-base text-fg-2">
+                <span className={cn('size-2 rounded-full', s.dot, s.pulse && 'animate-pulse')} aria-hidden="true" />
+                <span className={s.text}>{status === 'running' ? `Running as ${game.game?.username}` : s.label}</span>
+                {selectedInstance ? (
+                  <>
+                    <span>
+                      · {LOADER_LABEL[selectedInstance.loader]} {selectedInstance.minecraft}
+                    </span>
+                    {selectedInstance.modpack && <span>· {selectedInstance.modpack.versionNumber}</span>}
+                    <span>· {selectedInstance.lastPlayed ? `Played ${formatAgo(selectedInstance.lastPlayed * 1000)}` : 'Not played yet'}</span>
+                  </>
+                ) : (
+                  <>
+                    {current && <span>· {kindLabel(current.kind)}</span>}
+                    {current && <span>· {current.installed ? 'Downloaded' : 'Downloads on first play'}</span>}
+                  </>
+                )}
+              </div>
             </div>
           </div>
+          <div className="flex items-center gap-2">
+            <Select
+              aria-label="What to play"
+              options={options}
+              value={selectedInstance ? `instance:${selectedInstance.id}` : (selectedVersion ?? '')}
+              onValueChange={(v) => launcher.select(v.startsWith('instance:') ? { instance: v.slice(9) } : { version: v })}
+              disabled={status !== 'ready'}
+              className="h-9 w-[190px]"
+            />
+            <PowerControls launcher={launcher} />
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Select
-            aria-label="What to play"
-            options={options}
-            value={selectedInstance ? `instance:${selectedInstance.id}` : (selectedVersion ?? '')}
-            onValueChange={(v) => launcher.select(v.startsWith('instance:') ? { instance: v.slice(9) } : { version: v })}
-            disabled={status !== 'ready'}
-            className="h-9 w-[190px]"
-          />
-          <PowerControls launcher={launcher} />
-        </div>
-      </header>
+        {status === 'launching' && <LaunchProgress launcher={launcher} />}
+      </section>
 
-      {status === 'launching' && <LaunchProgress launcher={launcher} />}
-
-      <div className="@container mt-7">
+      <div className="@container mt-4">
         <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-4">
             <NeedsAttention launcher={launcher} onNewAccount={onNewAccount} />
-            <ConsolePanel launcher={launcher} onNavigate={onNavigate} />
+            <ChooseGame launcher={launcher} onNavigate={onNavigate} />
+            {showConsole && <ConsolePanel launcher={launcher} onNavigate={onNavigate} />}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <AccountPanel launcher={launcher} onNavigate={onNavigate} onNewAccount={onNewAccount} />
@@ -119,18 +126,117 @@ export function PlayPage({ launcher, onNavigate, onNewAccount, onOpenServer, onN
   )
 }
 
+// ------------------------------------------------------------ choose
+
+interface Tile {
+  key: string
+  icon: ReactNode
+  name: string
+  detail: string
+  selected: boolean
+  choose: () => void
+}
+
+/** Instances (most recently played first) and the latest versions, each one click from playing. */
+function ChooseGame({ launcher, onNavigate }: Pick<Props, 'launcher' | 'onNavigate'>) {
+  const { instances, versions, selectedInstance, selectedVersion, settings } = launcher
+  const ready = gameStatus(launcher) === 'ready'
+  const tiles: Tile[] = []
+  for (const i of [...(instances ?? [])].sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0)).slice(0, 5)) {
+    tiles.push({
+      key: `instance:${i.id}`,
+      icon: <InstanceAvatar instance={i} size={40} />,
+      name: i.name,
+      detail: `${LOADER_LABEL[i.loader]} ${i.minecraft} · ${i.lastPlayed ? formatAgo(i.lastPlayed * 1000) : 'new'}`,
+      selected: selectedInstance?.id === i.id,
+      choose: () => void launcher.select({ instance: i.id })
+    })
+  }
+  const version = (id: string | null | undefined, kind: 'release' | 'snapshot', label: string) => {
+    if (!id) return
+    const v = versions?.versions.find((x) => x.id === id)
+    tiles.push({
+      key: id,
+      icon: <VersionAvatar kind={v?.kind ?? kind} size={40} />,
+      name: `Minecraft ${id}`,
+      detail: v?.installed ? label : `${label}, not downloaded`,
+      selected: !selectedInstance && selectedVersion === id,
+      choose: () => void launcher.select({ version: id })
+    })
+  }
+  version(versions?.latestRelease, 'release', 'Latest release')
+  // The version picked on its own, when it isn't the latest.
+  if (!selectedInstance && selectedVersion && selectedVersion !== versions?.latestRelease && selectedVersion !== versions?.latestSnapshot) version(selectedVersion, 'release', 'Chosen version')
+  if (settings?.showSnapshots) version(versions?.latestSnapshot, 'snapshot', 'Latest snapshot')
+
+  return (
+    <Panel
+      title="Choose what to play"
+      action={
+        <Button variant="ghost" size="sm" onClick={() => onNavigate('library')}>
+          Library
+        </Button>
+      }
+    >
+      <ul className="grid grid-cols-1 gap-2 @xl:grid-cols-2">
+        {tiles.map((t) => (
+          <li key={t.key}>
+            <button
+              onClick={t.choose}
+              onDoubleClick={async () => {
+                if (!ready || !launcher.activeProfile) return
+                await t.choose()
+                void launcher.play()
+              }}
+              disabled={!ready && !t.selected}
+              aria-pressed={t.selected}
+              title="Double-click to play"
+              className={cn(
+                'group flex w-full items-center gap-3 rounded-[12px] p-2.5 text-left transition-[background-color,box-shadow] duration-150 active:scale-[0.99] disabled:opacity-60',
+                t.selected ? 'bg-selected shadow-[inset_0_0_0_1.5px_var(--color-accent)]' : 'bg-fill hover:bg-fill-strong'
+              )}
+            >
+              {t.icon}
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate text-base font-medium">{t.name}</span>
+                <span className="mt-0.5 block truncate text-sm text-fg-2">{t.detail}</span>
+              </span>
+              {t.selected && <Check className="mr-1 size-4 shrink-0 text-accent" aria-label="Chosen" />}
+            </button>
+          </li>
+        ))}
+        <li>
+          <button
+            onClick={() => {
+              openNewInstanceWizard()
+              onNavigate('library')
+            }}
+            className="flex w-full items-center gap-3 rounded-[12px] p-2.5 text-left text-fg-2 transition-colors [box-shadow:inset_0_0_0_1px_var(--color-line-strong)] hover:bg-hover hover:text-fg"
+          >
+            <Plus className="mx-2.5 size-5 shrink-0" />
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block text-base font-medium text-fg">New instance</span>
+              <span className="mt-0.5 block truncate text-sm">With mods, or plain</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+    </Panel>
+  )
+}
+
 function LaunchProgress({ launcher }: { launcher: Launcher }) {
   const { progress, status } = launcher
   const pct = progress && progress.total > 0 && status?.phase === 'downloading' ? (progress.done / progress.total) * 100 : undefined
   return (
-    <div className="mt-9 max-w-md">
-      <div className="flex items-baseline justify-between gap-4">
+    <div className="relative animate-fade-in border-t border-separator px-5 py-4">
+      <div className="flex max-w-xl items-baseline justify-between gap-4">
         <span className="text-base font-medium">{status?.message ?? 'Getting things ready'}</span>
         <span className="text-sm tabular-nums text-fg-3">
           {progress && status?.phase === 'downloading' ? `${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}` : ''}
         </span>
       </div>
-      <Progress value={pct} className="mt-2.5" />
+      <Progress value={pct} className="mt-2.5 max-w-xl" />
       <p className="mt-2.5 text-sm text-fg-3">
         {progress && progress.downloaded > 0
           ? `Downloaded ${progress.downloaded.toLocaleString()} files (${formatBytes(progress.bytes)}). The rest were already here.`
@@ -249,7 +355,7 @@ function ConsolePanel({ launcher, onNavigate }: { launcher: Launcher; onNavigate
       }
     >
       <div
-        className="ms-console-well selectable min-h-[150px] rounded-[10px] bg-tint/[0.025] px-1 py-2 font-mono"
+        className="ms-console-well selectable min-h-[150px] rounded-[10px] well px-1 py-2 font-mono"
         style={{ fontSize: 'calc(var(--console-size) - 1px)', lineHeight: '1.6' }}
       >
         {tail.length === 0 ? (

@@ -20,6 +20,7 @@ import { useAction, useLog, useNow, useStats, useSystemInfo } from '@/lib/hooks'
 import { CommandBox, Details, GettingStarted, healthOf, InviteButton, NeedsAttention, useOverviewFacts } from './OverviewExtras'
 import { KIND_TECH, STATUS, joinAddress } from '@/lib/status'
 import { cn, errorMessage, formatBytes, formatMemory, formatUptime } from '@/lib/utils'
+import { HideIps } from '@/components/Sensitive'
 
 interface Props {
   server: ServerSummary
@@ -162,7 +163,9 @@ function JoinCard({ server, onNavigate }: { server: ServerSummary; onNavigate: (
             <span className="text-fg-3 [&_svg]:size-4">{r.icon}</span>
             <div className="min-w-0 flex-1 leading-tight">
               <div className="text-xs text-fg-3">{r.label}</div>
-              <div className={cn('selectable truncate font-mono text-sm', running ? 'text-fg' : 'text-fg-2')}>{r.value}</div>
+              <div className={cn('selectable truncate font-mono text-sm', running ? 'text-fg' : 'text-fg-2')}>
+                <HideIps text={r.value} />
+              </div>
             </div>
             <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
               <CopyButton value={r.value} label={`Copy ${r.label.toLowerCase()} address`} small />

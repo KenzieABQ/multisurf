@@ -24,7 +24,7 @@ export function Tip({ content, shortcut, side = 'bottom', children }: TipProps) 
           side={side}
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 flex max-w-64 animate-fade-in items-center gap-2 rounded-md bg-menu px-2 py-1 text-sm text-fg shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.12),0_6px_20px_var(--drop-strong)]"
+          className="z-50 flex max-w-64 animate-fade-in items-baseline gap-2 rounded-md bg-menu px-2 py-1 text-sm text-fg shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.12),0_6px_20px_var(--drop-strong)]"
         >
           <span>{content}</span>
           {shortcut && <kbd className="font-sans text-sm text-fg-3">{shortcut}</kbd>}

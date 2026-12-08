@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowUpRight, Check, Loader2, RotateCw } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowUpRight, Loader2, RotateCw } from 'lucide-react'
 import type { ServerKind, ServerSummary, VersionOption } from '@shared/types'
-import { TitleBar } from '@/components/chrome'
+import { ChoiceCard, ChoiceList, MiniChoice, WizardLayout, WizardStep } from '@/components/wizard'
 import { BrandIcon } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { useSystemInfo } from '@/lib/hooks'
 import { KIND_TECH } from '@/lib/status'
-import { cn, errorMessage, formatMemory } from '@/lib/utils'
+import { errorMessage, formatMemory } from '@/lib/utils'
 
 const STEPS = [
   { id: 'name', label: 'Name' },
@@ -131,49 +131,21 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <TitleBar title={firstServer ? 'Welcome' : 'New server'} />
-      <div className="flex min-h-0 flex-1">
-        {/* Steps you've already reached can be revisited. */}
-        <ol className="hidden w-56 shrink-0 flex-col gap-1 px-6 pt-8 lg:flex" aria-label="Steps">
-          {STEPS.map((s, i) => {
-            const done = i < stepIndex
-            const current = i === stepIndex
-            return (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  disabled={i > reached || creating}
-                  onClick={() => goTo(i)}
-                  aria-current={current ? 'step' : undefined}
-                  className={cn(
-                    'flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-base transition-colors disabled:cursor-default',
-                    current ? 'bg-selected text-fg' : i <= reached ? 'text-fg-2 hover:bg-hover hover:text-fg' : 'text-fg-3'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
-                      done ? 'bg-accent text-on-accent' : current ? 'bg-tint/20 text-fg' : 'bg-fill text-fg-3'
-                    )}
-                  >
-                    {done ? <Check className="size-3" strokeWidth={3.5} /> : i + 1}
-                  </span>
-                  {s.label}
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-
-        <form onSubmit={next} className="flex min-h-0 flex-1 flex-col overflow-y-auto" noValidate>
-          <div className="mx-auto flex w-full max-w-[600px] flex-1 flex-col px-10 pb-10 pt-8">
-            <div className="text-sm text-fg-3 lg:hidden">
-              Step {stepIndex + 1} of {STEPS.length}
-            </div>
-
+    <WizardLayout
+      title={firstServer ? 'Welcome' : 'New server'}
+      steps={[...STEPS]}
+      index={stepIndex}
+      reached={reached}
+      onStep={goTo}
+      busy={creating}
+      error={error}
+      onBack={stepIndex > 0 || onCancel ? back : undefined}
+      backLabel={stepIndex === 0 ? 'Cancel' : 'Back'}
+      nextLabel={step === 'confirm' ? 'Create server' : 'Continue'}
+      onNext={next}
+    >
             {step === 'name' && (
-              <Step
+              <WizardStep
                 title={firstServer ? 'Make your first server' : 'Make a new server'}
                 description="Give it a name you’ll recognize. You can change it later."
               >
@@ -190,13 +162,13 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                   maxLength={60}
                   className="h-11 px-3.5 text-lg"
                 />
-              </Step>
+              </WizardStep>
             )}
 
             {step === 'style' && (
-              <Step title="How do you want to play?" description="You can make more servers later in a different style.">
+              <WizardStep title="How do you want to play?" description="You can make more servers later in a different style.">
                 <div className="flex flex-col gap-2" role="radiogroup" aria-label="Play style">
-                  <StyleCard
+                  <ChoiceCard
                     icon={<BrandIcon kind="vanilla" size={44} />}
                     title="Plain"
                     tech="Vanilla"
@@ -204,7 +176,7 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     selected={style === 'plain'}
                     onSelect={() => setStyle('plain')}
                   />
-                  <StyleCard
+                  <ChoiceCard
                     icon={<BrandIcon kind={software} size={44} />}
                     title="Plugins"
                     tech={KIND_TECH[software]}
@@ -212,7 +184,7 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     selected={style === 'plugins'}
                     onSelect={() => setStyle('plugins')}
                   />
-                  <StyleCard
+                  <ChoiceCard
                     icon={<BrandIcon kind={loader} size={44} />}
                     title="Mods"
                     tech={KIND_TECH[loader]}
@@ -228,32 +200,23 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     </div>
                     <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={style === 'mods' ? 'Mod loader' : 'Server software'}>
                       {(style === 'mods' ? MOD_LOADERS : PLUGIN_SERVERS).map((l) => (
-                        <button
+                        <MiniChoice
                           key={l.kind}
-                          type="button"
-                          role="radio"
-                          aria-checked={(style === 'mods' ? loader : software) === l.kind}
-                          onClick={() => (style === 'mods' ? setLoader(l.kind) : setSoftware(l.kind))}
-                          className={cn(
-                            'flex flex-col items-start gap-2 rounded-xl p-3 text-left transition-colors',
-                            (style === 'mods' ? loader : software) === l.kind ? 'bg-selected shadow-[inset_0_0_0_1.5px_var(--color-accent)]' : 'bg-tint/[0.03] hover:bg-hover'
-                          )}
-                        >
-                          <span className="flex items-center gap-2">
-                            <BrandIcon kind={l.kind} size={24} className="rounded-[5px]" />
-                            <span className="text-base font-semibold">{KIND_TECH[l.kind]}</span>
-                          </span>
-                          <span className="text-sm text-fg-3">{l.text}</span>
-                        </button>
+                          icon={<BrandIcon kind={l.kind} size={24} className="rounded-[5px]" />}
+                          title={KIND_TECH[l.kind]}
+                          text={l.text}
+                          selected={(style === 'mods' ? loader : software) === l.kind}
+                          onSelect={() => (style === 'mods' ? setLoader(l.kind) : setSoftware(l.kind))}
+                        />
                       ))}
                     </div>
                   </div>
                 )}
-              </Step>
+              </WizardStep>
             )}
 
             {step === 'version' && (
-              <Step title="Which Minecraft version?" description="Friends need the same version in their game. The latest is usually right.">
+              <WizardStep title="Which Minecraft version?" description="Friends need the same version in their game. The latest is usually right.">
                 {hasSnapshots && (
                   <label className="-mt-2 flex items-center gap-2 text-sm text-fg-2">
                     <Checkbox checked={snapshots} onCheckedChange={(v) => setSnapshots(v === true)} />
@@ -261,7 +224,7 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                   </label>
                 )}
                 {versionError[kind] ? (
-                  <div className="flex items-center justify-between gap-4 rounded-xl bg-tint/[0.035] px-4 py-3 text-base">
+                  <div className="card flex items-center justify-between gap-4 rounded-xl px-4 py-3 text-base">
                     <span className="text-fg-2">Couldn’t load {KIND_TECH[kind]} versions. Check your internet connection.</span>
                     <Button onClick={() => loadVersions(kind)}>
                       <RotateCw />
@@ -273,35 +236,26 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     <Loader2 className="size-4 animate-spin" /> Loading {KIND_TECH[kind]} versions
                   </div>
                 ) : (
-                  <div className="max-h-80 overflow-y-auto rounded-xl bg-tint/[0.035] p-1" role="radiogroup" aria-label="Minecraft version">
-                    {list.map((v) => (
-                      <button
-                        type="button"
-                        key={v.id}
-                        role="radio"
-                        aria-checked={version === v.id}
-                        onClick={() => {
-                          setVersion(v.id)
-                          setError(null)
-                        }}
-                        onDoubleClick={() => next()}
-                        className={cn('flex h-9 w-full items-center justify-between rounded-lg px-3 text-left text-base tabular-nums', version === v.id ? 'bg-selected' : 'hover:bg-hover')}
-                      >
-                        <span className="flex items-center gap-2">
-                          {v.id}
-                          {v.latest && <span className="rounded-[5px] bg-fill-strong px-1.5 py-px text-xs text-fg-2">Latest</span>}
-                          {v.snapshot && <span className="rounded-[5px] bg-warning/15 px-1.5 py-px text-xs text-warning">Snapshot</span>}
-                        </span>
-                        {version === v.id && <Check className="size-4" aria-hidden="true" />}
-                      </button>
-                    ))}
-                  </div>
+                  <ChoiceList
+                    label="Minecraft version"
+                    value={version}
+                    onChange={(id) => {
+                      setVersion(id)
+                      setError(null)
+                    }}
+                    onConfirm={() => next()}
+                    rows={list.map((v) => ({
+                      id: v.id,
+                      title: v.id,
+                      tags: [...(v.latest ? [{ label: 'Latest' }] : []), ...(v.snapshot ? [{ label: 'Snapshot', tone: 'warn' as const }] : [])]
+                    }))}
+                  />
                 )}
-              </Step>
+              </WizardStep>
             )}
 
             {step === 'memory' && (
-              <Step
+              <WizardStep
                 title="How much memory can it use?"
                 description={`More memory helps with more players and bigger worlds. Your Mac has ${info ? formatMemory(info.totalMemoryMb) : 'some'} in total.`}
               >
@@ -317,11 +271,11 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                 <p className="text-sm text-fg-3">
                   {style === 'mods' ? 'Mods need more: 4 GB suits most modpacks.' : '2 GB is plenty for a few friends.'} You can change this later.
                 </p>
-              </Step>
+              </WizardStep>
             )}
 
             {step === 'confirm' && (
-              <Step
+              <WizardStep
                 title="Ready to create"
                 description={
                   kind === 'spigot'
@@ -329,7 +283,7 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     : 'Multisurf downloads everything it needs, including Java. The first time takes a minute or two.'
                 }
               >
-                <div className="flex items-center gap-4 rounded-xl bg-tint/[0.035] p-4">
+                <div className="card flex items-center gap-4 rounded-xl p-4">
                   <BrandIcon kind={kind} size={48} />
                   <div className="min-w-0">
                     <div className="truncate text-lg font-semibold">{name.trim()}</div>
@@ -363,70 +317,9 @@ export function NewServerWizard({ firstServer, onCancel, onCreated, initialVersi
                     Start the server when it’s ready
                   </label>
                 </div>
-              </Step>
+              </WizardStep>
             )}
 
-            {error && (
-              <p role="alert" className="mt-4 text-base text-danger">
-                {error}
-              </p>
-            )}
-
-            <div className="mt-auto flex items-center justify-between pt-10">
-              {stepIndex > 0 || onCancel ? (
-                <Button variant="ghost" size="lg" onClick={back} disabled={creating}>
-                  {stepIndex === 0 ? 'Cancel' : 'Back'}
-                </Button>
-              ) : (
-                <span />
-              )}
-              <Button type="submit" variant="primary" size="lg" disabled={creating}>
-                {creating && <Loader2 className="animate-spin" />}
-                {step === 'confirm' ? 'Create server' : 'Continue'}
-              </Button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
-}
-
-function Step({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return (
-    <section className="mt-1.5 flex animate-fade-in flex-col gap-6">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-semibold tracking-[-0.015em]">{title}</h1>
-        <p className="text-base text-fg-2">{description}</p>
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function StyleCard({ icon, title, tech, text, selected, onSelect }: { icon: ReactNode; title: string; tech: string; text: string; selected: boolean; onSelect: () => void }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      className={cn(
-        'flex items-center gap-4 rounded-xl p-4 text-left transition-colors',
-        selected ? 'bg-selected shadow-[inset_0_0_0_1.5px_var(--color-accent)]' : 'bg-tint/[0.03] hover:bg-hover'
-      )}
-    >
-      {icon}
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
-          <span className="text-lg font-semibold">{title}</span>
-          <span className="text-sm text-fg-3">{tech}</span>
-        </span>
-        <span className="mt-0.5 block text-sm text-fg-2">{text}</span>
-      </span>
-      <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', selected ? 'bg-accent text-on-accent' : 'bg-fill-strong')}>
-        {selected && <Check className="size-3" strokeWidth={3.5} />}
-      </span>
-    </button>
+    </WizardLayout>
   )
 }

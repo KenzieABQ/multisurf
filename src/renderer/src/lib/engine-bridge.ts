@@ -14,6 +14,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { Api, AppCommand } from '@shared/types'
 import { getTarget, remote } from './remote'
+import { bundledBrand } from './brand'
 
 /** Settings and accounts that belong to this Mac, whichever Mac the Servers side shows. */
 const LOCAL = new Set(['app:settings', 'app:settings:set', 'app:info', 'app:show-data', 'app:copy', 'app:open-external', 'app:appearance', 'downloads:source', 'tunnel:link', 'tunnel:cancel', 'tunnel:unlink'])
@@ -156,7 +157,7 @@ export function installEngineBridge(): void {
     getAppInfo: () => call('app:info'),
     showDataFolder: () => call('app:show-data'),
     setAppSettings: (patch) => call('app:settings:set', patch),
-    brandIconUrl: (kind) => assetUrl('brand', kind),
+    brandIconUrl: (kind) => bundledBrand(kind) ?? assetUrl('brand', kind),
     skinUrl: (player) => assetUrl('skin', player),
     chooseServerIcon: either(
       (id) => call('icon:choose', id),

@@ -121,7 +121,7 @@ export function ExportDialog({ launcher, open: isOpen, onClose }: { launcher: La
           {!options ? (
             <Loader2 className="mx-auto my-10 size-5 animate-spin text-fg-3" />
           ) : (
-            <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-[10px] bg-tint/[0.035] p-1.5">
+            <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-[10px] card p-1.5">
               {(launcher.instances?.length ?? 0) > 0 && <h3 className="px-2 pb-0.5 pt-1.5 text-xs font-medium text-fg-3">Instances (with their mods and worlds)</h3>}
               {(launcher.instances ?? []).map((i) => (
                 <Check key={i.id} checked={instances.includes(i.id)} onChange={(v) => setInstances((l) => toggle(l, i.id, v))}>

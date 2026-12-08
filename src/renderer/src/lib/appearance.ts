@@ -23,7 +23,7 @@ export type AccentId = 'blue' | 'purple' | 'pink' | 'red' | 'orange' | 'yellow' 
 
 /** Accents in dark and light, close to the macOS ones. */
 export const ACCENTS: Record<AccentId, { label: string; dark: string; light: string }> = {
-  blue: { label: 'Blue', dark: '#3b7cf6', light: '#2563eb' },
+  blue: { label: 'Blue', dark: '#426ae9', light: '#3563e0' },
   purple: { label: 'Purple', dark: '#a463f2', light: '#8b3fe0' },
   pink: { label: 'Pink', dark: '#f74f9e', light: '#e0347f' },
   red: { label: 'Red', dark: '#ff5257', light: '#e5373c' },
@@ -89,6 +89,9 @@ function apply(): void {
   void window.api.applyAppearance?.({ theme: current.theme, zoom: current.zoom }).catch(() => {})
   listeners.forEach((l) => l())
 }
+
+/** The current appearance, outside React. */
+export const getAppearance = (): Appearance => current
 
 export function setAppearance(patch: Partial<Appearance>): void {
   current = { ...current, ...patch }

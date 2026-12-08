@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch'
 import { useData } from '@/lib/hooks'
 import { cn, errorMessage } from '@/lib/utils'
 import { useAccess } from '@/lib/remote'
+import { HideIps } from '@/components/Sensitive'
 
 /** The easiest way to let friends join from anywhere: a playit.gg address, no router changes. */
 
@@ -117,7 +118,7 @@ export function TunnelSection({ server }: { server: ServerSummary }) {
           <div className={cn('flex items-start gap-2.5 px-3.5 py-3 text-sm', result.reachable ? 'text-success' : 'text-danger')}>
             {result.reachable ? <CheckCircle2 className="mt-px size-4 shrink-0" /> : <XCircle className="mt-px size-4 shrink-0" />}
             <div>
-              <div className="font-medium">{result.reachable ? `Friends can join at ${result.address}` : `Friends can’t reach ${result.address} yet`}</div>
+              <div className="font-medium"><HideIps text={result.reachable ? `Friends can join at ${result.address}` : `Friends can’t reach ${result.address} yet`} /></div>
               <div className="mt-0.5 text-fg-2">{result.detail}</div>
             </div>
           </div>

@@ -32,7 +32,7 @@ export function SettingsPage({ server, controls }: { server: ServerSummary; cont
   const [tab] = useSubTab<Tab>('server:settings')
   const { data } = useData(id, 'settings', () => window.api.getSettings(id), [server.state.live])
   return (
-    <Page title="Settings" actions={controls}>
+    <Page title="Settings" actions={controls} tabs="server:settings">
       {tab === 'rules' ? (
         <GameRulesPanel server={server} />
       ) : tab === 'software' ? (
@@ -262,9 +262,18 @@ function FieldRow({ field, value, onChange, badge }: { field: Field; value: stri
       break
     }
     case 'segmented':
-      control = <Segmented label={field.label} value={value ?? field.options[0].value} options={field.options} onValueChange={onChange} />
+      control = (
+        <Segmented
+          label={field.label}
+          value={value ?? field.options[0].value}
+          options={field.options.map(({ value, label }) => ({ value, label }))}
+          onValueChange={onChange}
+        />
+      )
       break
   }
+  // A segmented control says what the chosen option does, since its buttons can't.
+  const chosen = field.kind === 'segmented' ? field.options.find((o) => o.value === (value ?? field.options[0].value)) : undefined
   return (
     <Row
       label={
@@ -272,7 +281,7 @@ function FieldRow({ field, value, onChange, badge }: { field: Field; value: stri
           {field.label} {badge}
         </span>
       }
-      description={field.description}
+      description={chosen?.description ?? field.description}
     >
       {control}
     </Row>

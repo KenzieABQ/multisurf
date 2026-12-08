@@ -4,6 +4,7 @@ dist/
 .DS_Store
 *.log
 src-tauri/target/
+src-tauri/target-x64/
 src-tauri/gen/
 src-tauri/binaries/
 engine/dist/

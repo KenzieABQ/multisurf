@@ -41,7 +41,13 @@ const GAME_HOSTS = new Set([
   'api.spiget.org',
   'cdn.spiget.org',
   'api.purpurmc.org',
-  'hub.spigotmc.org'
+  'hub.spigotmc.org',
+  // Player heads: name lookups, skin profiles and the skin pictures.
+  'api.mojang.com',
+  'sessionserver.mojang.com',
+  'textures.minecraft.net',
+  'api.minecraftservices.com',
+  'mc-heads.net'
 ])
 // The only POST the app sends: which projects some files (by hash) belong to.
 const POSTS = ['/v2/version_files']

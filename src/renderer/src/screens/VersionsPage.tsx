@@ -59,7 +59,7 @@ export function VersionsPage({
   }
 
   return (
-    <Page title="Versions" actions={actions} fill>
+    <Page title="Versions" actions={actions} tabs="play:versions" fill>
       <div className="flex h-full min-h-0 flex-col px-6 pb-4">
         <div className="flex items-center gap-2 pb-3">
           <div className="relative w-60">
@@ -75,7 +75,7 @@ export function VersionsPage({
           </Button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-[10px] bg-tint/[0.025]">
+        <div className="min-h-0 flex-1 overflow-y-auto card rounded-[12px]">
           {list.length === 0 ? (
             <Empty icon={versionsLoading ? <Loader2 className="animate-spin" /> : <Layers />} title={versionsLoading ? 'Loading versions' : 'No versions match'}>
               {filter === 'installed' && !q ? 'Versions you play are downloaded once and show up here.' : undefined}

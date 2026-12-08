@@ -1,6 +1,7 @@
 import type { LogLine } from '@/lib/useLauncher'
 import { useAppearance } from '@/lib/appearance'
 import { cn } from '@/lib/utils'
+import { HideIps, Sensitive } from './Sensitive'
 
 // Console colours: One Dark / One Light, from the stylesheet, so they follow the theme.
 const C = {
@@ -30,7 +31,7 @@ const LEVEL_COLOR: Record<string, string> = {
 const PREFIX = /^(\[\d{2}:\d{2}:\d{2})(\]? ?\[?)([^\]]*?\/)?(INFO|WARN|WARNING|ERROR|FATAL|SEVERE|DEBUG)(\]:?\s?)/
 
 // Within the message: quoted text, links, Java exceptions and numbers.
-const TOKENS = /("[^"]*")|(https?:\/\/\S+)|(\b(?:[a-z]+\.)+[A-Z]\w*(?:Exception|Error)\b)|(-?\b\d+(?:[.,]\d+)?(?:ms|s|%|MB|GB)?\b)/g
+const TOKENS = /(?<ip>(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b)|("[^"]*")|(https?:\/\/\S+)|(\b(?:[a-z]+\.)+[A-Z]\w*(?:Exception|Error)\b)|(-?\b\d+(?:[.,]\d+)?(?:ms|s|%|MB|GB)?\b)/g
 
 function paint(message: string): React.ReactNode[] {
   const out: React.ReactNode[] = []
@@ -38,6 +39,11 @@ function paint(message: string): React.ReactNode[] {
   let i = 0
   for (const m of message.matchAll(TOKENS)) {
     if (m.index > last) out.push(message.slice(last, m.index))
+    if (m.groups?.ip) {
+      out.push(<Sensitive key={i++}>{m[0]}</Sensitive>)
+      last = m.index + m[0].length
+      continue
+    }
     const color = m[1] ? C.green : m[2] ? C.blue : m[3] ? C.red : C.orange
     out.push(
       <span key={i++} style={{ color, textDecoration: m[2] ? 'underline' : undefined }}>
@@ -69,7 +75,7 @@ export function GameLogRow({ line, truncate }: { line: LogLine; truncate?: boole
   if (level === 'app') {
     return (
       <div className={cn('rounded-[3px] px-1.5 italic', wrap)} style={{ color: C.dim }}>
-        {line.text}
+        <HideIps text={line.text} />
       </div>
     )
   }
@@ -97,7 +103,7 @@ export function GameLogRow({ line, truncate }: { line: LogLine; truncate?: boole
           <span style={{ color: C.dim }}>{m[5]}</span>
         </>
       )}
-      {level === 'info' && colors ? paint(message) : message}
+      {level === 'info' && colors ? paint(message) : <HideIps text={message} />}
     </div>
   )
 }

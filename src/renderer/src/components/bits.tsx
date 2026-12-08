@@ -4,6 +4,7 @@ import type { LogLine } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { useAppearance } from '@/lib/appearance'
 import { Button } from './ui/button'
+import { HideIps, Sensitive } from './Sensitive'
 
 export function CopyButton({ value, label = 'Copy', small }: { value: string; label?: string; small?: boolean }) {
   const [copied, setCopied] = useState(false)
@@ -54,7 +55,7 @@ const PREFIX = /^(\[\d{2}:\d{2}:\d{2})(\]? ?\[?)([^\]]*?\/)?(INFO|WARN|WARNING|E
 // Within the message: chat names, players joining or leaving, quoted text, links,
 // Java exceptions and numbers each get their own colour.
 const TOKENS =
-  /(<[A-Za-z0-9_]{2,16}>)|(^[A-Za-z0-9_]{2,16}(?= (?:joined|left) the game))|("[^"]*")|(https?:\/\/\S+)|(\b(?:[a-z]+\.)+[A-Z]\w*(?:Exception|Error)\b)|(-?\b\d+(?:[.,]\d+)?(?:ms|s|%|MB|GB)?\b)/g
+  /(?<ip>(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b)|(<[A-Za-z0-9_]{2,16}>)|(^[A-Za-z0-9_]{2,16}(?= (?:joined|left) the game))|("[^"]*")|(https?:\/\/\S+)|(\b(?:[a-z]+\.)+[A-Z]\w*(?:Exception|Error)\b)|(-?\b\d+(?:[.,]\d+)?(?:ms|s|%|MB|GB)?\b)/g
 
 function paint(message: string, base: string): React.ReactNode[] {
   const out: React.ReactNode[] = []
@@ -62,6 +63,11 @@ function paint(message: string, base: string): React.ReactNode[] {
   let i = 0
   for (const m of message.matchAll(TOKENS)) {
     if (m.index > last) out.push(message.slice(last, m.index))
+    if (m.groups?.ip) {
+      out.push(<Sensitive key={i++}>{m[0]}</Sensitive>)
+      last = m.index + m[0].length
+      continue
+    }
     const color = m[1] ? ONE_DARK.purple : m[2] ? ONE_DARK.blue : m[3] ? ONE_DARK.green : m[4] ? ONE_DARK.blue : m[5] ? ONE_DARK.red : ONE_DARK.orange
     out.push(
       <span key={i++} style={{ color, textDecoration: m[4] ? 'underline' : undefined }}>
@@ -80,13 +86,13 @@ export function LogRow({ line, truncate }: { line: LogLine; truncate?: boolean }
   // With colours off, warnings and errors keep theirs; everything else is plain.
   const colors = useAppearance().consoleColors
   if (line.level === 'app') {
-    return <div className={cn('rounded-[3px] px-1.5 italic', wrap)} style={{ color: ONE_DARK.dim }}>{line.text}</div>
+    return <div className={cn('rounded-[3px] px-1.5 italic', wrap)} style={{ color: ONE_DARK.dim }}><HideIps text={line.text} /></div>
   }
   if (line.level === 'command') {
     return (
       <div className={cn('rounded-[3px] px-1.5 font-medium', wrap)} style={{ color: 'var(--log-strong)' }}>
         <span style={{ color: ONE_DARK.purple }}>{'> '}</span>
-        {line.text.replace(/^> /, '')}
+        <HideIps text={line.text.replace(/^> /, '')} />
       </div>
     )
   }
@@ -106,7 +112,7 @@ export function LogRow({ line, truncate }: { line: LogLine; truncate?: boolean }
           <span style={{ color: ONE_DARK.dim }}>{m[5]}</span>
         </>
       )}
-      {line.level === 'info' && colors ? paint(message, base) : message}
+      {line.level === 'info' && colors ? paint(message, base) : <HideIps text={message} />}
     </div>
   )
 }

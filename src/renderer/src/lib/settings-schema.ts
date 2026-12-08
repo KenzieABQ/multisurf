@@ -6,7 +6,14 @@ export type Field =
   | { key: string; label: string; description?: string; kind: 'text' | 'password' | 'mono'; placeholder?: string }
   | { key: string; label: string; description?: string; kind: 'number'; min: number; max: number; unit?: string }
   | { key: string; label: string; description?: string; kind: 'slider'; min: number; max: number; unit: string }
-  | { key: string; label: string; description?: string; kind: 'select' | 'segmented'; options: { value: string; label: string }[] }
+  | { key: string; label: string; description?: string; kind: 'select' | 'segmented'; options: Option[] }
+
+/** A choice; its description says what picking it does. */
+export interface Option {
+  value: string
+  label: string
+  description?: string
+}
 
 export interface FieldGroup {
   title: string
@@ -14,11 +21,11 @@ export interface FieldGroup {
   fields: Field[]
 }
 
-const PERMISSION_LEVELS = [
-  { value: '1', label: '1 · Bypass spawn protection' },
-  { value: '2', label: '2 · Cheat commands' },
-  { value: '3', label: '3 · Moderate players' },
-  { value: '4', label: '4 · Everything' }
+const PERMISSION_LEVELS: Option[] = [
+  { value: '1', label: '1 · Bypass spawn protection', description: 'Build near spawn, nothing else' },
+  { value: '2', label: '2 · Cheat commands', description: 'Game mode, teleport, give, time and weather' },
+  { value: '3', label: '3 · Moderate players', description: 'Also kick, ban and op other players' },
+  { value: '4', label: '4 · Everything', description: 'Also stop the server and change its settings' }
 ]
 
 export const GROUPS: FieldGroup[] = [
@@ -31,10 +38,10 @@ export const GROUPS: FieldGroup[] = [
         description: 'What new players start in.',
         kind: 'select',
         options: [
-          { value: 'survival', label: 'Survival' },
-          { value: 'creative', label: 'Creative' },
-          { value: 'adventure', label: 'Adventure' },
-          { value: 'spectator', label: 'Spectator' }
+          { value: 'survival', label: 'Survival', description: 'Gather, build and stay alive' },
+          { value: 'creative', label: 'Creative', description: 'Every block, flying, no damage' },
+          { value: 'adventure', label: 'Adventure', description: 'Can’t break or place blocks, for maps' },
+          { value: 'spectator', label: 'Spectator', description: 'Fly through everything and only watch' }
         ]
       },
       { key: 'force-gamemode', label: 'Same game mode for everyone', description: 'Put players back in this game mode each time they join.', kind: 'switch' },
@@ -43,29 +50,29 @@ export const GROUPS: FieldGroup[] = [
         label: 'Difficulty',
         kind: 'segmented',
         options: [
-          { value: 'peaceful', label: 'Peaceful' },
-          { value: 'easy', label: 'Easy' },
-          { value: 'normal', label: 'Normal' },
-          { value: 'hard', label: 'Hard' }
+          { value: 'peaceful', label: 'Peaceful', description: 'No hostile mobs, and health and hunger refill.' },
+          { value: 'easy', label: 'Easy', description: 'Mobs deal less damage, and hunger never takes your last hearts.' },
+          { value: 'normal', label: 'Normal', description: 'The usual game. Starving can take you down to half a heart.' },
+          { value: 'hard', label: 'Hard', description: 'Mobs hit harder, zombies break doors, and starving can kill.' }
         ]
       },
       { key: 'hardcore', label: 'Hardcore', description: 'One life. Players become spectators when they die.', kind: 'switch' },
       { key: 'allow-flight', label: 'Allow flying', description: 'Stops the server kicking players who fly with mods or plugins.', kind: 'switch' },
       { key: 'spawn-protection', label: 'Spawn protection', description: 'Only operators can build this many blocks around spawn. 0 turns it off.', kind: 'number', min: 0, max: 512, unit: 'blocks' },
       // Older versions keep these here; newer ones moved them to game rules.
-      { key: 'pvp', label: 'Players can hurt each other', kind: 'switch' },
+      { key: 'pvp', label: 'Players can hurt each other', description: 'Off, players can’t attack each other.', kind: 'switch' },
       { key: 'allow-nether', label: 'Nether', description: 'Lets players use Nether portals.', kind: 'switch' },
-      { key: 'enable-command-block', label: 'Command blocks', kind: 'switch' },
-      { key: 'spawn-monsters', label: 'Monsters', kind: 'switch' },
-      { key: 'spawn-animals', label: 'Animals', kind: 'switch' },
-      { key: 'spawn-npcs', label: 'Villagers', kind: 'switch' },
-      { key: 'announce-player-achievements', label: 'Announce achievements', kind: 'switch' }
+      { key: 'enable-command-block', label: 'Command blocks', description: 'Lets command blocks run. Many adventure maps need them.', kind: 'switch' },
+      { key: 'spawn-monsters', label: 'Monsters', description: 'Zombies, creepers and other hostile mobs appear.', kind: 'switch' },
+      { key: 'spawn-animals', label: 'Animals', description: 'Cows, sheep, pigs and other animals appear.', kind: 'switch' },
+      { key: 'spawn-npcs', label: 'Villagers', description: 'Villagers live in villages.', kind: 'switch' },
+      { key: 'announce-player-achievements', label: 'Announce achievements', description: 'Tells everyone in chat when a player earns one.', kind: 'switch' }
     ]
   },
   {
     title: 'Players',
     fields: [
-      { key: 'max-players', label: 'How many can join', kind: 'number', min: 1, max: 1000 },
+      { key: 'max-players', label: 'How many can join', description: 'Once it’s full, others see “Server is full”. Operators still get in.', kind: 'number', min: 1, max: 1000 },
       { key: 'white-list', label: 'Only allowed players can join', description: 'Manage the list on the Players page.', kind: 'switch' },
       { key: 'enforce-whitelist', label: 'Remove players taken off the list', description: 'Kicks people as soon as they’re removed, instead of at their next join.', kind: 'switch' },
       { key: 'online-mode', label: 'Check accounts with Mojang', description: 'Keep this on. Turned off, anyone can join with any name, including yours.', kind: 'switch' },
@@ -80,11 +87,11 @@ export const GROUPS: FieldGroup[] = [
       { key: 'hide-online-players', label: 'Hide who’s online', description: 'The server list won’t show player names.', kind: 'switch' },
       { key: 'op-permission-level', label: 'What operators can do', kind: 'select', options: PERMISSION_LEVELS },
       { key: 'function-permission-level', label: 'What datapack functions can do', kind: 'select', options: PERMISSION_LEVELS },
-      { key: 'accepts-transfers', label: 'Accept players sent from other servers', kind: 'switch' },
-      { key: 'prevent-proxy-connections', label: 'Block VPN and proxy connections', kind: 'switch' },
-      { key: 'log-ips', label: 'Record players’ IP addresses in logs', kind: 'switch' },
-      { key: 'chat-spam-threshold-seconds', label: 'Chat spam window', kind: 'number', min: 0, max: 600, unit: 'sec' },
-      { key: 'command-spam-threshold-seconds', label: 'Command spam window', kind: 'number', min: 0, max: 600, unit: 'sec' },
+      { key: 'accepts-transfers', label: 'Accept players sent from other servers', description: 'For networks that move players between servers with /transfer.', kind: 'switch' },
+      { key: 'prevent-proxy-connections', label: 'Block VPN and proxy connections', description: 'Turns away players whose address doesn’t match their Mojang login.', kind: 'switch' },
+      { key: 'log-ips', label: 'Record players’ IP addresses in logs', description: 'Useful against ban dodgers. Off keeps players’ addresses private.', kind: 'switch' },
+      { key: 'chat-spam-threshold-seconds', label: 'Chat spam window', description: 'Players who send too many messages in this time get kicked.', kind: 'number', min: 0, max: 600, unit: 'sec' },
+      { key: 'command-spam-threshold-seconds', label: 'Command spam window', description: 'The same, for commands.', kind: 'number', min: 0, max: 600, unit: 'sec' },
       { key: 'enable-code-of-conduct', label: 'Show a code of conduct', description: 'Players accept it before joining.', kind: 'switch' }
     ]
   },
@@ -92,34 +99,34 @@ export const GROUPS: FieldGroup[] = [
     title: 'World',
     description: 'Most of these only affect new worlds. Make one on the World page.',
     fields: [
-      { key: 'level-name', label: 'World folder', kind: 'text' },
+      { key: 'level-name', label: 'World folder', description: 'Which folder the server loads. A new name makes a new world.', kind: 'text' },
       { key: 'level-seed', label: 'Seed', description: 'Empty means random.', kind: 'mono', placeholder: 'Random' },
       {
         key: 'level-type',
         label: 'World type',
         kind: 'select',
         options: [
-          { value: 'minecraft:normal', label: 'Normal' },
-          { value: 'minecraft:flat', label: 'Superflat' },
-          { value: 'minecraft:large_biomes', label: 'Large biomes' },
-          { value: 'minecraft:amplified', label: 'Amplified' },
-          { value: 'minecraft:single_biome_surface', label: 'Single biome' }
+          { value: 'minecraft:normal', label: 'Normal', description: 'Hills, oceans and caves as usual' },
+          { value: 'minecraft:flat', label: 'Superflat', description: 'Completely flat, good for building' },
+          { value: 'minecraft:large_biomes', label: 'Large biomes', description: 'Each biome is 16 times bigger' },
+          { value: 'minecraft:amplified', label: 'Amplified', description: 'Towering mountains, needs a fast Mac' },
+          { value: 'minecraft:single_biome_surface', label: 'Single biome', description: 'One biome everywhere' }
         ]
       },
-      { key: 'generate-structures', label: 'Villages, temples and other structures', kind: 'switch' },
+      { key: 'generate-structures', label: 'Villages, temples and other structures', description: 'Off makes new land without any buildings.', kind: 'switch' },
       { key: 'generator-settings', label: 'Generator settings', description: 'JSON for custom superflat layers.', kind: 'mono' },
-      { key: 'max-world-size', label: 'World border radius', kind: 'number', min: 1, max: 29999984, unit: 'blocks' },
-      { key: 'initial-enabled-packs', label: 'Data packs on new worlds', kind: 'mono' },
-      { key: 'initial-disabled-packs', label: 'Data packs off on new worlds', kind: 'mono' },
+      { key: 'max-world-size', label: 'World border radius', description: 'How far from the middle players can go.', kind: 'number', min: 1, max: 29999984, unit: 'blocks' },
+      { key: 'initial-enabled-packs', label: 'Data packs on new worlds', description: 'Comma-separated, such as vanilla.', kind: 'mono' },
+      { key: 'initial-disabled-packs', label: 'Data packs off on new worlds', description: 'Comma-separated.', kind: 'mono' },
       {
         key: 'region-file-compression',
         label: 'Region file compression',
         description: 'LZ4 is faster; deflate uses less disk.',
         kind: 'select',
         options: [
-          { value: 'deflate', label: 'Deflate' },
-          { value: 'lz4', label: 'LZ4' },
-          { value: 'none', label: 'None' }
+          { value: 'deflate', label: 'Deflate', description: 'Smallest files (the default)' },
+          { value: 'lz4', label: 'LZ4', description: 'Faster saving and loading, bigger files' },
+          { value: 'none', label: 'None', description: 'Fastest, biggest files' }
         ]
       },
       { key: 'sync-chunk-writes', label: 'Write chunks immediately', description: 'Safer on power loss, slower on slow disks.', kind: 'switch' }
@@ -140,7 +147,7 @@ export const GROUPS: FieldGroup[] = [
         unit: '%'
       },
       { key: 'max-tick-time', label: 'Freeze watchdog', description: 'Stops a frozen server after this long. -1 turns it off.', kind: 'number', min: -1, max: 600000, unit: 'ms' },
-      { key: 'max-chained-neighbor-updates', label: 'Chained block updates limit', kind: 'number', min: -1, max: 100000000 },
+      { key: 'max-chained-neighbor-updates', label: 'Chained block updates limit', description: 'Caps huge redstone chains so they can’t freeze the server. -1 means no cap.', kind: 'number', min: -1, max: 100000000 },
       { key: 'network-compression-threshold', label: 'Compress packets larger than', description: '-1 turns compression off.', kind: 'number', min: -1, max: 65535, unit: 'bytes' },
       { key: 'rate-limit', label: 'Packet rate limit', description: '0 means no limit.', kind: 'number', min: 0, max: 100000, unit: '/sec' },
       { key: 'use-native-transport', label: 'Faster networking', description: 'Uses the operating system’s network code.', kind: 'switch' }
@@ -152,32 +159,32 @@ export const GROUPS: FieldGroup[] = [
       { key: 'server-port', label: 'Port', description: 'Friends add this to the address when it isn’t 25565.', kind: 'number', min: 1024, max: 65535 },
       { key: 'server-ip', label: 'Listen on address', description: 'Leave empty to accept connections on every network.', kind: 'mono', placeholder: 'Every network' },
       { key: 'enable-status', label: 'Show in server lists', description: 'Off, the server looks offline in friends’ lists but they can still join.', kind: 'switch' },
-      { key: 'status-heartbeat-interval', label: 'Status update interval', kind: 'number', min: 0, max: 3600, unit: 'sec' },
+      { key: 'status-heartbeat-interval', label: 'Status update interval', description: 'How often the server list entry refreshes. 0 uses the default.', kind: 'number', min: 0, max: 3600, unit: 'sec' },
       { key: 'enable-query', label: 'Query protocol', description: 'For server-list websites that ask for player counts.', kind: 'switch' },
-      { key: 'query.port', label: 'Query port', kind: 'number', min: 1024, max: 65535 }
+      { key: 'query.port', label: 'Query port', description: 'Usually the same as the game port.', kind: 'number', min: 1024, max: 65535 }
     ]
   },
   {
     title: 'Resource pack',
     description: 'A pack players download when they join, for custom textures or sounds.',
     fields: [
-      { key: 'resource-pack', label: 'Download link', kind: 'mono', placeholder: 'https://' },
+      { key: 'resource-pack', label: 'Download link', description: 'A direct link to the .zip, such as from Modrinth or a file host.', kind: 'mono', placeholder: 'https://' },
       { key: 'resource-pack-sha1', label: 'SHA-1 checksum', description: 'Lets players skip the download when they already have it.', kind: 'mono' },
-      { key: 'resource-pack-id', label: 'Pack ID', kind: 'mono' },
-      { key: 'resource-pack-prompt', label: 'Message when asking', kind: 'text' },
-      { key: 'require-resource-pack', label: 'Players must accept it', kind: 'switch' }
+      { key: 'resource-pack-id', label: 'Pack ID', description: 'A UUID, so players keep the pack between servers.', kind: 'mono' },
+      { key: 'resource-pack-prompt', label: 'Message when asking', description: 'Shown in the prompt players see when they join.', kind: 'text' },
+      { key: 'require-resource-pack', label: 'Players must accept it', description: 'Players who decline are disconnected.', kind: 'switch' }
     ]
   },
   {
     title: 'Remote control',
     description: 'For tools that manage a server from elsewhere. Not needed with this app.',
     fields: [
-      { key: 'enable-rcon', label: 'RCON', kind: 'switch' },
+      { key: 'enable-rcon', label: 'RCON', description: 'Lets other programs send console commands over the network.', kind: 'switch' },
       { key: 'rcon.port', label: 'RCON port', kind: 'number', min: 1024, max: 65535 },
-      { key: 'rcon.password', label: 'RCON password', kind: 'password' },
+      { key: 'rcon.password', label: 'RCON password', description: 'Anyone with it controls the server. Use a long one.', kind: 'password' },
       { key: 'broadcast-rcon-to-ops', label: 'Show RCON commands to operators', kind: 'switch' },
       { key: 'broadcast-console-to-ops', label: 'Show console commands to operators', kind: 'switch' },
-      { key: 'enable-jmx-monitoring', label: 'JMX monitoring', kind: 'switch' }
+      { key: 'enable-jmx-monitoring', label: 'JMX monitoring', description: 'Exposes tick times to Java monitoring tools.', kind: 'switch' }
     ]
   },
   {

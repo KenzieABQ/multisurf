@@ -26,7 +26,6 @@ import {
 } from 'lucide-react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { SUB_TABS, setSubTab, useSubTabs, type SubTabKey } from '@/lib/subtabs'
 import { isPluginKind, type Section, type ServerSummary } from '@shared/types'
 import { ADDON_NOUN, KIND_TECH, STATUS } from '@/lib/status'
 import type { Launcher, View } from '@/lib/useLauncher'
@@ -80,6 +79,10 @@ interface NavItem<T> {
   icon: ReactNode
   shortcut: string
   badge?: ReactNode
+  /** A heading shown above the first item of each group. */
+  group?: string
+  /** One line on what the page is for, in its tooltip. */
+  hint?: string
   /** The page's sections, shown as a tree under it. */
   children?: NavChild[]
   /** Which child is showing, when the page is. */
@@ -97,7 +100,7 @@ export function Sidebar(p: Props) {
   const running = servers.filter((s) => s.state.status === 'running' || s.state.status === 'starting')
 
   return (
-    <aside className="ms-sidebar relative flex h-full w-full flex-col border-r border-tint/[0.11] bg-canvas">
+    <aside className="ms-sidebar relative flex h-full w-full flex-col border-r border-line">
       <NightSky className="absolute inset-x-0 top-0 h-[150px]" />
       <div
         data-tauri-drag-region
@@ -205,14 +208,29 @@ function NavList<T extends string>({
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   return (
     <nav className="relative mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-2" aria-label={label}>
-      {items.map((item) => {
+      {items.map((item, index) => {
         const on = selected === item.id
         const kids = item.children ?? []
         const open = kids.length > 0 && (toggled[item.id] ?? on)
         const childOn = on && kids.some((c) => c.id === item.activeChild)
+        const heading = item.group && item.group !== items[index - 1]?.group ? item.group : null
         return (
           <div key={item.id} className="flex flex-col gap-0.5">
-            <Tip content={item.label} shortcut={item.shortcut} side="right">
+            {heading && <div className="px-2.5 pb-1 pt-4 text-xs font-medium text-fg-3">{heading}</div>}
+            <Tip
+              content={
+                item.hint ? (
+                  <span className="flex max-w-[220px] flex-col gap-0.5">
+                    <span className="font-medium">{item.label}</span>
+                    <span className="text-fg-2">{item.hint}</span>
+                  </span>
+                ) : (
+                  item.label
+                )
+              }
+              shortcut={item.shortcut}
+              side="right"
+            >
               <button
                 onClick={() => {
                   onSelect(item.id)
@@ -280,29 +298,19 @@ function NavList<T extends string>({
   )
 }
 
-/** A page's fixed sections from subtabs.ts, as tree children. */
-function useSections() {
-  const get = useSubTabs()
-  return (key: SubTabKey) => ({
-    children: SUB_TABS[key].map((t) => ({ id: t.value, label: t.label })),
-    activeChild: get(key, SUB_TABS[key][0].value),
-    onChild: (id: string) => setSubTab(key, id)
-  })
-}
-
 function PlayNav(p: Props) {
   const { launcher } = p
   const problems = launcher.lines.some((l) => l.stream === 'launcher' && l.text.startsWith('✖'))
   const installed = launcher.versions?.versions.filter((v) => v.installed).length
-  const sections = useSections()
   const instances = launcher.instances ?? []
   const items: NavItem<View>[] = [
-    { id: 'play', label: 'Play', icon: <Gamepad2 />, shortcut: '⌘1' },
+    { id: 'play', label: 'Play', icon: <Gamepad2 />, shortcut: '⌘1', hint: 'Pick a version or instance and start Minecraft.' },
     {
       id: 'library',
       label: 'Library',
       icon: <Boxes />,
       shortcut: '⌘2',
+      hint: 'Instances: separate game folders with their own mods, worlds and settings.',
       badge: Object.keys(launcher.libraryJobs).length ? (
         <Loader2 className="size-3.5 animate-spin" aria-label="Installing" />
       ) : launcher.instances?.length ? (
@@ -317,21 +325,24 @@ function PlayNav(p: Props) {
       label: 'Discover',
       icon: <Compass />,
       shortcut: '⌘3',
-      ...sections('play:discover')
+      hint: 'Find modpacks, mods, resource packs and shaders.'
     },
     {
       id: 'versions',
       label: 'Versions',
       icon: <Layers />,
       shortcut: '⌘4',
-      badge: installed ? <span className="tabular-nums">{installed}</span> : null,
-      ...sections('play:versions')
+      group: 'Manage',
+      hint: 'Every Minecraft release and snapshot, and which are downloaded.',
+      badge: installed ? <span className="tabular-nums">{installed}</span> : null
     },
     {
       id: 'files',
       label: 'Files',
       icon: <FolderOpen />,
       shortcut: '⌘5',
+      group: 'Manage',
+      hint: 'Worlds, screenshots, mods and logs in the game folders.',
       children: instances.length
         ? [
             { id: 'game:default', label: 'Game folder' },
@@ -349,18 +360,21 @@ function PlayNav(p: Props) {
       label: 'Console',
       icon: <SquareTerminal />,
       shortcut: '⌘6',
+      group: 'Manage',
+      hint: 'What the game prints while it runs, and crash reports.',
       badge: launcher.game.running ? (
         <span className="size-1.5 rounded-full bg-success" aria-label="Game is running" />
       ) : problems ? (
         <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" />
-      ) : null,
-      ...sections('play:console')
+      ) : null
     },
     {
       id: 'accounts',
       label: 'Accounts',
       icon: <Users />,
       shortcut: '⌘7',
+      group: 'Manage',
+      hint: 'Microsoft and offline players, and their skins.',
       badge: launcher.store.profiles.length ? <span className="tabular-nums">{launcher.store.profiles.length}</span> : null
     }
   ]
@@ -371,27 +385,27 @@ function PlayNav(p: Props) {
 function ServerNav(p: Props & { server: ServerSummary }) {
   const { server } = p
   const addons = ADDON_NOUN[server.config.kind]
-  const sections = useSections()
   // Files and settings hold everything about a server, so they need Admin on another Mac.
   const admin = useAccess().can('admin')
   const items: NavItem<Section>[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutGrid />, shortcut: '⌘1' },
+    { id: 'overview', label: 'Overview', icon: <LayoutGrid />, shortcut: '⌘1', hint: 'Start and stop, how to join, and how the server is doing.' },
     {
       id: 'console',
       label: 'Console',
       icon: <SquareTerminal />,
       shortcut: '⌘2',
-      badge: server.state.problem ? <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" /> : null,
-      ...sections('server:console')
+      hint: 'The live log, and a box to type server commands.',
+      badge: server.state.problem ? <span className="size-1.5 rounded-full bg-danger" aria-label="Has a problem" /> : null
     },
     {
       id: 'players',
       label: 'Players',
       icon: <Users />,
       shortcut: '⌘3',
+      hint: 'Who is online, operators, the whitelist and bans.',
       badge: server.players.online.length ? <span className="tabular-nums">{server.players.online.length}</span> : null
     },
-    { id: 'world', label: 'World', icon: <Globe2 />, shortcut: '⌘4' },
+    { id: 'world', label: 'World', icon: <Globe2 />, shortcut: '⌘4', group: 'Content', hint: 'The map: seed, difficulty, game rules, or a fresh world.' },
     ...(addons
       ? [
           {
@@ -399,21 +413,23 @@ function ServerNav(p: Props & { server: ServerSummary }) {
             label: addons.title,
             icon: isPluginKind(server.config.kind) ? <Puzzle /> : <Blocks />,
             shortcut: '⌘5',
-            ...sections('server:addons')
+            group: 'Content',
+            hint: `Install, update and turn off ${addons.title.toLowerCase()}.`
           }
         ]
       : []),
-    { id: 'backups', label: 'Backups', icon: <Archive />, shortcut: '⌘6' },
-    { id: 'network', label: 'Network', icon: <Network />, shortcut: '⌘7' },
+    { id: 'backups', label: 'Backups', icon: <Archive />, shortcut: '⌘6', group: 'Content', hint: 'Copies of the world to roll back to.' },
+    { id: 'network', label: 'Network', icon: <Network />, shortcut: '⌘7', group: 'Setup', hint: 'Let friends outside your Wi-Fi join: tunnels and port forwarding.' },
     ...(admin
       ? [
-          { id: 'files' as const, label: 'Files', icon: <FolderOpen />, shortcut: '⌘8' },
+          { id: 'files' as const, label: 'Files', icon: <FolderOpen />, shortcut: '⌘8', group: 'Setup', hint: 'Everything in the server folder, with an editor.' },
           {
             id: 'settings' as const,
             label: 'Server settings',
             icon: <Settings2 />,
             shortcut: '⌘,',
-            ...sections('server:settings')
+            group: 'Setup',
+            hint: 'Name, version, memory, Java and server.properties.'
           }
         ]
       : [])

@@ -14,6 +14,7 @@ import { useJoinServer } from '@/components/ServerPlay'
 import { Sidebar, type Mode } from '@/components/Sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { isTauri } from '@/lib/api'
+import { announceUpdated } from '@/lib/updates'
 import { resolvedTheme, useAppearance } from '@/lib/appearance'
 import { useEngineStatus } from '@/lib/engine-status'
 import { setTarget, useAccess, useTarget } from '@/lib/remote'
@@ -72,6 +73,10 @@ const SERVER_KEYS: Record<string, Section> = {
 
 export default function App() {
   const launcher = useLauncher()
+  const version = launcher.system?.launcherVersion
+  useEffect(() => {
+    if (isTauri) announceUpdated(version)
+  }, [version])
   const engine = useEngineStatus()
   const [mode, setMode] = useState<Mode>(() => {
     const start = getPrefs().startIn
@@ -438,13 +443,26 @@ function Shell({ launcher, mode, onMode }: { launcher: Launcher; mode: Mode; onM
       <OverlayHosts />
       <Toaster
         theme={resolvedTheme(appearance)}
-        position="bottom-center"
-        gap={8}
+        position="top-right"
+        offset={{ top: 'calc(var(--titlebar-h) + 6px)', right: 16 }}
+        gap={10}
+        visibleToasts={4}
+        closeButton
+        swipeDirections={['right']}
         toastOptions={{
           classNames: {
             toast:
-              '!bg-menu !border-0 !shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_12px_32px_var(--drop-strong)] !text-fg !font-sans !text-base !py-3 !px-4 !rounded-[12px] !w-auto !min-w-0 !mx-auto',
-            error: '!text-danger'
+              'ms-toast !bg-menu !border-0 !shadow-[0_0_0_1px_var(--color-line-strong),0_18px_44px_var(--drop-strong)] !text-fg !font-sans !text-base !py-3 !pl-4 !pr-9 !rounded-[14px] !w-[340px] !items-start !gap-2.5',
+            title: '!text-base !font-semibold !leading-snug',
+            description: '!text-sm !text-fg-2 !leading-snug !mt-0.5',
+            actionButton: '!bg-accent !text-on-accent !h-7 !rounded-[7px] !px-2.5 !text-sm !font-medium !self-center',
+            cancelButton: '!bg-fill-strong !text-fg !h-7 !rounded-[7px] !px-2.5 !text-sm !font-medium !self-center',
+            closeButton: '!bg-transparent !border-0 !text-fg-3 hover:!text-fg hover:!bg-hover',
+            icon: '!mt-0.5',
+            error: '[&_[data-icon]]:!text-danger',
+            success: '[&_[data-icon]]:!text-success',
+            warning: '[&_[data-icon]]:!text-warning',
+            info: '[&_[data-icon]]:!text-info'
           }
         }}
       />

@@ -40,7 +40,12 @@ const RELAYED_GAME_HOSTS = new Set([
   'api.spiget.org',
   'cdn.spiget.org',
   'api.purpurmc.org',
-  'hub.spigotmc.org'
+  'hub.spigotmc.org',
+  'api.mojang.com',
+  'sessionserver.mojang.com',
+  'textures.minecraft.net',
+  'api.minecraftservices.com',
+  'mc-heads.net'
 ])
 
 /** Mirror URLs for the same file, best first. Empty when there's no mirror. The relay

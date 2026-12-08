@@ -26,6 +26,66 @@ const JAVA_OFFERS = [
   { major: 8, x64: true, for: 'Minecraft 1.12.2 and older, which only run on Intel Java (through Rosetta 2)' }
 ]
 
+const WINDOW_PRESETS = [
+  { w: 1280, h: 720, note: 'HD, comfortable on a laptop' },
+  { w: 1600, h: 900, note: 'A bit bigger' },
+  { w: 1920, h: 1080, note: 'Full HD, for a larger display' },
+  { w: 2560, h: 1440, note: 'For a big external display' }
+]
+
+/** How the game window opens: Minecraft's own size, fullscreen, a common size or a custom one. */
+function WindowRow({ settings, set }: { settings: { windowWidth?: number | null; windowHeight?: number | null; fullscreen?: boolean }; set: (p: { windowWidth?: number | null; windowHeight?: number | null; fullscreen?: boolean }) => void }) {
+  const w = settings.windowWidth ?? 0
+  const h = settings.windowHeight ?? 0
+  const preset = WINDOW_PRESETS.find((p) => p.w === w && p.h === h)
+  const [custom, setCustom] = useState(false)
+  const value = settings.fullscreen ? 'fullscreen' : custom || (!preset && (w || h)) ? 'custom' : preset ? `${preset.w}x${preset.h}` : 'auto'
+  const choose = (v: string) => {
+    setCustom(v === 'custom')
+    if (v === 'auto') set({ fullscreen: false, windowWidth: null, windowHeight: null })
+    else if (v === 'fullscreen') set({ fullscreen: true })
+    else if (v === 'custom') set({ fullscreen: false, windowWidth: w || 1280, windowHeight: h || 720 })
+    else {
+      const [pw, ph] = v.split('x').map(Number)
+      set({ fullscreen: false, windowWidth: pw, windowHeight: ph })
+    }
+  }
+  return (
+    <>
+      <Row
+        label="Game window"
+        description={
+          value === 'fullscreen'
+            ? 'Fills the screen. Press F11 in the game to switch back to a window.'
+            : value === 'auto'
+              ? 'Minecraft picks the size (854 × 480). Drag the window corner to resize it.'
+              : 'The size the window opens at. You can still resize it in the game.'
+        }
+      >
+        <Select
+          className="w-[200px]"
+          aria-label="Game window"
+          value={value}
+          onValueChange={choose}
+          options={[
+            { value: 'auto', label: 'Minecraft’s default', description: 'A small 854 × 480 window' },
+            { value: 'fullscreen', label: 'Fullscreen', description: 'The whole screen, no window' },
+            ...WINDOW_PRESETS.map((p) => ({ value: `${p.w}x${p.h}`, label: `${p.w} × ${p.h}`, description: p.note })),
+            { value: 'custom', label: 'Custom size…', description: 'Type a width and height' }
+          ]}
+        />
+      </Row>
+      {value === 'custom' && (
+        <Row label="Custom size" description="Width × height, in pixels.">
+          <NumberField aria-label="Width" value={w} min={320} max={7680} step={10} onChange={(v) => set({ windowWidth: v || null })} commitOnBlur />
+          <span className="text-fg-3">×</span>
+          <NumberField aria-label="Height" value={h} min={240} max={4320} step={10} onChange={(v) => set({ windowHeight: v || null })} commitOnBlur />
+        </Row>
+      )}
+    </>
+  )
+}
+
 function SliderRow({ label, description, value, min, max, step, format, onChange }: {
   label: string
   description?: ReactNode
@@ -104,14 +164,7 @@ export function GameSection() {
               Choose…
             </Button>
           </Row>
-          <Row label="Window size" description="Leave at 0 to let Minecraft decide.">
-            <NumberField aria-label="Width" value={settings.windowWidth ?? 0} min={0} max={7680} step={10} onChange={(v) => set({ windowWidth: v || null })} commitOnBlur />
-            <span className="text-fg-3">×</span>
-            <NumberField aria-label="Height" value={settings.windowHeight ?? 0} min={0} max={4320} step={10} onChange={(v) => set({ windowHeight: v || null })} commitOnBlur />
-          </Row>
-          <Row label="Fullscreen" description="Start Minecraft in fullscreen. F11 switches back in the game.">
-            <Switch checked={!!settings.fullscreen} onCheckedChange={(v) => set({ fullscreen: v })} aria-label="Fullscreen" />
-          </Row>
+          <WindowRow settings={settings} set={set} />
           <Row label="Snapshots on the Play page" description="Offer the latest snapshot next to the latest release.">
             <Switch checked={settings.showSnapshots} onCheckedChange={(v) => set({ showSnapshots: v })} aria-label="Snapshots on the Play page" />
           </Row>

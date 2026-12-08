@@ -3,7 +3,8 @@ import { Check, ChevronDown, ChevronsUpDown, ChevronUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface SelectProps {
-  options: { value: string; label: string }[]
+  /** A description shows under an option's name in the open menu, to say what choosing it does. */
+  options: { value: string; label: string; description?: string }[]
   value: string | undefined
   onValueChange: (value: string) => void
   className?: string
@@ -18,7 +19,7 @@ export function Select({ options, value, onValueChange, className, disabled, 'ar
       <SelectPrimitive.Trigger
         aria-label={label}
         className={cn(
-          'inline-flex h-8 items-center justify-between gap-2 rounded-[var(--radius-control)] bg-fill pl-3 pr-2 text-left text-base text-fg outline-none transition-colors hover:bg-fill-strong focus-visible:outline-2 focus-visible:outline-accent/70 disabled:opacity-40 data-[state=open]:bg-fill-strong',
+          'inline-flex h-8 items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--btn-bg)] pl-3 pr-2 text-left text-base text-fg shadow-[inset_0_1px_0_var(--btn-highlight),inset_0_0_0_1px_var(--btn-edge)] outline-none transition-colors hover:bg-[var(--btn-bg-hover)] focus-visible:outline-2 focus-visible:outline-accent/70 disabled:opacity-40 data-[state=open]:bg-[var(--btn-bg-hover)]',
           className
         )}
       >
@@ -33,7 +34,7 @@ export function Select({ options, value, onValueChange, className, disabled, 'ar
         <SelectPrimitive.Content
           position="popper"
           sideOffset={4}
-          className="z-50 max-h-[min(360px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] animate-pop-in overflow-hidden rounded-[var(--radius-menu)] bg-menu p-1 shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.14),0_16px_40px_var(--drop-strong)]"
+          className="z-50 max-h-[min(360px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[360px] overflow-hidden rounded-[var(--radius-menu)] bg-menu p-1 shadow-[0_0_0_1px_var(--color-line-strong),0_16px_40px_var(--drop-strong)]"
         >
           <SelectPrimitive.ScrollUpButton className="flex h-6 items-center justify-center text-fg-2">
             <ChevronUp className="size-3.5" />
@@ -43,12 +44,16 @@ export function Select({ options, value, onValueChange, className, disabled, 'ar
               <SelectPrimitive.Item
                 key={o.value}
                 value={o.value}
-                className="relative flex h-8 items-center rounded-[7px] pl-8 pr-3 text-base text-fg outline-none data-[highlighted]:bg-tint/[0.09]"
+                className={cn(
+                  'relative flex flex-col justify-center rounded-[7px] pl-8 pr-3 text-base text-fg outline-none transition-colors data-[highlighted]:bg-tint/[0.09]',
+                  o.description ? 'min-h-8 py-1.5' : 'h-8'
+                )}
               >
-                <SelectPrimitive.ItemIndicator className="absolute left-2.5">
+                <SelectPrimitive.ItemIndicator className="absolute left-2.5 top-1/2 -translate-y-1/2">
                   <Check className="size-3.5" />
                 </SelectPrimitive.ItemIndicator>
                 <SelectPrimitive.ItemText>{o.label}</SelectPrimitive.ItemText>
+                {o.description && <span className="mt-0.5 text-sm leading-snug text-fg-3">{o.description}</span>}
               </SelectPrimitive.Item>
             ))}
           </SelectPrimitive.Viewport>

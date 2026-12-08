@@ -43,15 +43,13 @@ async fn uuid_for(http: &reqwest::Client, player: &str) -> Result<Option<String>
     struct Profile {
         id: String,
     }
-    let res = http
-        .get(format!("https://api.mojang.com/users/profiles/minecraft/{player}"))
-        .timeout(Duration::from_secs(10))
-        .send()
-        .await?;
-    let uuid = match res.status().as_u16() {
-        200 => Some(res.json::<Profile>().await?.id.to_ascii_lowercase()),
-        204 | 404 => None,
-        code => return Err(Error::msg(format!("Mojang answered {code}"))),
+    // Through mirrors::send: the relay when Mojang is blocked.
+    let url = format!("https://api.mojang.com/users/profiles/minecraft/{player}");
+    let uuid = match crate::mirrors::send(&url, |u| http.get(u).timeout(Duration::from_secs(10))).await {
+        Ok(res) if res.status().as_u16() == 204 => None,
+        Ok(res) => Some(res.json::<Profile>().await?.id.to_ascii_lowercase()),
+        Err(e) if e.to_string().contains("404") => None,
+        Err(e) => return Err(e),
     };
     NAMES.lock().unwrap().get_or_insert_with(HashMap::new).insert(key, (uuid.clone(), SystemTime::now()));
     Ok(uuid)
@@ -68,12 +66,11 @@ async fn download(http: &reqwest::Client, uuid: &str) -> Result<Option<Vec<u8>>>
     struct Profile {
         properties: Vec<Property>,
     }
-    let res = http
-        .get(format!("https://sessionserver.mojang.com/session/minecraft/profile/{uuid}"))
-        .timeout(Duration::from_secs(10))
-        .send()
-        .await?;
-    if !res.status().is_success() {
+    let url = format!("https://sessionserver.mojang.com/session/minecraft/profile/{uuid}");
+    let Ok(res) = crate::mirrors::send(&url, |u| http.get(u).timeout(Duration::from_secs(10))).await else {
+        return Ok(None);
+    };
+    if res.status().as_u16() == 204 {
         return Ok(None);
     }
     let profile: Profile = res.json().await?;
@@ -86,13 +83,29 @@ async fn download(http: &reqwest::Client, uuid: &str) -> Result<Option<Vec<u8>>>
     if !url.starts_with("https://textures.minecraft.net/") {
         return Ok(None);
     }
-    let png = http.get(url).timeout(Duration::from_secs(10)).send().await?.error_for_status()?.bytes().await?.to_vec();
+    let png = crate::mirrors::send(&url, |u| http.get(u).timeout(Duration::from_secs(10))).await?.bytes().await?.to_vec();
     Ok(crate::brand::image_type(&png).filter(|t| *t == "image/png").map(|_| png))
 }
 
 /// A player's skin texture as PNG, or None when the name isn't a Minecraft player
 /// or they use a default skin.
 pub async fn skin(http: &reqwest::Client, player: &str) -> Result<Option<Vec<u8>>> {
+    match from_mojang(http, player).await {
+        Ok(found) => Ok(found),
+        // Mojang refuses or is blocked (it also turns away the relay): mc-heads.net serves
+        // the same skin textures, and the relay can reach it.
+        Err(e) => from_mirror(http, player).await.map_err(|_| e),
+    }
+}
+
+async fn from_mirror(http: &reqwest::Client, player: &str) -> Result<Option<Vec<u8>>> {
+    let Some(id) = as_uuid(player).or_else(|| valid_name(player).then(|| player.to_string())) else { return Ok(None) };
+    let url = format!("https://mc-heads.net/skin/{id}");
+    let png = crate::mirrors::send(&url, |u| http.get(u).timeout(Duration::from_secs(10))).await?.bytes().await?.to_vec();
+    Ok(crate::brand::image_type(&png).filter(|t| *t == "image/png").map(|_| png))
+}
+
+async fn from_mojang(http: &reqwest::Client, player: &str) -> Result<Option<Vec<u8>>> {
     let Some(uuid) = uuid_for(http, player).await? else { return Ok(None) };
     let file = app_data_dir().join("skins").join(format!("{uuid}.png"));
     if let Ok(meta) = tokio::fs::metadata(&file).await {

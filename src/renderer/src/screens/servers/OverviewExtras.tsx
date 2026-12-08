@@ -225,7 +225,7 @@ export function GettingStarted({ server, facts, onNavigate }: { server: ServerSu
       </div>
       <ul className="flex flex-col gap-1">
         {steps.map((step) => (
-          <li key={step.title} className={cn('flex items-center gap-3 rounded-[10px] px-3 py-2', step.done ? 'opacity-55' : 'bg-tint/[0.035]')}>
+          <li key={step.title} className={cn('flex items-center gap-3 rounded-[10px] px-3 py-2', step.done ? 'opacity-55' : 'card')}>
             {step.done ? (
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success text-canvas">
                 <Check className="size-3" strokeWidth={3.5} />

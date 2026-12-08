@@ -112,28 +112,41 @@ export function BackupsPage({ server, controls }: { server: ServerSummary; contr
         </Locked>
       </Section>
 
-      <Section title="Saved backups" description={backups?.length ? `${backups.length} ${backups.length === 1 ? 'backup' : 'backups'}, newest first. Right-click one for more.` : undefined}>
+      <Section
+        title="Saved backups"
+        description={
+          backups?.length
+            ? `${backups.length} ${backups.length === 1 ? 'backup' : 'backups'}, ${formatBytes(backups.reduce((n, b) => n + b.sizeBytes, 0))} in all. Restoring replaces the world${stopped ? '' : ' once the server is stopped'}, and backs up the current one first.`
+            : undefined
+        }
+      >
         {backups && backups.length === 0 ? (
           <Empty icon={<Archive />} title="No backups yet">
             Back up now, or turn on automatic backups. The app also backs up by itself before replacing a world.
           </Empty>
         ) : (
-          <ul className="-mx-1.5">
+          <ul className="ms-group divide-y divide-separator overflow-hidden rounded-[12px]">
             {backups?.map((b) => (
               <li
                 key={b.file}
-                className="group flex h-11 items-center gap-3 rounded-md px-2 hover:bg-hover"
+                className="group flex min-h-14 items-center gap-3 px-4 py-2 transition-colors hover:bg-hover"
                 onContextMenu={(e) => menu(e, b)}
                 onDoubleClick={() => admin && void restore(b)}
               >
                 <ArchiveRestore className="size-4 shrink-0 text-fg-3" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate">{formatWhen(b.createdAt)}</div>
-                  <div className="truncate text-sm text-fg-3">{REASON[b.reason]}</div>
+                  <div className="truncate font-medium">{formatWhen(b.createdAt)}</div>
+                  <div className="truncate text-sm text-fg-2">{REASON[b.reason]}</div>
                 </div>
                 <span className="text-sm tabular-nums text-fg-3">{formatBytes(b.sizeBytes)}</span>
-                <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                  <Button size="sm" onClick={() => restore(b)} disabled={busy !== null || !admin}>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                    onClick={() => restore(b)}
+                    disabled={busy !== null || !admin}
+                    tip={stopped ? 'Replace the world with this backup' : 'Stop the server first'}
+                  >
                     {busy === `restore-${b.file}` && <Loader2 className="animate-spin" />}
                     Restore…
                   </Button>

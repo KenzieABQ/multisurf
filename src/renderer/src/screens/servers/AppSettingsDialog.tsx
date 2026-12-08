@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Coffee, FlaskConical, Folder, Loader2, Gamepad2, Globe, HardDrive, Info, Keyboard, Laptop, Monitor, Moon, Palette, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
+import { CircleArrowUp, Coffee, FlaskConical, Folder, Loader2, Gamepad2, Globe, HardDrive, Info, Keyboard, Laptop, Monitor, Moon, Palette, RotateCcw, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AppSettings } from '@shared/types'
 import { AppIcon, Wordmark } from '@/components/chrome'
@@ -8,20 +8,21 @@ import { confirmed } from '@/components/overlays'
 import { Group, Row } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { NumberField } from '@/components/ui/number-field'
-import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
-import { ACCENTS, DEFAULTS as APPEARANCE_DEFAULTS, setAppearance, useAppearance, type AccentId, type Appearance } from '@/lib/appearance'
+import { ACCENTS, DEFAULTS as APPEARANCE_DEFAULTS, getAppearance, setAppearance, useAppearance, type AccentId, type Appearance } from '@/lib/appearance'
+import { Select } from '@/components/ui/select'
+import { Changelog } from '@/components/Changelog'
 import { setPrefs, usePrefs } from '@/lib/prefs'
 import { useData } from '@/lib/hooks'
 import { useLauncherContext } from '@/lib/launcher-context'
-import { syncAutoUpdate, useUpdates } from '@/lib/updates'
+import { onShowReleaseNotes, syncAutoUpdate, useUpdates } from '@/lib/updates'
 import { isTauri } from '@/lib/api'
 import { cn, errorMessage } from '@/lib/utils'
 import { JavaSection, GameSection } from '../LauncherSettings'
 import { RemoteSection } from './RemoteSection'
 import { PlayitLogo } from './TunnelSection'
 
-type SectionId = 'general' | 'game' | 'java' | 'appearance' | 'shortcuts' | 'playit' | 'remote' | 'storage' | 'labs' | 'about'
+type SectionId = 'general' | 'game' | 'java' | 'appearance' | 'shortcuts' | 'playit' | 'remote' | 'storage' | 'updates' | 'labs' | 'about'
 
 interface SectionDef {
   id: SectionId
@@ -29,20 +30,26 @@ interface SectionDef {
   icon: ReactNode
   /** Extra words the search box matches, so "dark" finds Appearance. */
   keywords: string
+  /** The heading it's listed under in the sidebar. */
+  group: 'App' | 'Play' | 'Servers' | 'Multisurf'
+  /** One line under the page's title, saying what's in it. */
+  blurb: string
 }
 
 const SECTIONS: SectionDef[] = [
-  { id: 'general', label: 'General', icon: <SlidersHorizontal />, keywords: 'login startup menu bar tray sleep awake open start page confirm stop players' },
-  { id: 'game', label: 'Game', icon: <Gamepad2 />, keywords: 'memory ram xmx xms game folder directory window size resolution fullscreen minimize hide console downloads parallel play launcher' },
-  { id: 'java', label: 'Java', icon: <Coffee />, keywords: 'java jdk jre runtime temurin download arguments jvm flags lwjgl arm64 rosetta' },
-  { id: 'appearance', label: 'Appearance', icon: <Palette />, keywords: 'theme dark light system color scheme accent colour text size zoom contrast motion animation sidebar art landscape console colors' },
-  { id: 'shortcuts', label: 'Keyboard shortcuts', icon: <Keyboard />, keywords: 'keys keybindings hotkeys' },
-  { id: 'playit', label: 'playit.gg', icon: <Globe />, keywords: 'tunnel public address account link unlink' },
-  { id: 'remote', label: 'Remote access', icon: <Laptop />, keywords: 'other mac laptop control invite pair connect device role admin moderator viewer share remote' },
-  { id: 'storage', label: 'Storage', icon: <HardDrive />, keywords: 'data folder finder disk location' },
-  { id: 'labs', label: 'Labs', icon: <FlaskConical />, keywords: 'experimental experiments beta preview new look spruce redesign green' },
-  { id: 'about', label: 'About', icon: <Info />, keywords: 'version electron' }
+  { id: 'general', group: 'App', label: 'General', icon: <SlidersHorizontal />, blurb: 'Starting up, the menu bar, and what happens while servers run.', keywords: 'login startup menu bar tray sleep awake open start page confirm stop players' },
+  { id: 'appearance', group: 'App', label: 'Appearance', icon: <Palette />, blurb: 'Light or dark, accent color, text size and the console’s look.', keywords: 'theme dark light system color scheme accent colour text size zoom contrast motion animation sidebar art landscape console colors' },
+  { id: 'shortcuts', group: 'App', label: 'Keyboard shortcuts', icon: <Keyboard />, blurb: 'Every shortcut in the app.', keywords: 'keys keybindings hotkeys' },
+  { id: 'game', group: 'Play', label: 'Game', icon: <Gamepad2 />, blurb: 'Memory, the game window, downloads and the game folder.', keywords: 'memory ram xmx xms game folder directory window size resolution fullscreen minimize hide console downloads parallel play launcher' },
+  { id: 'java', group: 'Play', label: 'Java', icon: <Coffee />, blurb: 'Which Java runs the game, and the Java versions on this Mac.', keywords: 'java jdk jre runtime temurin download arguments jvm flags lwjgl arm64 rosetta' },
+  { id: 'playit', group: 'Servers', label: 'playit.gg', icon: <Globe />, blurb: 'Addresses that work from anywhere, without router changes.', keywords: 'tunnel public address account link unlink' },
+  { id: 'remote', group: 'Servers', label: 'Remote access', icon: <Laptop />, blurb: 'Let your other Macs manage this Mac’s servers, or manage theirs.', keywords: 'other mac laptop control invite pair connect device role admin moderator viewer share remote' },
+  { id: 'updates', group: 'Multisurf', label: 'Updates', icon: <CircleArrowUp />, blurb: 'New versions of Multisurf and what changed in them.', keywords: 'update upgrade version new release notes changelog whats new automatic' },
+  { id: 'storage', group: 'Multisurf', label: 'Storage', icon: <HardDrive />, blurb: 'Where Multisurf keeps servers, backups and game files.', keywords: 'data folder finder disk location' },
+  { id: 'labs', group: 'Multisurf', label: 'Labs', icon: <FlaskConical />, blurb: 'Experiments you can try early.', keywords: 'experimental experiments beta preview new look spruce redesign green' },
+  { id: 'about', group: 'Multisurf', label: 'About', icon: <Info />, blurb: '', keywords: 'version electron' }
 ]
+const GROUPS = ['App', 'Play', 'Servers', 'Multisurf'] as const
 
 // Opened from the sidebar and the app menu, so its state lives outside React.
 let open: SectionId | null = null
@@ -52,6 +59,7 @@ const setOpen = (value: SectionId | null) => {
   listeners.forEach((l) => l())
 }
 export const openAppSettings = (section: SectionId = 'general') => setOpen(section)
+onShowReleaseNotes(() => openAppSettings('updates'))
 export const useAppSettingsOpen = () =>
   useSyncExternalStore(
     (l) => {
@@ -99,10 +107,10 @@ export function AppSettingsDialog({ serverId }: { serverId: string | null }) {
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-[var(--scrim)]" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 flex h-[min(640px,calc(100vh-64px))] w-[min(880px,calc(100vw-64px))] -translate-x-1/2 -translate-y-1/2 animate-pop-in overflow-hidden rounded-[16px] bg-canvas shadow-[0_0_0_0.5px_rgb(var(--tint-rgb)/0.16),0_30px_80px_var(--drop-strong)]"
+          className="fixed left-1/2 top-1/2 z-50 flex h-[min(680px,calc(100vh-64px))] w-[min(920px,calc(100vw-64px))] -translate-x-1/2 -translate-y-1/2 animate-pop-in overflow-hidden rounded-[16px] bg-canvas shadow-[0_0_0_1px_var(--color-line-strong),0_30px_80px_var(--drop-strong)]"
         >
-          <nav className="flex w-[220px] shrink-0 flex-col gap-0.5 bg-tint/[0.03] p-3" aria-label="Settings sections">
-            <label className="mb-2 flex h-8 items-center gap-2 rounded-[var(--radius-control)] bg-fill px-2.5 text-fg-3 focus-within:bg-fill-strong">
+          <nav className="flex w-[230px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-line bg-sidebar p-3" aria-label="Settings sections">
+            <label className="mb-1 flex h-8 shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-fill px-2.5 text-fg-3 transition-colors focus-within:bg-fill-strong">
               <Search className="size-3.5 shrink-0" />
               <input
                 value={query}
@@ -112,38 +120,58 @@ export function AppSettingsDialog({ serverId }: { serverId: string | null }) {
                 className="min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-3"
               />
             </label>
-            {matches.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setOpen(s.id)}
-                aria-current={s.id === current.id ? 'page' : undefined}
-                className={cn(
-                  'flex h-8 items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 text-left text-base transition-colors [&_svg]:size-4',
-                  s.id === current.id ? 'bg-selected text-fg' : 'text-fg-2 hover:bg-hover hover:text-fg'
-                )}
-              >
-                <span className="flex size-4 items-center justify-center text-fg-3">{s.icon}</span>
-                {s.label}
-              </button>
-            ))}
+            {GROUPS.map((g) => {
+              const items = matches.filter((s) => s.group === g)
+              if (!items.length) return null
+              return (
+                <div key={g} className="flex flex-col gap-0.5">
+                  {g !== 'App' && <div className="px-2.5 pb-1 pt-4 text-xs font-medium text-fg-3">{g}</div>}
+                  {g === 'App' && <div className="h-2" />}
+                  {items.map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={() => setOpen(s.id)}
+                      aria-current={s.id === current.id ? 'page' : undefined}
+                      className={cn(
+                        'flex h-8 shrink-0 items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 text-left text-base transition-colors [&_svg]:size-4',
+                        s.id === current.id ? 'bg-selected font-medium text-fg' : 'text-fg-2 hover:bg-hover hover:text-fg'
+                      )}
+                    >
+                      <span className={cn('flex size-4 items-center justify-center', s.id === current.id ? 'text-fg' : 'text-fg-3')}>{s.icon}</span>
+                      {s.label}
+                      {s.id === 'updates' && <UpdateDot />}
+                    </button>
+                  ))}
+                </div>
+              )
+            })}
             {matches.length === 0 && <p className="px-2.5 py-2 text-sm text-fg-3">No settings match “{query}”.</p>}
           </nav>
 
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="flex h-[52px] shrink-0 items-center justify-between gap-4 pl-8 pr-3">
+            <header className="flex h-[52px] shrink-0 items-center justify-between gap-4 border-b border-line pl-8 pr-3">
               <DialogPrimitive.Title className="flex items-center gap-1.5 text-base">
                 <span className="text-fg-3">Settings</span>
                 <span className="text-fg-3">/</span>
                 <span className="font-medium text-fg">{current.label}</span>
               </DialogPrimitive.Title>
+              <span className="flex-1" />
+              {current.id === 'appearance' && (
+                <Button variant="ghost" size="sm" onClick={() => setAppearance({ ...APPEARANCE_DEFAULTS, newLook: getAppearance().newLook })}>
+                  <RotateCcw />
+                  Restore defaults
+                </Button>
+              )}
               <DialogPrimitive.Close asChild>
                 <Button variant="ghost" size="icon-sm" tip="Close" shortcut="esc" aria-label="Close settings">
                   <X />
                 </Button>
               </DialogPrimitive.Close>
             </header>
-            <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-1">
+            <div ref={contentRef} key={current.id} className="min-h-0 flex-1 animate-page-in overflow-y-auto px-8 pb-10 pt-5">
+              {current.blurb && <p className="mb-1 px-0.5 text-sm text-fg-2">{current.blurb}</p>}
               {current.id === 'general' && <GeneralSection />}
+              {current.id === 'updates' && <UpdatesSection />}
               {current.id === 'game' && <GameSection />}
               {current.id === 'java' && <JavaSection />}
               {current.id === 'appearance' && <AppearanceSection />}
@@ -163,7 +191,7 @@ export function AppSettingsDialog({ serverId }: { serverId: string | null }) {
 
 function Heading({ title, description }: { title: string; description?: string }) {
   return (
-    <div className="mb-2.5 mt-7 px-0.5 first:mt-2">
+    <div className="mb-2.5 mt-8 px-0.5 first:mt-4">
       <h3 className="text-base font-semibold">{title}</h3>
       {description && <p className="mt-0.5 text-sm text-fg-3">{description}</p>}
     </div>
@@ -186,14 +214,15 @@ function GeneralSection() {
       <Heading title="Opening Multisurf" />
       <Group>
         <Row label="Open to" description="Which half of the app shows when Multisurf opens.">
-          <Segmented
-            label="Open to"
+          <Select
+            aria-label="Open to"
+            className="w-[200px]"
             value={prefs.startIn}
             onValueChange={(v) => setPrefs({ startIn: v as typeof prefs.startIn })}
             options={[
-              { value: 'last', label: 'Where I left off' },
-              { value: 'play', label: 'Play' },
-              { value: 'servers', label: 'Servers' }
+              { value: 'last', label: 'Where I left off', description: 'The half and page you had open last time.' },
+              { value: 'play', label: 'Play', description: 'Always start on the game side.' },
+              { value: 'servers', label: 'Servers', description: 'Always start on your servers.' }
             ]}
           />
         </Row>
@@ -226,7 +255,7 @@ function GeneralSection() {
 const SIZES = [
   { value: '0.8', label: '80%' },
   { value: '0.9', label: '90%' },
-  { value: '1', label: '100%' },
+  { value: '1', label: '100% (default)' },
   { value: '1.1', label: '110%' },
   { value: '1.2', label: '120%' },
   { value: '1.3', label: '130%' }
@@ -269,7 +298,7 @@ function AppearanceSection() {
       <Heading title="Interface" />
       <Group>
         <Row label="Text size" description="Scales the whole window: text, controls and spacing.">
-          <Segmented label="Text size" value={size} options={SIZES} onValueChange={(v) => setAppearance({ zoom: Number(v) })} />
+          <Select aria-label="Text size" className="w-[140px]" value={size} options={SIZES} onValueChange={(v) => setAppearance({ zoom: Number(v) })} />
         </Row>
         <Row label="Increase contrast" description="Stronger dividers and brighter secondary text.">
           <Switch checked={a.contrast === 'high'} onCheckedChange={(v) => setAppearance({ contrast: v ? 'high' : 'normal' })} aria-label="Increase contrast" />
@@ -292,16 +321,6 @@ function AppearanceSection() {
         </Row>
       </Group>
       <ConsolePreview a={a} />
-
-      <div className="mt-5 flex justify-end">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => setAppearance({ ...APPEARANCE_DEFAULTS, newLook: a.newLook })}
-        >
-          Restore defaults
-        </Button>
-      </div>
     </>
   )
 }
@@ -372,7 +391,7 @@ function ConsolePreview({ a }: { a: Appearance }) {
   return (
     <div
       aria-label="Console preview"
-      className="mt-3 rounded-[10px] bg-tint/[0.035] px-4 py-3 font-mono"
+      className="card mt-3 rounded-[12px] px-4 py-3 font-mono"
       style={{ fontSize: a.consoleSize, lineHeight: 1.55, color: 'var(--log-fg)' }}
     >
       {line('14:02:11', 'INFO', 'var(--log-cyan)', <>Done ({tint('var(--log-orange)', '3.42s')})! For help, type {tint('var(--log-green)', '"help"')}</>)}
@@ -587,40 +606,6 @@ function StorageSection() {
 
 // ------------------------------------------------------------------- about
 
-function UpdateCheck() {
-  const u = useUpdates()
-  const prefs = usePrefs()
-  if (!isTauri) return null
-  return (
-    <div className="mt-5 flex flex-col items-center gap-2">
-      {u.available ? (
-        <Button variant="primary" disabled={u.installing} onClick={() => void u.install()}>
-          {u.installing && <Loader2 className="animate-spin" />}
-          {u.installing ? 'Installing…' : `Update to ${u.available.version} and restart`}
-        </Button>
-      ) : (
-        <Button disabled={u.checking} onClick={() => void u.check()}>
-          {u.checking && <Loader2 className="animate-spin" />}
-          Check for updates
-        </Button>
-      )}
-      {u.upToDate && <span className="text-sm text-fg-3">Multisurf is up to date.</span>}
-      <label className="mt-1 flex items-center gap-2 text-sm text-fg-2">
-        <Switch
-          checked={prefs.autoUpdate}
-          onCheckedChange={(v) => {
-            setPrefs({ autoUpdate: v })
-            syncAutoUpdate(v)
-          }}
-          aria-label="Check for updates automatically"
-        />
-        Check for updates automatically
-      </label>
-      <span className="text-xs text-fg-3">Multisurf looks when it opens and every few hours, and tells you. Updates install only when you say so.</span>
-    </div>
-  )
-}
-
 function AboutSection() {
   const launcher = useLauncherContext()
   const { data } = useData('app', null, () => window.api.getAppInfo())
@@ -631,10 +616,110 @@ function AboutSection() {
       <p className="mt-1 text-sm text-fg-3">
         Version {launcher.system?.launcherVersion ?? data?.version ?? '…'} · {launcher.system?.arch === 'arm64' ? 'Apple silicon' : launcher.system?.arch === 'x86_64' ? 'Intel' : ''}
       </p>
-      <UpdateCheck />
+      <AboutUpdate />
       <p className="mt-6 max-w-sm text-sm text-fg-3">
         Play Minecraft: Java Edition and run its servers on your Mac. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
       </p>
     </div>
+  )
+}
+
+// ----------------------------------------------------------------- updates
+
+/** A dot beside "Updates" in the sidebar while a new version is waiting. */
+function UpdateDot() {
+  const u = useUpdates()
+  if (!u.available) return null
+  return <span className="ml-auto size-2 rounded-full bg-accent" aria-label="Update available" />
+}
+
+function AboutUpdate() {
+  const u = useUpdates()
+  if (!isTauri) return null
+  return (
+    <Button className="mt-5" variant={u.available ? 'primary' : 'secondary'} onClick={() => openAppSettings('updates')}>
+      <CircleArrowUp />
+      {u.available ? `Multisurf ${u.available.version} is available` : 'Check for updates'}
+    </Button>
+  )
+}
+
+function UpdatesSection() {
+  const u = useUpdates()
+  const prefs = usePrefs()
+  const launcher = useLauncherContext()
+  const current = launcher.system?.launcherVersion ?? null
+  const percent = u.total ? Math.min(100, Math.round((u.received / u.total) * 100)) : null
+  return (
+    <>
+      {u.available ? (
+        <section className="card mt-4 overflow-hidden rounded-[14px]">
+          <div className="flex items-center gap-4 px-5 pb-4 pt-5">
+            <AppIcon size={48} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-semibold">Multisurf {u.available.version}</h3>
+                <span className="rounded-full bg-accent/15 px-2 py-px text-xs font-medium text-accent">New</span>
+              </div>
+              <p className="text-sm text-fg-2">
+                You have {u.available.current}
+                {u.available.date ? ` · released ${new Date(u.available.date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}
+              </p>
+            </div>
+            <Button variant="primary" disabled={u.installing} onClick={() => void u.install()}>
+              {u.installing && <Loader2 className="animate-spin" />}
+              {u.installing ? (percent != null ? `Downloading ${percent}%` : 'Installing…') : 'Update and restart'}
+            </Button>
+          </div>
+          {u.installing && (
+            <div className="mx-5 mb-4 h-1 overflow-hidden rounded-full bg-fill">
+              <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${percent ?? 8}%` }} />
+            </div>
+          )}
+          {u.available.notes && (
+            <div className="border-t border-line px-5 py-4">
+              <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-3">What’s new</h4>
+              <Changelog markdown={u.available.notes} />
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="card mt-4 flex items-center gap-4 rounded-[14px] px-5 py-5">
+          <AppIcon size={48} />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg font-semibold">{u.checking ? 'Checking…' : u.upToDate ? 'Multisurf is up to date' : 'Multisurf'}</h3>
+            <p className="text-sm text-fg-2">
+              Version {current ?? '…'}
+              {u.upToDate ? ' is the newest.' : ''}
+            </p>
+          </div>
+          <Button disabled={u.checking || !isTauri} onClick={() => void u.check()}>
+            {u.checking ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+            Check now
+          </Button>
+        </section>
+      )}
+
+      <Heading title="Automatic updates" />
+      <Group>
+        <Row label="Look for updates" description="When Multisurf opens and every few hours. You get a notification; nothing installs until you say so.">
+          <Switch
+            checked={prefs.autoUpdate}
+            onCheckedChange={(v) => {
+              setPrefs({ autoUpdate: v })
+              syncAutoUpdate(v)
+            }}
+            aria-label="Look for updates automatically"
+          />
+        </Row>
+      </Group>
+      <p className="mt-4 px-0.5 text-sm text-fg-3">
+        Updating restarts Multisurf, which stops running servers and the game. Every release is listed on{' '}
+        <button className="underline decoration-fg-3 underline-offset-2 hover:text-fg" onClick={() => window.api.openExternal('https://github.com/KenzieABQ/multisurf/releases')}>
+          GitHub
+        </button>
+        .
+      </p>
+    </>
   )
 }
