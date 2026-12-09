@@ -1,6 +1,0 @@
-206 https://github.com/KenzieABQ/multisurf
-206 https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-arm64.dmg
-206 https://github.com/KenzieABQ/multisurf/releases/latest/download/Multisurf-x64.dmg
-206 https://github.com/KenzieABQ/multisurf/releases
-206 https://github.com/KenzieABQ/multisurf/issues
-200 http://localhost:4173/install.sh
