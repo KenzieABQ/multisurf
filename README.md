@@ -149,7 +149,7 @@ The Mac that runs the servers is the **host**. In Settings › Remote access, sw
 
 The host owner can change a Mac's role or servers at any time, or remove it. What other Macs do shows in each server's activity feed with their name. A few things only work on the host itself: Finder, deleting a server, app settings and linking playit.gg.
 
-Macs find each other on the same Wi-Fi with Bonjour. Elsewhere, give the connecting Mac an address by hand: the host's [Tailscale](https://tailscale.com) address is the easiest, or forward the remote access port (47615 by default) on the host's router. The connection is TLS 1.3 with each Mac's own certificate, checked against the code. Only Macs that redeemed an invite get in. Details are in [engine/REMOTE.md](engine/REMOTE.md).
+Macs on the same Wi-Fi connect straight to each other, found with Bonjour. When they can't, they meet through Multisurf's relay (the Cloudflare Worker in `relay/`): a host on another network, a school or work Mac whose firewall blocks connections, or a network that keeps devices apart. Both Macs connect out to it, so nothing needs opening on a router or firewall. You can also give the connecting Mac an address by hand, such as the host's [Tailscale](https://tailscale.com) address. Either way the connection is TLS 1.3 between the two Macs, with each Mac's own certificate checked against the code, so the relay only passes along bytes it can't read. Only Macs that redeemed an invite get in. Details are in [engine/REMOTE.md](engine/REMOTE.md).
 
 The host has to stay awake with Multisurf open. Closing its window keeps it running while remote access is on.
 

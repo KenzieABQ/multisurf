@@ -53,6 +53,10 @@ pub struct Invite {
     /// One-time secret that lets this device in.
     #[serde(rename = "s")]
     pub secret: String,
+    /// The host's room at Multisurf's relay (relay.rs), for when it can't be reached
+    /// directly. Missing from invites made before the relay, or with it switched off.
+    #[serde(rename = "r", default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<String>,
 }
 
 pub fn encode_invite(invite: &Invite) -> String {
@@ -68,7 +72,8 @@ pub fn decode_invite(code: &str) -> Result<Invite, String> {
     let json = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(body).map_err(|_| bad())?;
     let invite: Invite = serde_json::from_slice(&json).map_err(|_| bad())?;
     let hex64 = invite.fingerprint.len() == 64 && invite.fingerprint.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
-    if !hex64 || invite.secret.is_empty() || invite.secret.len() > 128 || invite.addresses.len() > 16 || invite.name.len() > 200 {
+    let room = invite.relay.as_deref().is_none_or(super::relay::is_room);
+    if !hex64 || !room || invite.secret.is_empty() || invite.secret.len() > 128 || invite.addresses.len() > 16 || invite.name.len() > 200 {
         return Err(bad());
     }
     Ok(invite)
@@ -91,6 +96,7 @@ mod tests {
             fingerprint: "ab".repeat(32),
             addresses: vec!["192.168.1.20:47615".into()],
             secret: "c2VjcmV0".into(),
+            relay: Some("cd".repeat(32)),
         }
     }
 
@@ -110,6 +116,17 @@ mod tests {
         let mut bad = sample();
         bad.fingerprint = "zz".repeat(32);
         assert!(decode_invite(&encode_invite(&bad)).is_err());
+        let mut bad = sample();
+        bad.relay = Some("../../elsewhere".into());
+        assert!(decode_invite(&encode_invite(&bad)).is_err());
+    }
+
+    #[test]
+    fn reads_invites_from_before_the_relay() {
+        let mut old = sample();
+        old.relay = None;
+        let code = encode_invite(&old);
+        assert_eq!(decode_invite(&code).unwrap().relay, None);
     }
 
     #[tokio::test]

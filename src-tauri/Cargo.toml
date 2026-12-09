@@ -50,6 +50,10 @@ rcgen = { version = "0.14.11", default-features = false, features = ["crypto", "
 # Finding paired Macs on the same network (Bonjour).
 mdns-sd = { version = "0.22.1", default-features = false }
 if-addrs = "0.15.0"
+# Reaching Macs that can't take connections (school or work Macs) through the relay
+# Worker (relay/), over a WebSocket. TLS for it is native-tls, like reqwest.
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "native-tls"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 
 # Placing the window buttons (traffic_lights.rs). Same versions Tauri already uses.
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "objc2-core-foundation"] }

@@ -33,8 +33,10 @@ export interface RemoteMac {
   role: Role | null
   /** Null: every server. */
   servers: string[] | null
-  /** Connected address, host:port. */
+  /** Connected address, host:port. Null while offline or through the relay. */
   address: string | null
+  /** Connected through Multisurf's relay. */
+  relayed: boolean
   addresses: string[]
   manual: string | null
   version: string | null
@@ -61,6 +63,10 @@ export interface HostStatus {
   addresses: string[]
   devices: Device[]
   invites: { id: string; role: Role; servers: string[] | null; expires: number }[]
+  /** Whether paired Macs may come through Multisurf's relay. */
+  relayOn: boolean
+  relay: 'off' | 'connecting' | 'online' | 'offline'
+  relayError: string | null
 }
 
 export interface InviteOut {
@@ -218,6 +224,7 @@ export async function localServers(): Promise<ServerSummary[]> {
 export const remote = {
   enable: (on: boolean) => invoke<HostStatus>('remote_host_enable', { on }),
   setPort: (port: number) => invoke<HostStatus>('remote_host_port', { port }),
+  setRelay: (on: boolean) => invoke<HostStatus>('remote_host_relay', { on }),
   invite: (role: Role, servers: string[] | null) => invoke<InviteOut>('remote_invite', { role, servers }),
   cancelInvite: (id: string) => invoke<void>('remote_invite_cancel', { id }),
   updateDevice: (id: string, role: Role, servers: string[] | null) => invoke<void>('remote_device_update', { id, role, servers }),

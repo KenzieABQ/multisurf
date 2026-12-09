@@ -20,6 +20,7 @@ use tokio_rustls::TlsConnector;
 
 use super::gate::{Access, Role};
 use super::identity::{self, identity};
+use super::relay::{self, BoxIo, RelayError};
 use super::{discovery, tls, wire, DEFAULT_PORT, EVENT_HOSTS, EVENT_TRANSFER, PROTOCOL};
 use crate::config::LAUNCHER_VERSION;
 use crate::engine::{EngineEvent, EVENT};
@@ -42,6 +43,9 @@ struct SavedHost {
     access: Option<Access>,
     #[serde(default)]
     version: Option<String>,
+    /// The host's room at Multisurf's relay, for when it can't be reached directly.
+    #[serde(default)]
+    relay: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -55,7 +59,10 @@ pub struct HostView {
     error: Option<String>,
     role: Option<Role>,
     servers: Option<Vec<String>>,
+    /// Where it's connected, host:port. None while offline or through the relay.
     address: Option<String>,
+    /// Connected through Multisurf's relay.
+    relayed: bool,
     addresses: Vec<String>,
     manual: Option<String>,
     version: Option<String>,
@@ -64,7 +71,8 @@ pub struct HostView {
 #[derive(Clone)]
 enum LinkState {
     Connecting,
-    Online { address: String },
+    /// `address` is None through the relay.
+    Online { address: Option<String> },
     Offline { error: String, denied: bool },
 }
 
@@ -210,10 +218,10 @@ impl RemoteClient {
             .iter()
             .map(|h| {
                 let state = links.get(&h.id).map(|l| l.state.lock().unwrap().clone()).unwrap_or(LinkState::Connecting);
-                let (state, error, address) = match state {
-                    LinkState::Connecting => ("connecting", None, None),
-                    LinkState::Online { address } => ("online", None, Some(address)),
-                    LinkState::Offline { error, .. } => ("offline", Some(error), None),
+                let (state, error, address, relayed) = match state {
+                    LinkState::Connecting => ("connecting", None, None, false),
+                    LinkState::Online { address } => ("online", None, address.clone(), address.is_none()),
+                    LinkState::Offline { error, .. } => ("offline", Some(error), None, false),
                 };
                 HostView {
                     id: h.id.clone(),
@@ -224,6 +232,7 @@ impl RemoteClient {
                     role: h.access.as_ref().map(|a| a.role),
                     servers: h.access.as_ref().and_then(|a| a.servers.clone()),
                     address,
+                    relayed,
                     addresses: h.addresses.clone(),
                     manual: h.manual.clone(),
                     version: h.version.clone(),
@@ -247,6 +256,7 @@ impl RemoteClient {
             manual: existing.as_ref().and_then(|h| h.manual.clone()),
             access: None,
             version: None,
+            relay: invite.relay.clone().or_else(|| existing.as_ref().and_then(|h| h.relay.clone())),
         };
         if let Some(old) = &existing {
             for a in &old.addresses {
@@ -257,7 +267,7 @@ impl RemoteClient {
         }
         client.browse();
         let conn = connect(app, &host, Some(&invite.secret)).await.map_err(|e| e.message)?;
-        apply_welcome(&mut host, &conn.welcome, &conn.address);
+        apply_welcome(&mut host, &conn.welcome, conn.address.as_deref());
         {
             let mut hosts = client.hosts.lock().unwrap();
             hosts.retain(|h| h.id != host.id);
@@ -330,17 +340,24 @@ impl RemoteClient {
     }
 }
 
-fn apply_welcome(host: &mut SavedHost, welcome: &Value, address: &str) {
+/// `address` is where it connected, or None through the relay.
+fn apply_welcome(host: &mut SavedHost, welcome: &Value, address: Option<&str>) {
     if let Some(name) = welcome["host"]["name"].as_str() {
         host.name = wire::clean_name(Some(name));
     }
     host.version = welcome["host"]["version"].as_str().map(str::to_string);
     host.access = serde_json::from_value(welcome["access"].clone()).ok();
+    // Hosts from before the relay don't say; null means it's switched off there.
+    if let Some(room) = welcome.get("relay") {
+        host.relay = room.as_str().filter(|r| relay::is_room(r)).map(str::to_string);
+    }
     // The address that worked goes first. Typed ones stay where they are.
-    if host.manual.as_deref() != Some(address) {
-        host.addresses.retain(|a| a != address);
-        host.addresses.insert(0, address.to_string());
-        host.addresses.truncate(8);
+    if let Some(address) = address {
+        if host.manual.as_deref() != Some(address) {
+            host.addresses.retain(|a| a != address);
+            host.addresses.insert(0, address.to_string());
+            host.addresses.truncate(8);
+        }
     }
 }
 
@@ -353,11 +370,14 @@ impl Link {
 
 // ───────────────────────────── connecting ─────────────────────────────
 
+type Tls = TlsStream<BoxIo>;
+
 struct Conn {
-    reader: BufReader<ReadHalf<TlsStream<TcpStream>>>,
-    writer: WriteHalf<TlsStream<TcpStream>>,
+    reader: BufReader<ReadHalf<Tls>>,
+    writer: WriteHalf<Tls>,
     welcome: Value,
-    address: String,
+    /// None through the relay.
+    address: Option<String>,
 }
 
 struct ConnectError {
@@ -399,44 +419,130 @@ async fn connect(app: &AppHandle, host: &SavedHost, invite: Option<&str>) -> Res
     let me = identity()?;
     let connector = TlsConnector::from(tls::client_config(&me, &host.id)?);
     let addresses = candidates(app, host);
-    if addresses.is_empty() {
+    if addresses.is_empty() && host.relay.is_none() {
         return Err(format!("There’s no address for {}. Add one in Settings › Remote access.", host.name).into());
     }
-    let mut last = format!("Can’t reach {}. Check that it’s awake, Multisurf is open there, and remote access is on.", host.name);
+    // Every way at once, and the first to finish a TLS handshake with this host wins.
+    // The relay starts a moment later, so Macs that can reach each other directly do.
+    let mut tries = tokio::task::JoinSet::new();
+    let head_start = if addresses.is_empty() { Duration::ZERO } else { Duration::from_millis(1500) };
     for address in addresses {
-        let Ok(Ok(tcp)) = tokio::time::timeout(Duration::from_secs(4), TcpStream::connect(address.as_str())).await else { continue };
-        let _ = tcp.set_nodelay(true);
-        let stream = match tokio::time::timeout(Duration::from_secs(10), connector.connect(tls::server_name(), tcp)).await {
-            Ok(Ok(s)) => s,
-            Ok(Err(e)) if tls::is_wrong_host(&e) => {
-                last = format!("Something at {address} answered, but it isn’t {}. If it was set up again, ask for a new invite.", host.name);
-                continue;
-            }
-            _ => continue,
-        };
-        let (read, mut writer) = tokio::io::split(stream);
-        let hello = json!({ "hello": {
-            "protocol": PROTOCOL,
-            "name": identity::computer_name(),
-            "version": LAUNCHER_VERSION,
-            "invite": invite,
-        }});
-        if writer.write_all(format!("{hello}\n").as_bytes()).await.is_err() {
-            continue;
-        }
-        let mut reader = BufReader::new(read);
-        let Ok(Ok(Some(reply))) = tokio::time::timeout(Duration::from_secs(10), wire::read_line(&mut reader, wire::MAX_HELLO)).await else {
-            continue;
-        };
-        let Ok(reply) = serde_json::from_str::<Value>(&reply) else { continue };
-        if let Some(reason) = reply["denied"].as_str() {
-            return Err(ConnectError { message: reason.to_string(), denied: true });
-        }
-        if reply.get("welcome").is_some() {
-            return Ok(Conn { reader, writer, welcome: reply["welcome"].clone(), address });
-        }
+        tries.spawn(direct(connector.clone(), address));
     }
-    Err(last.into())
+    if let Some(room) = host.relay.clone() {
+        let connector = connector.clone();
+        tries.spawn(async move {
+            tokio::time::sleep(head_start).await;
+            relayed(connector, room).await
+        });
+    }
+    let mut misses = Vec::new();
+    let (stream, address) = loop {
+        match tries.join_next().await {
+            Some(Ok(Ok(won))) => break won,
+            Some(Ok(Err(miss))) => misses.push(miss),
+            Some(Err(_)) => {}
+            None => return Err(explain(&host.name, host.relay.is_some(), &misses).into()),
+        }
+    };
+    tries.abort_all();
+
+    // Only the winner says hello, so an invite is never spent twice.
+    let lost = || ConnectError::from(format!("Lost the connection to {} while connecting. Try again.", host.name));
+    let (read, mut writer) = tokio::io::split(stream);
+    let hello = json!({ "hello": {
+        "protocol": PROTOCOL,
+        "name": identity::computer_name(),
+        "version": LAUNCHER_VERSION,
+        "invite": invite,
+    }});
+    writer.write_all(format!("{hello}\n").as_bytes()).await.map_err(|_| lost())?;
+    let mut reader = BufReader::new(read);
+    let Ok(Ok(Some(reply))) = tokio::time::timeout(Duration::from_secs(10), wire::read_line(&mut reader, wire::MAX_HELLO)).await else {
+        return Err(lost());
+    };
+    let reply: Value = serde_json::from_str(&reply).map_err(|_| lost())?;
+    if let Some(reason) = reply["denied"].as_str() {
+        return Err(ConnectError { message: reason.to_string(), denied: true });
+    }
+    if reply.get("welcome").is_none() {
+        return Err(lost());
+    }
+    Ok(Conn { reader, writer, welcome: reply["welcome"].clone(), address })
+}
+
+/// One way of reaching a host that didn't work.
+enum Miss {
+    /// Something answered there, but with another certificate.
+    WrongHost(String),
+    /// Nothing takes connections on that port: remote access is off, or it's another port.
+    Refused,
+    /// No way there. On macOS this is also what an app gets when it isn't allowed to use
+    /// the local network.
+    NoRoute,
+    /// No answer: asleep, another network, or a firewall that drops connections.
+    Silent,
+    Relay(RelayError),
+}
+
+async fn direct(connector: TlsConnector, address: String) -> Result<(Tls, Option<String>), Miss> {
+    let tcp = match tokio::time::timeout(Duration::from_secs(4), TcpStream::connect(address.as_str())).await {
+        Err(_) => return Err(Miss::Silent),
+        Ok(Err(e)) => {
+            return Err(match e.kind() {
+                std::io::ErrorKind::ConnectionRefused => Miss::Refused,
+                std::io::ErrorKind::HostUnreachable | std::io::ErrorKind::NetworkUnreachable => Miss::NoRoute,
+                _ => Miss::Silent,
+            })
+        }
+        Ok(Ok(tcp)) => tcp,
+    };
+    let _ = tcp.set_nodelay(true);
+    let io: BoxIo = Box::new(tcp);
+    match tokio::time::timeout(Duration::from_secs(10), connector.connect(tls::server_name(), io)).await {
+        Ok(Ok(stream)) => Ok((stream, Some(address))),
+        Ok(Err(e)) if tls::is_wrong_host(&e) => Err(Miss::WrongHost(address)),
+        _ => Err(Miss::Silent),
+    }
+}
+
+async fn relayed(connector: TlsConnector, room: String) -> Result<(Tls, Option<String>), Miss> {
+    let io = relay::visit(&room).await.map_err(Miss::Relay)?;
+    match tokio::time::timeout(Duration::from_secs(15), connector.connect(tls::server_name(), io)).await {
+        Ok(Ok(stream)) => Ok((stream, None)),
+        Ok(Err(e)) if tls::is_wrong_host(&e) => Err(Miss::WrongHost("Multisurf’s relay".into())),
+        _ => Err(Miss::Relay(RelayError::NoAnswer)),
+    }
+}
+
+/// Why a host couldn't be reached, from what each way found.
+fn explain(name: &str, has_relay: bool, misses: &[Miss]) -> String {
+    if let Some(address) = misses.iter().find_map(|m| if let Miss::WrongHost(a) = m { Some(a) } else { None }) {
+        return format!("Something at {address} answered, but it isn’t {name}. If it was set up again, ask for a new invite.");
+    }
+    match misses.iter().find_map(|m| if let Miss::Relay(e) = m { Some(e) } else { None }) {
+        Some(RelayError::NoHost) => return format!("{name} isn’t connected right now. Check that it’s awake, Multisurf is open there, and remote access is on."),
+        Some(RelayError::NoAnswer) => return format!("{name} is connected but didn’t answer. Try again in a moment."),
+        Some(RelayError::Refused(why)) => return format!("Multisurf’s relay wouldn’t connect to {name} ({why}). Ask for a new invite."),
+        Some(RelayError::Unreachable(why)) => {
+            return format!("Can’t reach {name} directly, and this Mac couldn’t reach Multisurf’s relay ({why}). Check this Mac’s internet connection.")
+        }
+        None => {}
+    }
+    let refused = misses.iter().any(|m| matches!(m, Miss::Refused));
+    let no_route = !misses.is_empty() && misses.iter().all(|m| matches!(m, Miss::NoRoute));
+    if refused {
+        format!("{name} is there, but isn’t taking connections. Check that remote access is on in its Settings.")
+    } else if no_route {
+        format!("Can’t reach {name}. If macOS asked whether Multisurf may find devices on your network, allow it in System Settings › Privacy & Security › Local Network.")
+    } else if has_relay {
+        format!("Can’t reach {name}. Check that it’s awake, Multisurf is open there, and remote access is on.")
+    } else {
+        format!(
+            "{name} didn’t answer. It may be asleep or on another network, or its firewall blocks connections, which is common on school and work Macs. \
+             Update Multisurf on both Macs and make a new invite, so they can connect through Multisurf’s relay."
+        )
+    }
 }
 
 /// Keeps one paired Mac connected, retrying with a growing pause, until it's forgotten.
@@ -474,7 +580,7 @@ async fn supervise(app: AppHandle, link: Arc<Link>) {
 /// Runs a connection until it drops. Returns the host's reason if it closed it.
 async fn run(app: &AppHandle, link: &Arc<Link>, conn: Conn) -> Option<String> {
     let client = app.state::<RemoteClient>();
-    client.update(&link.id, |h| apply_welcome(h, &conn.welcome, &conn.address));
+    client.update(&link.id, |h| apply_welcome(h, &conn.welcome, conn.address.as_deref()));
     let name = client.name_of(&link.id);
 
     let (tx, mut rx) = mpsc::channel::<String>(1024);

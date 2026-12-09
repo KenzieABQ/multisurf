@@ -2,3 +2,12 @@ name = "multisurf-relay"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+
+# Remote control's rooms (remote.js). SQLite-backed, which the free plan includes.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

@@ -81,7 +81,7 @@ export function RemoteSection() {
         <Row
           label="Let other Macs control this one"
           description={
-            status?.listening
+            status?.enabled
               ? 'Multisurf keeps running when you close its window, so paired Macs can reach it.'
               : 'Off: no other Mac can connect.'
           }
@@ -90,6 +90,13 @@ export function RemoteSection() {
         </Row>
         {status?.enabled && (
           <>
+            <Row label="Connect through Multisurf’s relay" description={relayText(status)}>
+              <Switch
+                checked={status.relayOn}
+                onCheckedChange={(v) => void remote.setRelay(v).then(reload).catch(fail)}
+                aria-label="Connect through Multisurf’s relay"
+              />
+            </Row>
             <Row
               label="Addresses"
               description={status.addresses.length ? 'Other Macs on this network find it by itself. From elsewhere, use one of these through Tailscale or a forwarded port.' : 'This Mac isn’t on a network.'}
@@ -121,7 +128,7 @@ export function RemoteSection() {
           <Heading
             title="Macs that can control this one"
             action={
-              <Button size="sm" variant="primary" disabled={!status.listening} onClick={() => setInviting(true)}>
+              <Button size="sm" variant="primary" disabled={!status.listening && status.relay === 'off'} onClick={() => setInviting(true)}>
                 <Plus />
                 Invite a Mac
               </Button>
@@ -159,6 +166,14 @@ export function RemoteSection() {
       <AddressDialog mac={addressFor} onClose={() => setAddressFor(null)} />
     </>
   )
+}
+
+function relayText(status: HostStatus): string {
+  const why = 'For Macs on other networks, or when a firewall blocks the port, as on many school and work Macs. Everything stays encrypted between the Macs.'
+  if (!status.relayOn) return `Off. ${why}`
+  if (status.relay === 'online') return `Connected. ${why}`
+  if (status.relay === 'offline') return status.relayError ?? 'Can’t reach the relay right now. Multisurf keeps trying.'
+  return 'Connecting to the relay…'
 }
 
 function Devices({ status, servers, onEdit }: { status: HostStatus; servers: ServerSummary[]; onEdit: (d: Device) => void }) {
@@ -226,7 +241,14 @@ function MacRow({ mac, onAddress }: { mac: RemoteMac; onAddress: () => void }) {
     })
     if (ok) await remote.forget(mac.id).catch(fail)
   }
-  const state = mac.state === 'online' ? `Connected at ${mac.address}` : mac.state === 'connecting' ? 'Connecting…' : (mac.error ?? 'Can’t reach it')
+  const state =
+    mac.state === 'online'
+      ? mac.relayed
+        ? 'Connected through Multisurf’s relay'
+        : `Connected at ${mac.address}`
+      : mac.state === 'connecting'
+        ? 'Connecting…'
+        : (mac.error ?? 'Can’t reach it')
   return (
     <Row
       label={

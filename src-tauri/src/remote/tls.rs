@@ -122,13 +122,13 @@ impl ClientCertVerifier for AnyClient {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::remote::identity::{fingerprint, Identity};
     use rustls::pki_types::PrivatePkcs8KeyDer;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    fn make() -> Identity {
+    pub(crate) fn make() -> Identity {
         let made = rcgen::generate_simple_self_signed(vec!["multisurf".to_string()]).unwrap();
         let cert = made.cert.der().to_vec();
         Identity { fingerprint: fingerprint(&cert), cert: CertificateDer::from(cert), key: PrivatePkcs8KeyDer::from(made.signing_key.serialize_der()) }

@@ -7,6 +7,11 @@
 //   /v2/...            api.modrinth.com
 //   /data/...          cdn.modrinth.com
 //   /h/<host>/...      one of GAME_HOSTS (GET only)
+//   /remote/...        remote control's meeting point between Macs (remote.js)
+
+import { remote } from './remote.js'
+
+export { Room } from './remote.js'
 
 const ROUTES = [
   { prefix: '/v2/', origin: 'https://api.modrinth.com', methods: ['GET', 'HEAD', 'POST'] },
@@ -55,8 +60,9 @@ const MAX_BODY = 512 * 1024
 const PASS_BACK = ['content-type', 'content-length', 'etag', 'last-modified', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset']
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname.startsWith('/remote/')) return remote(request, env, url)
     if (url.pathname.startsWith('/h/')) return game(request, url)
     const route = ROUTES.find((r) => url.pathname.startsWith(r.prefix))
     if (!route || !route.methods.includes(request.method) || url.pathname.includes('..')) return notFound()

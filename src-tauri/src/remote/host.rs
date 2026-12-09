@@ -11,12 +11,13 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncWriteExt, BufReader};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpListener;
 use tokio::sync::{broadcast, mpsc};
 use tokio_rustls::TlsAcceptor;
 
 use super::gate::{self, Access, Role};
 use super::identity::{self, identity};
+use super::relay::{self, BoxIo};
 use super::{discovery, now, tls, wire, DEFAULT_PORT, EVENT_HOST, PROTOCOL};
 use crate::config::LAUNCHER_VERSION;
 use crate::engine::EngineHost;
@@ -37,6 +38,12 @@ struct HostFile {
     devices: Vec<Device>,
     #[serde(default)]
     invites: Vec<PendingInvite>,
+    /// Paired Macs can't reach this one through Multisurf's relay.
+    #[serde(default)]
+    no_relay: bool,
+    /// This Mac's key for its room at the relay (relay.rs), made when first needed.
+    #[serde(default)]
+    relay_key: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -62,7 +69,11 @@ struct PendingInvite {
 
 struct Listening {
     port: u16,
-    task: tauri::async_runtime::JoinHandle<()>,
+    acceptor: TlsAcceptor,
+    /// Taking connections on the port, unless it couldn't be opened.
+    task: Option<tauri::async_runtime::JoinHandle<()>>,
+    /// Waiting at the relay, unless that's switched off.
+    relay: Option<tauri::async_runtime::JoinHandle<()>>,
     _advert: Option<discovery::Advert>,
 }
 
@@ -74,6 +85,8 @@ enum Control {
 struct Session {
     device: String,
     control: mpsc::UnboundedSender<Control>,
+    /// Came through the relay rather than straight to the port.
+    relayed: bool,
 }
 
 struct Event {
@@ -95,6 +108,11 @@ pub struct HostStatus {
     addresses: Vec<String>,
     devices: Vec<DeviceView>,
     invites: Vec<InviteView>,
+    /// Whether paired Macs may come through the relay.
+    relay_on: bool,
+    /// "off", "connecting", "online" or "offline".
+    relay: &'static str,
+    relay_error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -131,6 +149,8 @@ pub struct RemoteHost {
     file: Mutex<HostFile>,
     listening: tokio::sync::Mutex<Option<Listening>>,
     error: Mutex<Option<String>>,
+    /// The wait at the relay, while it runs.
+    relay_state: Mutex<Option<relay::HostState>>,
     sessions: Mutex<HashMap<u64, Session>>,
     next_session: AtomicU64,
     events: broadcast::Sender<Arc<Event>>,
@@ -159,6 +179,7 @@ impl RemoteHost {
             file: Mutex::new(file),
             listening: tokio::sync::Mutex::new(None),
             error: Mutex::new(None),
+            relay_state: Mutex::new(None),
             sessions: Mutex::new(HashMap::new()),
             next_session: AtomicU64::new(1),
             events: broadcast::channel(4096).0,
@@ -251,28 +272,39 @@ impl RemoteHost {
         }
         let id = identity()?;
         let port = self.port();
-        let listener = match TcpListener::bind(("0.0.0.0", port)).await {
-            Ok(l) => l,
-            Err(e) => {
-                let msg = if e.kind() == std::io::ErrorKind::AddrInUse {
-                    format!("Port {port} is in use by another app. Choose another port.")
-                } else {
-                    format!("Couldn’t listen on port {port}: {e}")
-                };
-                *self.error.lock().unwrap() = Some(msg.clone());
-                return Err(msg);
-            }
-        };
-        *self.error.lock().unwrap() = None;
         let acceptor = TlsAcceptor::from(tls::server_config(&id)?);
+        let (task, error) = match TcpListener::bind(("0.0.0.0", port)).await {
+            Ok(listener) => (Some(self.take_direct(listener, acceptor.clone())), None),
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => (None, Some(format!("Port {port} is in use by another app. Choose another port."))),
+            Err(e) => (None, Some(format!("Couldn’t listen on port {port}: {e}"))),
+        };
+        *self.error.lock().unwrap() = error.clone();
+        // Through the relay, Macs get here even when the port can't be reached: a school
+        // or work Mac's firewall, or another network.
+        let relay = self.relay_on().then(|| self.take_relayed(acceptor.clone()));
+        if let (None, None, Some(error)) = (&task, &relay, error) {
+            return Err(error);
+        }
+        let advert = if task.is_some() {
+            discovery::advertise(self.name(), &id.fingerprint, port).map_err(|e| eprintln!("[remote] couldn’t announce this Mac: {e}")).ok()
+        } else {
+            None
+        };
+        *slot = Some(Listening { port, acceptor, task, relay, _advert: advert });
+        Ok(())
+    }
+
+    /// Takes Macs that connect to the port.
+    fn take_direct(&self, listener: TcpListener, acceptor: TlsAcceptor) -> tauri::async_runtime::JoinHandle<()> {
         let app = self.app().clone();
-        let task = tauri::async_runtime::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             loop {
                 match listener.accept().await {
                     Ok((tcp, peer)) => {
+                        let _ = tcp.set_nodelay(true);
                         let (app, acceptor) = (app.clone(), acceptor.clone());
                         tauri::async_runtime::spawn(async move {
-                            if let Err(e) = serve(app, acceptor, tcp).await {
+                            if let Err(e) = serve(app, acceptor, Box::new(tcp), false).await {
                                 eprintln!("[remote] {peer}: {e}");
                             }
                         });
@@ -280,16 +312,92 @@ impl RemoteHost {
                     Err(_) => tokio::time::sleep(Duration::from_millis(200)).await,
                 }
             }
-        });
-        let advert = discovery::advertise(self.name(), &id.fingerprint, port).map_err(|e| eprintln!("[remote] couldn’t announce this Mac: {e}")).ok();
-        *slot = Some(Listening { port, task, _advert: advert });
+        })
+    }
+
+    /// Waits at the relay and takes the Macs that come through it.
+    fn take_relayed(&self, acceptor: TlsAcceptor) -> tauri::async_runtime::JoinHandle<()> {
+        let key = self.relay_key();
+        let app = self.app().clone();
+        let visitor = {
+            let app = app.clone();
+            move |io: BoxIo| {
+                let (app, acceptor) = (app.clone(), acceptor.clone());
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = serve(app, acceptor, io, true).await {
+                        eprintln!("[remote] through the relay: {e}");
+                    }
+                });
+            }
+        };
+        tauri::async_runtime::spawn(async move {
+            let state_app = app.clone();
+            relay::host(key, visitor, move |state| {
+                let host = state_app.state::<RemoteHost>();
+                let changed = host.relay_state.lock().unwrap().replace(state.clone()) != Some(state);
+                if changed {
+                    host.changed();
+                }
+            })
+            .await
+        })
+    }
+
+    fn relay_on(&self) -> bool {
+        !self.file.lock().unwrap().no_relay
+    }
+
+    fn relay_key(&self) -> String {
+        let mut f = self.file.lock().unwrap();
+        if let Some(key) = &f.relay_key {
+            return key.clone();
+        }
+        let key = relay::new_key();
+        f.relay_key = Some(key.clone());
+        self.save(&f);
+        key
+    }
+
+    /// Where paired Macs find this one at the relay, while it's on.
+    fn room(&self) -> Option<String> {
+        self.relay_on().then(|| relay::room_of(&self.relay_key()))
+    }
+
+    pub async fn set_relay(&self, on: bool) -> Result<(), String> {
+        {
+            let mut f = self.file.lock().unwrap();
+            f.no_relay = !on;
+            self.save(&f);
+        }
+        if let Some(l) = self.listening.lock().await.as_mut() {
+            if let Some(task) = l.relay.take() {
+                task.abort();
+            }
+            *self.relay_state.lock().unwrap() = None;
+            if on {
+                l.relay = Some(self.take_relayed(l.acceptor.clone()));
+            } else {
+                // Macs that came through the relay leave with it.
+                let reason = format!("{} stopped taking connections through the relay.", self.name());
+                for s in self.sessions.lock().unwrap().values().filter(|s| s.relayed) {
+                    let _ = s.control.send(Control::Close(reason.clone()));
+                }
+            }
+        }
+        self.changed();
         Ok(())
     }
 
     async fn stop(&self, reason: String) {
         if let Some(l) = self.listening.lock().await.take() {
-            l.task.abort();
+            if let Some(task) = l.task {
+                task.abort();
+            }
+            if let Some(task) = l.relay {
+                task.abort();
+            }
         }
+        *self.relay_state.lock().unwrap() = None;
         for s in self.sessions.lock().unwrap().values() {
             let _ = s.control.send(Control::Close(reason.clone()));
         }
@@ -297,8 +405,14 @@ impl RemoteHost {
 
     pub async fn status(&self) -> HostStatus {
         let (listening, port) = match self.listening.lock().await.as_ref() {
-            Some(l) => (true, l.port),
+            Some(l) => (l.task.is_some(), l.port),
             None => (false, self.port()),
+        };
+        let (relay, relay_error) = match self.relay_state.lock().unwrap().clone() {
+            None => ("off", None),
+            Some(relay::HostState::Connecting) => ("connecting", None),
+            Some(relay::HostState::Online) => ("online", None),
+            Some(relay::HostState::Offline(e)) => ("offline", Some(e)),
         };
         let online: Vec<String> = self.sessions.lock().unwrap().values().map(|s| s.device.clone()).collect();
         let now = now();
@@ -330,14 +444,17 @@ impl RemoteHost {
                 .filter(|i| i.expires > now)
                 .map(|i| InviteView { id: i.id.clone(), role: i.access.role, servers: i.access.servers.clone(), expires: i.expires })
                 .collect(),
+            relay_on: !f.no_relay,
+            relay,
+            relay_error,
         }
     }
 
     pub async fn invite(&self, access: Access) -> Result<InviteOut, String> {
         let id = identity()?;
         let port = match self.listening.lock().await.as_ref() {
-            Some(l) => l.port,
-            None => return Err("Turn on remote access first.".into()),
+            Some(l) if l.task.is_some() || l.relay.is_some() => l.task.as_ref().map(|_| l.port),
+            _ => return Err("Turn on remote access first.".into()),
         };
         let secret = base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, identity::random(18));
         let invite_id = identity::hex(&identity::random(6));
@@ -349,12 +466,16 @@ impl RemoteHost {
             f.invites.push(PendingInvite { id: invite_id.clone(), secret_hash: sha256(&secret), access, expires });
             self.save(&f);
         }
-        let addresses: Vec<String> = lan_addresses().into_iter().map(|ip| format!("{ip}:{port}")).collect();
+        let addresses: Vec<String> = match port {
+            Some(port) => lan_addresses().into_iter().map(|ip| format!("{ip}:{port}")).collect(),
+            None => Vec::new(),
+        };
         let code = wire::encode_invite(&wire::Invite {
             name: self.name().to_string(),
             fingerprint: id.fingerprint.clone(),
             addresses: addresses.clone(),
             secret,
+            relay: self.room(),
         });
         self.changed();
         Ok(InviteOut { id: invite_id, code, expires, addresses })
@@ -430,9 +551,9 @@ impl RemoteHost {
         result
     }
 
-    fn register(&self, device: &str, control: mpsc::UnboundedSender<Control>) -> u64 {
+    fn register(&self, device: &str, control: mpsc::UnboundedSender<Control>, relayed: bool) -> u64 {
         let sid = self.next_session.fetch_add(1, Ordering::Relaxed);
-        self.sessions.lock().unwrap().insert(sid, Session { device: device.to_string(), control });
+        self.sessions.lock().unwrap().insert(sid, Session { device: device.to_string(), control, relayed });
         self.changed();
         sid
     }
@@ -494,9 +615,8 @@ fn line(v: Value) -> Arc<str> {
     Arc::from(v.to_string())
 }
 
-async fn serve(app: AppHandle, acceptor: TlsAcceptor, tcp: TcpStream) -> Result<(), String> {
-    let _ = tcp.set_nodelay(true);
-    let stream = tokio::time::timeout(Duration::from_secs(10), acceptor.accept(tcp))
+async fn serve(app: AppHandle, acceptor: TlsAcceptor, io: BoxIo, relayed: bool) -> Result<(), String> {
+    let stream = tokio::time::timeout(Duration::from_secs(10), acceptor.accept(io))
         .await
         .map_err(|_| "the handshake timed out".to_string())?
         .map_err(|e| e.to_string())?;
@@ -537,6 +657,9 @@ async fn serve(app: AppHandle, acceptor: TlsAcceptor, tcp: TcpStream) -> Result<
         "protocol": PROTOCOL,
         "host": { "id": fingerprint, "name": host.name(), "version": LAUNCHER_VERSION },
         "access": access,
+        // Paired Macs learn (or forget) the relay room here, so they can still come
+        // back when the port can't be reached.
+        "relay": host.room(),
     }});
     write.write_all(format!("{welcome}\n").as_bytes()).await.map_err(|e| e.to_string())?;
 
@@ -561,7 +684,7 @@ async fn serve(app: AppHandle, acceptor: TlsAcceptor, tcp: TcpStream) -> Result<
     });
 
     let (control_tx, mut control) = mpsc::unbounded_channel();
-    let sid = host.register(&device, control_tx);
+    let sid = host.register(&device, control_tx, relayed);
     let access = Arc::new(RwLock::new(access));
 
     let forwarding = {

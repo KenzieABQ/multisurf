@@ -9,15 +9,17 @@ them from their own copy of Multisurf. The code is in `src-tauri/src/remote/`.
    which servers. The host makes an invite and shows its code:
 
    ```
-   MS1-<base64url of {"n": host name, "f": host fingerprint, "a": ["192.168.1.20:47615", …], "s": secret}>
+   MS1-<base64url of {"n": host name, "f": host fingerprint, "a": ["192.168.1.20:47615", …], "s": secret, "r": relay room}>
    ```
+
+   `r` is missing when the host has the relay switched off, and in codes from before it.
 
    The secret is 18 random bytes. The host keeps only its SHA-256 and forgets the
    invite after one use or 24 hours. Codes survive chat apps adding spaces, quotes or
    line breaks.
 2. On the device, **Connect to a Mac** takes the code, connects to one of its
-   addresses (or a Bonjour result for the same host), checks the host's certificate
-   against `f`, and sends the secret in its hello.
+   addresses, a Bonjour result for the same host or its relay room (see below), checks
+   the host's certificate against `f`, and sends the secret in its hello.
 3. The host checks the secret, saves the device's certificate fingerprint with the
    invite's access, and replies `welcome`. From then on the device connects with its
    certificate alone. Redeeming another invite later replaces its access.
@@ -38,7 +40,32 @@ are shown on both sides so people can compare them.
 - The host advertises `_multisurf._tcp` over Bonjour with TXT `id` = the first 16 hex
   digits of its fingerprint, so devices on the same network find it after its address
   changes. Elsewhere (Tailscale, a VPN, port forwarding) a device can be given an
-  address by hand. There's no relay.
+  address by hand.
+- A device tries every way at once: a typed address, Bonjour results, the addresses it
+  last used, and, 1.5 seconds later, the relay. The first to finish a TLS handshake
+  with the host wins, and only it sends the hello, so an invite is never spent twice.
+
+### The relay
+
+Many Macs can't take connections: school and work Macs whose firewall is locked by
+their organisation, networks that keep devices apart, or a host on another network.
+For those, both Macs connect out to Multisurf's relay, a Cloudflare Worker
+(`relay/remote.js`), over a WebSocket on port 443, and it passes bytes between them.
+The bytes are the same TLS 1.3 stream as a direct connection, pinned to both
+certificates, so the relay can't read or change them.
+
+- The host keeps a random key in `host.json` (`relayKey`). Its **room** is the key's
+  SHA-256 in hex. Invites and the welcome carry the room, never the key.
+- The host waits at `wss://…/remote/<room>/host?key=<key>`, sending `ping` every
+  30 seconds (the relay answers `pong`). Only the key's owner can wait there.
+- A device opens `wss://…/remote/<room>/connect`. The relay answers 503 if the host
+  isn't waiting, or tells the host `{"open": "<id>"}`.
+- The host opens `wss://…/remote/<room>/accept/<id>?key=<key>`. The relay then sends the
+  device the text `ready`, and from there passes binary messages both ways. When either
+  side closes, so does the other.
+- Settings › Remote access › **Connect through Multisurf's relay** switches it off;
+  Macs connected through it are then disconnected, and the welcome tells paired Macs
+  to forget the room.
 
 ### Handshake
 
@@ -129,5 +156,5 @@ example "Kim’s MacBook Air stopped the server".
 `~/Library/Application Support/Multisurf/remote/`:
 
 - `identity.crt`, `identity.key`: this Mac's certificate and key
-- `host.json`: whether remote access is on, its port, the devices allowed in and open invites
-- `macs.json`: Macs this one controls, with their last known addresses
+- `host.json`: whether remote access is on, its port, the relay key, the devices allowed in and open invites
+- `macs.json`: Macs this one controls, with their last known addresses and relay rooms

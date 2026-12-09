@@ -1,7 +1,8 @@
 //! Remote control: other Macs use this Mac's server pages, with a role each.
 //!
-//! The host Mac listens on a TCP port with TLS 1.3. Both ends present self-signed
-//! certificates and pin each other's fingerprint: the client learns the host's from an
+//! The host Mac listens on a TCP port, and waits at Multisurf's relay for Macs that
+//! can't reach that port (relay.rs). Either way the connection is TLS 1.3. Both ends
+//! present self-signed certificates and pin each other's fingerprint: the client learns the host's from an
 //! invite code, and the host learns the client's when that invite is redeemed. Inside
 //! the TLS stream the messages are the engine protocol (engine/PROTOCOL.md) plus a hello,
 //! and every call is checked against the device's role before it reaches the engine
@@ -12,6 +13,7 @@ mod discovery;
 pub mod gate;
 mod host;
 mod identity;
+mod relay;
 mod tls;
 mod wire;
 
@@ -106,6 +108,13 @@ pub mod commands {
     pub async fn remote_host_port(app: AppHandle, port: u16) -> Result<HostStatus, String> {
         let host = app.state::<RemoteHost>();
         host.set_port(port).await?;
+        Ok(host.status().await)
+    }
+
+    #[tauri::command]
+    pub async fn remote_host_relay(app: AppHandle, on: bool) -> Result<HostStatus, String> {
+        let host = app.state::<RemoteHost>();
+        host.set_relay(on).await?;
         Ok(host.status().await)
     }
 

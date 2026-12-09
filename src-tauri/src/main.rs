@@ -156,6 +156,7 @@ fn main() {
             remote::commands::remote_host_status,
             remote::commands::remote_host_enable,
             remote::commands::remote_host_port,
+            remote::commands::remote_host_relay,
             remote::commands::remote_invite,
             remote::commands::remote_invite_cancel,
             remote::commands::remote_device_update,
